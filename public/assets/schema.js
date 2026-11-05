@@ -2,9 +2,8 @@
  * xsnapshot/v1 helpers shared by the browser and the Pages Functions.
  *
  * Field names match VeigaPunk/xsnapshot-pc `lib/xsnapshot.py`.
- * The required-key list matches `cmd_validate`'s JSON check. The on-disk
- * ARTIFACTS.sha256 seal stays with the local snapshot directory; v0 publishes
- * snapshot.json only, so this module does not pretend to re-seal files.
+ * The required-key list matches `cmd_validate`'s JSON check. The browser importer checks the supplied directory seal. The server receives
+ * snapshot.json only and cannot attest to files that remain local.
  */
 
 export const SCHEMA = "xsnapshot/v1";
@@ -32,8 +31,8 @@ const PRIVATE_KEY_RE = /-----BEGIN (?:OPENSSH |RSA |EC |DSA |ENCRYPTED )?PRIVATE
 const OBJECT_KEYS = ["host", "os", "hardware", "storage", "desktop", "packages", "privacy"];
 const ARRAY_KEYS = ["config_index", "artifacts"];
 
-const IPV4_INFO_PREFIXES = ["$.packages", "$.dev", "$.docker", "$.collector", "$.omarchy", "$.os"];
-const MAX_SCAN_CHARS = 500_000;
+
+
 const MAX_EXAMPLES = 8;
 
 export function isSnapshotId(id) {
@@ -115,8 +114,8 @@ export async function sha256Hex(value) {
  * The collector's allow-list is the real control. This scan is the human gate
  * before an unlisted publish. It follows the raw-identifier patterns in
  * xsnapshot-pc tests/test_snapshot.py, plus emails, bearers, private keys,
- * and secret-shaped assignments. SHA-256 fields are skipped. Four-part
- * numbers under package and tool lists are "info" because versions often
+ * and secret-shaped assignments. Valid 64-hex SHA-256 fields are skipped.
+ * Four-part numbers in recognized package inventory version strings are "info" because versions often
  * look like IPv4 (the collector documents the same false positive).
  */
 export function scanSnapshot(data) {
@@ -138,13 +137,9 @@ export function scanSnapshot(data) {
     }
   }
 
-  function scanString(text, path) {
-    let sample = text;
-    if (sample.length > MAX_SCAN_CHARS) {
-      truncated = true;
-      sample = sample.slice(0, MAX_SCAN_CHARS);
-    }
-    const rules = rulesFor(path);
+  function scanString(text, path, versionAllowed = false) {
+    const sample = text;
+    const rules = rulesFor(path, versionAllowed);
     for (const rule of rules) {
       const re = new RegExp(rule.source, rule.flags);
       for (const match of sample.matchAll(re)) {
@@ -153,18 +148,27 @@ export function scanSnapshot(data) {
     }
   }
 
-  function walk(value, path) {
+  function walk(value, path, segments = []) {
     if (typeof value === "string") {
-      if (path.endsWith(".sha256") || path.endsWith(".snapshot_sha256")) return;
-      scanString(value, path);
+      if ((path.endsWith(".sha256") || path.endsWith(".snapshot_sha256")) && /^[a-f0-9]{64}$/i.test(value)) return;
+      scanString(value, path, segments.length === 3 && segments[0] === "packages" && ["all", "explicit", "foreign"].includes(segments[1]) && Number.isInteger(segments[2]) && /^[A-Za-z0-9@._+:/-]+\s+[0-9][^\s]*$/.test(value));
       return;
     }
     if (Array.isArray(value)) {
-      value.forEach((item, index) => walk(item, `${path}[${index}]`));
+      value.forEach((item, index) => walk(item, `${path}[${index}]`, [...segments, index]));
       return;
     }
     if (value && typeof value === "object") {
-      for (const [key, child] of Object.entries(value)) walk(child, `${path}.${key}`);
+      for (const [key, child] of Object.entries(value)) {
+        scanString(key, `${path}.[key]`);
+        if (/^(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|refresh[_-]?token|client[_-]?secret|private[_-]?key|auth[_-]?token|org_id|[a-z0-9_]*(?:token|secret|password|passwd|api_key|access_key|private_key|auth_key))$/i.test(key)
+            && ["string", "number"].includes(typeof child) && String(child).length >= 4
+            && !/^(?:<(?:redacted|uuid|mac|ip|ipv6|email|redacted-hash)>|org-<redacted>|\$[A-Z_][A-Z0-9_]*|\$\{[A-Z_][A-Z0-9_]*\})$/.test(String(child))) {
+          add("secret-assign", "review", `${path}.${key}`, "[value withheld]");
+        }
+        if (/^(?:machine[-_ ]?id|boot[-_ ]?id)$/i.test(key) && /^[a-f0-9]{16,}$/i.test(String(child))) add("machine-id", "review", `${path}.${key}`, "[value withheld]");
+        walk(child, `${path}.${key}`, [...segments, key]);
+      }
     }
   }
 
@@ -178,8 +182,8 @@ export function scanSnapshot(data) {
   return { findings, counts, reviewCount, infoCount, truncated };
 }
 
-function rulesFor(path) {
-  const ipv4Severity = IPV4_INFO_PREFIXES.some((prefix) => path.startsWith(prefix)) ? "info" : "review";
+function rulesFor(path, versionAllowed = false) {
+  const ipv4Severity = versionAllowed ? "info" : "review";
   return [
     {
       id: "uuid",
@@ -230,10 +234,62 @@ function rulesFor(path) {
       flags: "g",
     },
     {
+      id: "json-secret",
+      severity: "review",
+      source: `["'](?:password|passwd|secret|token|api_key|access_key|refresh_token|client_secret|private_key|auth_token|org_id)["']\\s*:\\s*["'](?!<(?:redacted|uuid|mac|ip|ipv6|email|redacted-hash)>["']|org-<redacted>["']|\\$[A-Z_][A-Z0-9_]*["']|\\$\\{[A-Z_][A-Z0-9_]*\\}["'])[^"'\\s]{4,}`,
+      flags: "gi",
+    },
+    {
       id: "secret-assign",
       severity: "review",
-      source: "\\b[A-Z0-9_]{0,40}(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|ACCESS_KEY|PRIVATE_KEY|AUTH_KEY)\\b\\s*[:=]\\s*[\"']?[A-Za-z0-9._~+/=-]{12,}",
-      flags: "g",
+      source: "\\b[A-Z0-9_]{0,40}(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|ACCESS_KEY|PRIVATE_KEY|AUTH_KEY)\\b[\"']?\\s*[:=]\\s*[\"']?[A-Za-z0-9._~+/=-]{12,}",
+      flags: "gi",
     },
   ];
+}
+
+
+/** Validate the exact publish text, including duplicate/escaped JSON keys.
+ * Duplicate keys are refused because JSON.parse otherwise discards bytes from review.
+ * A depth limit bounds recursive rendering/scanning. No content is rewritten.
+ */
+export function inspectPublishText(text) {
+  if (new TextEncoder().encode(text).byteLength > MAX_BYTES) return { ok: false, code: "too_large" };
+  let data;
+  try { data = JSON.parse(text); } catch { return { ok: false, code: "invalid_json" }; }
+  const validation = validateSnapshot(data);
+  if (!validation.ok) return { ...validation, data };
+  const tokens = text.match(/"(?:[^"\\]|\\.)*"|[{}\[\]:,]|true|false|null|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/gs) || [];
+  if (tokens.length > 200_000) return { ok: false, code: "too_complex", data };
+  let pos = 0;
+  function value(depth) {
+    if (depth > 64) throw new Error("too_deep");
+    const token = tokens[pos++];
+    if (token === "{") {
+      const keys = new Set();
+      while (tokens[pos] !== "}") {
+        const key = JSON.parse(tokens[pos++]);
+        if (keys.has(key)) throw new Error("duplicate_key");
+        keys.add(key);
+        pos++; // colon: syntax was already checked by JSON.parse
+        value(depth + 1);
+        if (tokens[pos] !== ",") break;
+        pos++;
+      }
+      pos++;
+    } else if (token === "[") {
+      while (tokens[pos] !== "]") {
+        value(depth + 1);
+        if (tokens[pos] !== ",") break;
+        pos++;
+      }
+      pos++;
+    }
+  }
+  try { value(0); } catch (error) { return { ok: false, code: error.message, data }; }
+  for (const token of tokens) {
+    if (/^-?\d/.test(token) && /(?<![0-9a-fA-F])[0-9a-fA-F]{32}(?![0-9a-fA-F])/.test(token)) return { ok: false, code: "privacy_blocked", data };
+  }
+  const scan = scanSnapshot(data);
+  return { ok: scan.reviewCount === 0 && !scan.truncated, code: scan.reviewCount ? "privacy_blocked" : "ok", data, scan };
 }

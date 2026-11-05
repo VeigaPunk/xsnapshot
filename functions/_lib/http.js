@@ -2,6 +2,7 @@ import {
   MAX_BYTES,
   containsPrivateKey,
   validateSnapshot,
+  inspectPublishText,
 } from "../../public/assets/schema.js";
 
 export function json(body, status = 200, extra = {}) {
@@ -55,18 +56,30 @@ export async function readSnapshotBody(request) {
     return { response: tooLarge() };
   }
 
-  const bytes = await request.arrayBuffer();
-  if (bytes.byteLength > MAX_BYTES) return { response: tooLarge() };
+  const chunks = [];
+  let length = 0;
+  const reader = request.body?.getReader();
+  try {
+    if (reader) for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > MAX_BYTES) { await reader.cancel(); return { response: tooLarge() }; }
+      chunks.push(value);
+    }
+  } catch { return { response: json({ error: "body_read", message: "Request body could not be read." }, 400) }; }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
 
   let text;
   try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
     return {
       response: json({ error: "invalid_utf8", message: "Body is not UTF-8." }, 400),
     };
   }
-  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   if (!text.trim()) {
     return { response: json({ error: "empty", message: "Body is empty." }, 400) };
   }
@@ -91,6 +104,11 @@ export async function readSnapshotBody(request) {
       response: json({ error: result.code, message: result.errors.join(" ") }, 400),
     };
   }
+  const gate = inspectPublishText(text);
+  if (!gate.ok) return { response: json({
+    error: gate.code,
+    message: "Publishing is blocked. Correct the source capture and review it again. No snapshot was stored.",
+  }, 400) };
   return { text, data };
 }
 
@@ -100,3 +118,4 @@ function tooLarge() {
     message: `A single snapshot request is limited to ${MAX_BYTES} bytes.`,
   }, 413);
 }
+

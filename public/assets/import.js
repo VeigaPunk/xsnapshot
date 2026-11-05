@@ -1,0 +1,92 @@
+import { MAX_BYTES, inspectPublishText, scanSnapshot } from './schema.js';
+
+export const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
+export const MAX_IMPORT_FILES = 4096;
+const HEX = /^[a-f0-9]{64}$/;
+export function safePath(path) {
+  return typeof path === 'string' && path.length > 0 && path.length <= 1024
+    && !/[\\\x00-\x1f\x7f]/.test(path) && !path.startsWith('/')
+    && !path.split('/').some(p => !p || p === '.' || p === '..' || p.includes(':'));
+}
+async function digest(bytes) {
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function decode(bytes) { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); }
+
+/** Files stay local. Only returned snapshot text may enter the publish request. */
+export async function importSnapshot(files) {
+  if (!files.length || files.length > MAX_IMPORT_FILES) throw new Error('Choose one snapshot folder (at most 4096 files).');
+  if (files.reduce((n, f) => n + f.size, 0) > MAX_IMPORT_BYTES) throw new Error('This folder exceeds the 64 MiB local review limit.');
+  const directory = files.some(f => f.webkitRelativePath);
+  const entries = new Map();
+  let root;
+  for (const file of files) {
+    let path = file.webkitRelativePath || file.name;
+    if (directory) {
+      const slash = path.indexOf('/');
+      if (slash < 1) throw new Error('Choose a single complete snapshot folder.');
+      const name = path.slice(0, slash);
+      if (root && root !== name) throw new Error('Choose one snapshot folder at a time.');
+      root = name;
+      path = path.slice(slash + 1);
+    }
+    if (!safePath(path) || entries.has(path)) throw new Error('The import contains an unsafe or duplicate file path.');
+    entries.set(path, file);
+  }
+  const jsonPath = directory ? 'data/snapshot.json' : files[0].name;
+  if (!directory && files.length !== 1) throw new Error('Choose one JSON file or one snapshot folder.');
+  const jsonFile = entries.get(jsonPath);
+  if (!jsonFile || jsonFile.size > MAX_BYTES) throw new Error('Missing data/snapshot.json or JSON exceeds the 8 MiB limit.');
+  const jsonBytes = await jsonFile.arrayBuffer();
+  const text = decode(jsonBytes);
+  const gate = inspectPublishText(text);
+  if (!gate.data || !['ok', 'privacy_blocked'].includes(gate.code)) throw new Error('The selected snapshot failed structure validation: ' + gate.code + '.');
+  if (!directory) return { text, gate, directory: false, verified: false, report: '', reasons: ['JSON-only preview: report and artifact files were not supplied. Choose the complete snapshot folder to publish.'] };
+  const reasons = [];
+  const data = gate.data;
+  if (!gate.ok) reasons.push('The exact snapshot JSON did not pass the publish gate.');
+  if (!entries.has('REPORT.md') || !entries.has('ARTIFACTS.sha256')) throw new Error('A complete folder needs REPORT.md and ARTIFACTS.sha256.');
+  const hashes = new Map();
+  const sizes = new Map();
+  let report = '';
+  let sealText = '';
+  for (const [path, file] of entries) {
+    const bytes = path === jsonPath ? jsonBytes : await file.arrayBuffer();
+    hashes.set(path, await digest(bytes)); sizes.set(path, bytes.byteLength);
+    if (path === 'REPORT.md') report = decode(bytes);
+    if (path === 'ARTIFACTS.sha256') sealText = decode(bytes);
+    if (path.startsWith('etc/') || path.startsWith('applied/')) {
+      const scan = scanSnapshot({ config: decode(bytes) });
+      if (scan.reviewCount || scan.infoCount || scan.truncated) reasons.push(`Identifier scan blocked ${path}. Correct the source capture.`);
+    }
+  }
+  const seal = new Map();
+  for (const line of sealText.trimEnd().split('\n')) {
+    const match = /^([a-f0-9]{64})  (.+)$/.exec(line);
+    if (!match || !safePath(match[2]) || seal.has(match[2])) throw new Error('The artifact seal contains an invalid or duplicate entry.');
+    seal.set(match[2], match[1]);
+  }
+  if (seal.size !== entries.size - 1 || seal.has('ARTIFACTS.sha256')) reasons.push('The seal does not cover exactly the selected files.');
+  for (const [path, hash] of hashes) if (path !== 'ARTIFACTS.sha256' && seal.get(path) !== hash) reasons.push(`Seal mismatch or missing entry: ${path}.`);
+  const indexed = new Set();
+  for (const item of Array.isArray(data.artifacts) ? data.artifacts : []) {
+    if (!item || !safePath(item.path) || indexed.has(item.path) || !HEX.test(item.sha256) || !Number.isSafeInteger(item.bytes) || item.bytes < 0) { reasons.push('Invalid or duplicate artifact metadata.'); continue; }
+    indexed.add(item.path);
+    if (hashes.get(item.path) !== item.sha256 || sizes.get(item.path) !== item.bytes) reasons.push(`Artifact mismatch: ${item.path}.`);
+  }
+  const expected = [...entries.keys()].filter(p => p !== 'data/snapshot.json' && p !== 'ARTIFACTS.sha256');
+  if (indexed.size !== expected.length || expected.some(p => !indexed.has(p))) reasons.push('The artifact index does not cover exactly the selected inventory.');
+  const configs = Array.isArray(data.config_index) ? data.config_index : [];
+  const configPaths = new Set();
+  for (const item of configs) {
+    if (!item || !safePath(item.path) || configPaths.has(item.path) || !indexed.has(item.path) || hashes.get(item.path) !== item.snapshot_sha256 || sizes.get(item.path) !== item.bytes || !Number.isInteger(item.redactions) || item.redactions < 0 || typeof item.source !== 'string') reasons.push('Config metadata, hash or size mismatch.');
+    if (item) configPaths.add(item.path);
+  }
+  if (data.privacy?.config_files_captured !== configs.length) reasons.push('Privacy config count does not match the index.');
+  if (!Number.isInteger(data.privacy?.redactions_applied) || data.privacy.redactions_applied < configs.reduce((n, item) => n + (Number.isInteger(item?.redactions) ? item.redactions : 0), 0)) reasons.push('Privacy redaction count does not cover the config index.');
+  for (const key of ['all', 'explicit', 'foreign']) {
+    if (!Array.isArray(data.packages?.[key]) || data.packages[`${key}_count`] !== data.packages[key].length) reasons.push(`Package ${key} count mismatch.`);
+  }
+  if (!report.trim()) reasons.push('REPORT.md is empty.');
+  return { text, gate, directory: true, verified: reasons.length === 0, report, reasons: [...new Set(reasons)] };
+}

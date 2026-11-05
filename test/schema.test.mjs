@@ -57,7 +57,7 @@ test("scanner separates version-shaped numbers from addresses and skips hashes",
   assert.ok(ids("review").includes("uuid"));
   assert.ok(ids("review").includes("bearer"));
   assert.ok(ids("review").includes("machine-id-shape"));
-  assert.equal(scan.findings.filter((hit) => hit.path.endsWith(".sha256")).length, 0);
+  assert.equal(scan.findings.filter((hit) => hit.path.endsWith(".sha256")).length, 1);
 });
 
 test("unknown schema fails closed", () => {
@@ -89,4 +89,11 @@ test("script embedding cannot close the script element", () => {
 test("sha256 hex matches node crypto", async () => {
   const digest = await sha256Hex("xsnapshot");
   assert.equal(digest, createHash("sha256").update("xsnapshot").digest("hex"));
+});
+
+test("installer fails closed before download when release pin is unset", () => {
+  const script = readFileSync(join(root, "public/install.sh"), "utf8");
+  assert.throws(() => execFileSync("bash", [], { input: script, env: { PATH: "/usr/bin:/bin" }, stdio: ["pipe", "pipe", "pipe"] }), error => error.status === 1 && String(error.stderr).includes("verified tagged collector release"));
+  assert.ok(!script.includes('git -C "${DEST}" pull'));
+  assert.ok(!script.includes('XSNAPSHOT_REPO'));
 });

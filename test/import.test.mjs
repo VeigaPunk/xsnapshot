@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { importSnapshot, safePath } from '../public/assets/import.js';
+const fixture = JSON.parse(readFileSync(new URL('../public/fixtures/sample-snapshot.json', import.meta.url)));
+const hash = text => createHash('sha256').update(text).digest('hex');
+const file = (path, text) => ({ name:path.split('/').pop(), webkitRelativePath:`capture/${path}`, size:Buffer.byteLength(text), arrayBuffer:async()=>new TextEncoder().encode(text).buffer });
+function capture(options={}) {
+ const report='# Snapshot\n\n## Coverage and limits\n**Not captured:** credentials.\n';
+ const config=options.config || 'safe config\n';
+ const bodies=new Map([['REPORT.md',report],['etc/example.conf',config]]);
+ const data=structuredClone(fixture);
+ data.artifacts=[...bodies].map(([path,text])=>({path,bytes:Buffer.byteLength(text),sha256:hash(text)}));
+ data.config_index=[{source:'/etc/example.conf',path:'etc/example.conf',bytes:Buffer.byteLength(config),snapshot_sha256:hash(config),redactions:0}];
+ data.privacy.config_files_captured=1;
+ options.modify?.(data);
+ bodies.set('data/snapshot.json',JSON.stringify(data));
+ bodies.set('ARTIFACTS.sha256',[...bodies].map(([path,text])=>`${hash(text)}  ${path}`).join('\n')+'\n');
+ return [...bodies].map(([path,text])=>file(path,text));
+}
+test('complete folder verifies without uploading artifact bodies',async()=>{
+ const result=await importSnapshot(capture()); assert.equal(result.verified,true,JSON.stringify(result.reasons)); assert.ok(result.report.includes('Coverage')); assert.ok(!result.text.includes('safe config')); assert.equal(result.gate.ok,true);
+});
+test('JSON-only remains preview-only',async()=>{
+ const f=file('snapshot.json',JSON.stringify(fixture)); f.webkitRelativePath=''; const result=await importSnapshot([f]); assert.equal(result.verified,false); assert.equal(result.directory,false);
+});
+test('tampered report blocked by index and seal',async()=>{
+ const files=capture(); files[0]=file('REPORT.md','changed report'); const result=await importSnapshot(files); assert.equal(result.verified,false); assert.ok(result.reasons.some(x=>x.includes('REPORT.md')));
+});
+test('missing artifact blocks directory publish',async()=>{
+ const files=capture().filter(f=>!f.name.endsWith('.conf')); assert.equal((await importSnapshot(files)).verified,false);
+});
+test('unsealed extra file blocks directory publish',async()=>{
+ const files=capture(); files.push(file('etc/extra','anything')); assert.equal((await importSnapshot(files)).verified,false);
+});
+test('raw config identifiers block even with valid hashes',async()=>{
+ const result=await importSnapshot(capture({config:'password=abcdefghijklmnop\naddress=192.0.2.53\n'})); assert.equal(result.verified,false); assert.ok(result.reasons.some(x=>x.includes('Identifier')));
+});
+test('bad config metadata blocks',async()=>{
+ const result=await importSnapshot(capture({modify:data=>{data.config_index[0].bytes=9;}})); assert.equal(result.verified,false);
+});
+test('duplicate and unsafe paths rejected',async()=>{
+ for(const path of ['../evil','/absolute','a//b','a/./b','a/../b','a\\b','a:b','a\n']) assert.equal(safePath(path),false,path);
+ const files=capture(); files.push(files[0]); await assert.rejects(importSnapshot(files),/duplicate/);
+});
+test('duplicate seal entries rejected',async()=>{
+ const files=capture(); const seal=files.pop(); const text=new TextDecoder().decode(await seal.arrayBuffer()); files.push(file('ARTIFACTS.sha256',text+text.split('\n')[0]+'\n')); await assert.rejects(importSnapshot(files),/duplicate/);
+});
+test('mixed roots rejected',async()=>{
+ const files=capture(); files[0].webkitRelativePath='other/REPORT.md'; await assert.rejects(importSnapshot(files),/one snapshot/);
+});
+test('invalid UTF-8 rejected rather than rewritten',async()=>{
+ const f=file('snapshot.json','x');f.webkitRelativePath='';f.arrayBuffer=async()=>new Uint8Array([255]).buffer;await assert.rejects(importSnapshot([f]));
+});
+test('oversized folder rejected before reading files',async()=>{
+ const f=file('snapshot.json','x'); f.size=65*1024*1024; f.arrayBuffer=()=>{throw Error('must not read')};await assert.rejects(importSnapshot([f]),/64 MiB/);
+});
+test('JSON config secret blocks folder publish even with clean seals',async()=>{
+ const result=await importSnapshot(capture({config:'{"api_key":"abcdefghijklmnop"}'}));assert.equal(result.verified,false);
+});
+test('snapshot bytes are read once, reused for the seal and publish body',async()=>{
+ const files=capture();const json=files.find(f=>f.name==='snapshot.json');const original=json.arrayBuffer;let reads=0;json.arrayBuffer=async()=>{reads++;return original();};assert.equal((await importSnapshot(files)).verified,true);assert.equal(reads,1);
+});
+test('excessively deep JSON is rejected before preview rendering',async()=>{
+ const text=JSON.stringify(fixture).replace('"notes":','"notes":');const data={...fixture,notes:JSON.parse('['.repeat(70)+'0'+']'.repeat(70))};const f=file('snapshot.json',JSON.stringify(data));f.webkitRelativePath='';await assert.rejects(importSnapshot([f]),/too_deep/);
+});
