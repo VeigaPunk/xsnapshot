@@ -1,0 +1,17 @@
+{
+  "name": "xsnapshot",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "wrangler pages dev --ip 127.0.0.1 --port 8788",
+    "deploy": "wrangler pages deploy --project-name xsnapshot",
+    "test": "node --test",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.45.0"
+  }
+}

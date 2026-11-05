@@ -1,0 +1,140 @@
+/**
+ * Contract check against a running `wrangler pages dev`.
+ *   npm run dev
+ *   npm run smoke
+ */
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const base = (process.env.XSNAPSHOT_BASE || "http://127.0.0.1:8788").replace(/\/$/, "");
+const fixturePath = join(root, "public/fixtures/sample-snapshot.json");
+const fixtureText = readFileSync(fixturePath, "utf8");
+const fixture = JSON.parse(fixtureText);
+
+let failed = 0;
+
+function check(name, ok, detail = "") {
+  if (ok) {
+    console.log(`ok  ${name}`);
+    return;
+  }
+  failed += 1;
+  console.error(`FAIL ${name}${detail ? `: ${detail}` : ""}`);
+}
+
+async function request(path, options = {}) {
+  const response = await fetch(`${base}${path}`, options);
+  const text = await response.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { json = null; }
+  return { response, text, json };
+}
+
+const index = await request("/");
+check("landing install line", index.response.ok && index.text.includes("curl -fsSL https://xsnapshot.app/install.sh | bash"));
+check("landing names the collector", index.text.includes("github.com/VeigaPunk/xsnapshot-pc"));
+
+const demo = await request("/view.html?demo=1");
+check("demo shell", demo.response.ok && demo.text.includes('id="xsnapshot-app"') && demo.text.includes("/fixtures/sample-snapshot.json") === false);
+check("demo does not embed the fixture", !demo.text.includes('"hostname": "checkpoint"'));
+
+const sample = await request("/fixtures/sample-snapshot.json");
+check("fixture is served", sample.response.ok && sample.json && sample.json.schema === "xsnapshot/v1");
+
+const install = await request("/install.sh");
+check("install.sh is served", install.response.ok && install.text.includes("xsnapshot-pc") && install.text.includes("Nothing was uploaded."));
+
+const collection = await request("/api/snapshots");
+check("no public index", collection.response.status === 405);
+
+const badSchema = await request("/api/snapshots", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ ...fixture, schema: "xsnapshot/v2" }),
+});
+check("unknown schema rejected", badSchema.response.status === 400 && badSchema.json.error === "schema_mismatch");
+
+const pem = JSON.stringify({
+  ...fixture,
+  notes: ["-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----"],
+});
+const leaked = await request("/api/snapshots", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: pem,
+});
+check("private key rejected", leaked.response.status === 400 && leaked.json.error === "private_key");
+
+const published = await request("/api/snapshots", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: fixtureText,
+});
+check("publish returns id and token", published.response.status === 201
+  && /^[0-9a-f]{32}$/.test(published.json.id)
+  && typeof published.json.delete_token === "string"
+  && published.json.delete_token.length >= 40
+  && published.json.path === `/s/${published.json.id}`);
+
+const id = published.json.id;
+const token = published.json.delete_token;
+const stored = await request(`/api/snapshots/${id}`);
+check("stored bytes match the upload", stored.response.status === 200 && stored.text === fixtureText);
+check("stored response is unlisted", (stored.response.headers.get("x-robots-tag") || "").includes("noindex"));
+
+const page = await request(`/s/${id}`);
+check("viewer contains the snapshot", page.response.status === 200
+  && page.response.headers.get("content-type").includes("text/html")
+  && page.text.includes("checkpoint")
+  && page.text.includes("xsnapshot/v1")
+  && page.text.includes('id="xsnapshot-data"'));
+check("delete token is not in the page", !page.text.includes(token));
+
+const hostile = JSON.parse(fixtureText);
+hostile.notes = ["</script><b>owned</b>"];
+const hostileBody = JSON.stringify(hostile);
+const hostilePost = await request("/api/snapshots", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: hostileBody,
+});
+check("hostile snapshot stored", hostilePost.response.status === 201);
+const hostilePage = await request(`/s/${hostilePost.json.id}`);
+check("script payload cannot break out", hostilePage.text.includes("\\u003c/script") && !hostilePage.text.includes("<b>owned"));
+
+const missing = await request(`/api/snapshots/${"ab".repeat(16)}`);
+check("missing id is 404", missing.response.status === 404);
+const badId = await request("/api/snapshots/not-an-id");
+check("unguessable id shape", badId.response.status === 404);
+
+const noToken = await request(`/api/snapshots/${id}`, { method: "DELETE" });
+check("delete without token is 401", noToken.response.status === 401);
+const wrong = await request(`/api/snapshots/${id}`, {
+  method: "DELETE",
+  headers: { authorization: "Bearer not-the-token" },
+});
+check("wrong token is 401", wrong.response.status === 401);
+const removed = await request(`/s/${id}`, {
+  method: "DELETE",
+  headers: { "x-delete-token": token },
+});
+check("delete with token", removed.response.status === 200 && removed.json.deleted === true);
+const gone = await request(`/s/${id}`);
+check("deleted snapshot is gone", gone.response.status === 404);
+const rawGone = await request(`/api/snapshots/${id}`);
+check("deleted json is gone", rawGone.response.status === 404);
+
+if (hostilePost.json && hostilePost.json.delete_token) {
+  await request(`/api/snapshots/${hostilePost.json.id}`, {
+    method: "DELETE",
+    headers: { authorization: `Bearer ${hostilePost.json.delete_token}` },
+  });
+}
+
+if (failed) {
+  console.error(`${failed} failed`);
+  process.exit(1);
+}
+console.log("smoke ok");

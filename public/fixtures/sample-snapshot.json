@@ -1,0 +1,297 @@
+{
+  "schema": "xsnapshot/v1",
+  "snapshot_id": "2026-11-05",
+  "captured_at": "2026-11-05T12:00:00Z",
+  "collector": {
+    "name": "xsnapshot-pc",
+    "version": "1.0.0",
+    "python": "3.12.3"
+  },
+  "host": {
+    "hostname": "checkpoint",
+    "chassis": "desktop",
+    "machine": "Example workstation",
+    "kernel": "6.12.0-example",
+    "architecture": "x86_64",
+    "os": "Example Linux",
+    "os_id": "example",
+    "os_version": "1"
+  },
+  "os": {
+    "name": "Example Linux",
+    "pretty_name": "Example Linux 1",
+    "id": "example",
+    "build_id": "1",
+    "home_url": "https://example.invalid",
+    "documentation_url": "https://example.invalid/docs",
+    "kernel": "6.12.0-example",
+    "arch": "x86_64"
+  },
+  "omarchy": {
+    "version": "not installed",
+    "branch": "",
+    "channel": "",
+    "last_package_update": ""
+  },
+  "hardware": {
+    "cpu": {
+      "model": "Example Eight-Core Processor",
+      "sockets": "1",
+      "cores": "8 per socket",
+      "threads": "16",
+      "max_mhz": "4200.000",
+      "min_mhz": "800.000",
+      "microcode": "0xexample",
+      "virtualization": "example-v"
+    },
+    "memory": {
+      "total_bytes": 17179869184,
+      "used_bytes": 4294967296,
+      "available_bytes": 12884901888,
+      "total_human": "16.0 GiB",
+      "modules": [
+        "Size: 16 GB",
+        "Locator: DIMM1",
+        "Type: DDR5",
+        "Speed: 5600 MT/s",
+        "Manufacturer: Example",
+        "Part Number: EX-16G",
+        "Serial Number: <redacted>"
+      ]
+    },
+    "gpu": {
+      "name": "Example GPU",
+      "vram": "8192 MiB",
+      "driver": "100.0",
+      "power_limit": "150 W"
+    },
+    "board": {
+      "model": "Example Board X1",
+      "version": "1.0",
+      "bios": "1.0",
+      "bios_date": "2026-01-15",
+      "system_product": "Checkpoint Workstation"
+    },
+    "devices": "00:00.0 Example host bridge\n01:00.0 Example GPU\n02:00.0 Example ethernet",
+    "usb": "Bus 001 Device 002: Example Keyboard\nBus 001 Device 003: Example Mouse"
+  },
+  "storage": {
+    "lsblk_json": {
+      "blockdevices": [
+        {
+          "name": "nvme0n1",
+          "size": "512G",
+          "type": "disk",
+          "fstype": null,
+          "mountpoints": [],
+          "rota": false,
+          "model": "Example NVMe",
+          "tran": "nvme",
+          "children": [
+            {
+              "name": "nvme0n1p1",
+              "size": "512G",
+              "type": "part",
+              "fstype": "ext4",
+              "mountpoints": ["/"],
+              "rota": false,
+              "model": null,
+              "tran": null
+            }
+          ]
+        }
+      ]
+    },
+    "df": "Filesystem     Type  Size  Used Avail Use% Mounted on\n/dev/mapper/root ext4  512G   40G  450G   9% /",
+    "swap": "NAME       TYPE SIZE PRIO\n/dev/zram0 swap   4G  100",
+    "zram": "NAME       DISKSIZE DATA COMPR ALGORITHM\n/dev/zram0       4G  1G  400M zstd",
+    "snapper": "",
+    "encryption": "inactive"
+  },
+  "network": {
+    "links": "lo               UNKNOWN        <mac> <LOOPBACK,UP>\neth0             UP             <mac> <ip>/24",
+    "routes": "default via <gateway> dev eth0 proto dhcp src <source>",
+    "listeners": "Netid State  Recv-Q Send-Q Local Address:Port Peer Address:Port\nudp   UNCONN 0      0      <ip>:68           <ip>:*",
+    "dns": "Current DNS Server: <redacted>\nDNS Servers: <redacted>",
+    "firewall": "Status: inactive",
+    "rfkill": "0: phy0: Wireless LAN\n\tSoft blocked: no\n\tHard blocked: no"
+  },
+  "services": {
+    "system_enabled": "example-sync.service enabled",
+    "system_running": "example-sync.service running",
+    "timers": "example-cleanup.timer",
+    "user_enabled": "example-user.service enabled",
+    "user_running": "example-user.service running",
+    "failed": "",
+    "user_failed": ""
+  },
+  "boot": {
+    "bootctl": "Product: Example firmware\nFirmware: UEFI 2.70\nSecure Boot: disabled",
+    "efibootmgr": "BootCurrent: 0001\nBootOrder: 0001\nBoot0001* Example Linux",
+    "secure_boot": "SecureBoot disabled",
+    "tpm": "tpm_version_major=2",
+    "cmdline": "root=/dev/mapper/root cryptdevice=PARTUUID=<uuid>:root quiet"
+  },
+  "desktop": {
+    "env": "XDG_CURRENT_DESKTOP=Example\nXDG_SESSION_TYPE=wayland\nDESKTOP_SESSION=example",
+    "hyprland": "not reported",
+    "monitors": "Monitor DP-1\n  1920x1080@60\n  serial: <redacted>",
+    "bindings": "bind = SUPER, Return, exec, terminal",
+    "theme": "plain",
+    "waybar": "not installed",
+    "locale": "System Locale: LANG=C.UTF-8",
+    "time": "Time zone: UTC",
+    "audio": "Audio\n  Devices:\n    1. Example Output [default]"
+  },
+  "dev": {
+    "tools": {
+      "bash": "GNU bash, version 5.2.37(1)-release",
+      "git": "git version 2.49.0",
+      "python": "Python 3.12.3",
+      "node": "v22.14.0"
+    },
+    "npm_global": "example-cli@2.0.0",
+    "cargo_installed": "",
+    "pip_user": "",
+    "gem_local": "",
+    "projects": ["demo"],
+    "manifests": ["demo/package.json"]
+  },
+  "docker": {
+    "info": {
+      "ServerVersion": "29.0.0",
+      "StorageDriver": "overlay2",
+      "CgroupDriver": "systemd",
+      "CgroupVersion": "2",
+      "OperatingSystem": "Example Linux",
+      "Architecture": "x86_64",
+      "NCPU": 8,
+      "MemTotal": 17179869184,
+      "DockerRootDir": "/var/lib/docker",
+      "LiveRestoreEnabled": false
+    },
+    "containers": ["demo | example/demo:1 | Exited"],
+    "images": ["example/demo:1 | 20MB"],
+    "volumes": [],
+    "networks": ["bridge | bridge | local"]
+  },
+  "agents": {
+    "omp_agents": 0,
+    "omp_model_roles": {},
+    "devin_agents": 0,
+    "devin_theme": "unknown",
+    "devin_model": "unknown",
+    "agents_skills": 0,
+    "opencode_configs": [],
+    "codex_config": false,
+    "grok_config": false,
+    "kimi_tui_config": false,
+    "claude_settings": false
+  },
+  "packages": {
+    "explicit_count": 4,
+    "all_count": 6,
+    "foreign_count": 1,
+    "foreign": ["example 1.2.16.1-1"],
+    "explicit": [
+      "bash 5.2.37-1",
+      "git 2.49.0-1",
+      "example 1.2.16.1-1",
+      "openssh 10.0p2-1"
+    ],
+    "all": [
+      "bash 5.2.37-1",
+      "example 1.2.16.1-1",
+      "git 2.49.0-1",
+      "glibc 2.41-1",
+      "linux 6.12.0-1",
+      "openssh 10.0p2-1"
+    ],
+    "largest": ["12.0 MiB linux"]
+  },
+  "config_footprint": {
+    "home": { "files": 1, "bytes": 14 },
+    "etc": { "files": 2, "bytes": 31 }
+  },
+  "config_index": [
+    {
+      "source": "~/.bashrc",
+      "path": "applied/.bashrc",
+      "bytes": 14,
+      "snapshot_sha256": "65fb7a4b4ace7f76a552b807bb91f4dceb913fe17892afec7571d000f68da5bb",
+      "redactions": 0
+    },
+    {
+      "source": "/etc/hosts",
+      "path": "etc/hosts",
+      "bytes": 13,
+      "snapshot_sha256": "e2049cf6ce26bb0c5e50eb191c506a8d907626316ba1d4176555b261b781da69",
+      "redactions": 1
+    },
+    {
+      "source": "/etc/os-release",
+      "path": "etc/os-release",
+      "bytes": 18,
+      "snapshot_sha256": "269c609027f326031facc8d49a715518e1aeb0d4a3126b2b3c14c766d178b6bc",
+      "redactions": 0
+    }
+  ],
+  "privacy": {
+    "policy": "allow-list plus redaction; secrets and unique identifiers excluded",
+    "excluded": [
+      "SSH/GPG private keys",
+      "password-manager vaults",
+      "browser profiles, cookies, history, local storage",
+      "API keys, OAuth tokens, session tokens",
+      "shell and agent conversation histories",
+      "machine and boot IDs",
+      "partition UUIDs, MAC/IP addresses, hardware serials",
+      "local account names and home paths",
+      "caches, blobs, logs, sessions, backups"
+    ],
+    "redactions_applied": 4,
+    "config_files_captured": 3,
+    "artifact_seal": "ARTIFACTS.sha256"
+  },
+  "commands": [
+    {
+      "command": "lscpu",
+      "started_at": "2026-11-05T12:00:01Z",
+      "returncode": 0,
+      "stdout_bytes": 120,
+      "stderr_bytes": 0
+    },
+    {
+      "command": "pacman -Q",
+      "started_at": "2026-11-05T12:00:02Z",
+      "returncode": 0,
+      "stdout_bytes": 80,
+      "stderr_bytes": 0
+    }
+  ],
+  "notes": [
+    "Synthetic fixture for the xsnapshot viewer. Not captured from a real machine."
+  ],
+  "artifacts": [
+    {
+      "path": "REPORT.md",
+      "bytes": 14,
+      "sha256": "52dede9ed089b23512b418a5b892a69b2512e10d6d72375d5ff9b6d6a4dc141e"
+    },
+    {
+      "path": "applied/.bashrc",
+      "bytes": 14,
+      "sha256": "65fb7a4b4ace7f76a552b807bb91f4dceb913fe17892afec7571d000f68da5bb"
+    },
+    {
+      "path": "etc/hosts",
+      "bytes": 13,
+      "sha256": "e2049cf6ce26bb0c5e50eb191c506a8d907626316ba1d4176555b261b781da69"
+    },
+    {
+      "path": "etc/os-release",
+      "bytes": 18,
+      "sha256": "269c609027f326031facc8d49a715518e1aeb0d4a3126b2b3c14c766d178b6bc"
+    }
+  ]
+}
