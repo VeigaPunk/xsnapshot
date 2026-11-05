@@ -1,0 +1,2 @@
+# Shell scripts must stay LF so Git Bash `bash -n` parses the same bytes on every OS.
+*.sh text eol=lf

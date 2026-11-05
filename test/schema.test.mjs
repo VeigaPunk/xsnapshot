@@ -18,7 +18,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const fixture = JSON.parse(readFileSync(join(root, "public/fixtures/sample-snapshot.json"), "utf8"));
 
 test("install.sh is valid bash", () => {
-  execFileSync("bash", ["-n", join(root, "public/install.sh")]);
+  const script = readFileSync(join(root, "public/install.sh"), "utf8");
+  execFileSync("bash", ["-n"], { input: script });
 });
 
 test("sample fixture is xsnapshot/v1 and publishable", () => {
