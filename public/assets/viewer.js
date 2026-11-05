@@ -146,11 +146,11 @@ function scanBlock(scan) {
   const clean = scan.reviewCount === 0;
   const intro = clean
     ? "No UUID, MAC, machine-id, email, bearer, private-key, or secret-assignment patterns in this JSON. Addresses should already be placeholders such as <ip>, <mac>, <uuid>, <email>, and <redacted>."
-    : "Review these matches before publishing. The collector should have removed them. Publishing still requires you to confirm; a private-key block is refused by the server.";
+    : "These matches block publishing. Correct the source capture, then import it again. There is no publish-anyway override.";
   const bits = [el("p", {}, [intro])];
   if (scan.infoCount) {
     bits.push(el("p", { class: "muted" }, [
-      `${scan.infoCount} four-part number${scan.infoCount === 1 ? "" : "s"} inside package or tool lists. Those are often versions, not addresses.`,
+      `${scan.infoCount} four-part number${scan.infoCount === 1 ? "" : "s"} inside recognized package inventory version strings. Those are informational; network-address shapes elsewhere block publishing.`,
     ]));
   }
   if (scan.truncated) {
@@ -695,3 +695,4 @@ function append(node, children) {
     else node.append(document.createTextNode(String(child)));
   }
 }
+

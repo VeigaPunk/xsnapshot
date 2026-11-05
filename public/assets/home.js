@@ -1,136 +1,126 @@
-import { MAX_BYTES } from "./schema.js";
+import { inspectPublishText } from "./schema.js";
+import { importSnapshot, MAX_IMPORT_FILES } from "./import.js";
 import { renderSnapshot } from "./viewer.js";
 
 const drop = document.querySelector("[data-drop]");
 const input = document.querySelector("[data-file]");
+const folder = document.querySelector("[data-folder]");
 const stage = document.querySelector("[data-stage]");
 const sample = document.querySelector("[data-sample]");
+let generation = 0;
+let publishing = false;
 
+for (const button of document.querySelectorAll("[data-copy]")) {
+  button.addEventListener("click", () => copyText(button.dataset.copy || "", button));
+}
 if (drop && input && stage) {
-  for (const button of document.querySelectorAll("[data-copy]")) {
-    button.addEventListener("click", () => copyText(button.dataset.copy || "", button));
-  }
-  drop.addEventListener("dragover", (event) => {
-    event.preventDefault();
-    drop.classList.add("hot");
-  });
+  drop.addEventListener("dragover", event => { event.preventDefault(); drop.classList.add("hot"); });
   drop.addEventListener("dragleave", () => drop.classList.remove("hot"));
-  drop.addEventListener("drop", (event) => {
-    event.preventDefault();
-    drop.classList.remove("hot");
-    const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
-    if (file) readFile(file);
-  });
-  input.addEventListener("change", () => {
-    const file = input.files && input.files[0];
-    if (file) readFile(file);
-  });
-  if (sample) {
-    sample.addEventListener("click", async () => {
-      sample.disabled = true;
-      try {
-        const response = await fetch("/fixtures/sample-snapshot.json");
-        if (!response.ok) throw new Error(String(response.status));
-        ingest(await response.text(), "sample-snapshot.json");
-      } catch {
-        stage.replaceChildren(banner("The sample fixture could not be loaded."));
-      } finally {
-        sample.disabled = false;
-      }
-    });
-  }
-}
-
-function readFile(file) {
-  if (file.size > MAX_BYTES) {
-    stage.replaceChildren(banner(`That file is over the ${MAX_BYTES} byte request limit.`));
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => ingest(String(reader.result || ""), file.name);
-  reader.onerror = () => stage.replaceChildren(banner("The file could not be read."));
-  reader.readAsText(file);
-}
-
-function ingest(text, name) {
-  stage.replaceChildren();
-  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    stage.append(banner(`${name} is not JSON.`));
-    return;
-  }
-  const render = document.createElement("div");
-  render.className = "render";
-  const result = renderSnapshot(render, data);
-  stage.append(render);
-  if (!result.publishable) return;
-  const panel = publishPanel(text, result.scan);
-  const scan = render.querySelector("#scan");
-  if (scan) scan.after(panel);
-  else render.prepend(panel);
-}
-
-function publishPanel(text, scan) {
-  const review = scan.reviewCount > 0;
-  const reviewed = checkbox("I reviewed the redaction preview.");
-  const anyway = checkbox("Publish anyway. I reviewed the matches above.");
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = "Publish unlisted link";
-  const status = document.createElement("p");
-  status.className = "status";
-  status.setAttribute("role", "status");
-  const result = document.createElement("div");
-  result.className = "publish-result";
-
-  const panel = document.createElement("section");
-  panel.className = "publish";
-  panel.append(
-    el("h2", {}, ["Publish"]),
-    el("p", {}, [
-      "Nothing is uploaded until you press publish. The link is unlisted: anyone who has it can read the JSON. There is no account. Save the delete token; the server stores only its hash.",
-    ]),
-  );
-  if (review) {
-    panel.append(el("p", { class: "warn-text" }, [
-      `${scan.reviewCount} pattern${scan.reviewCount === 1 ? "" : "s"} still need a look. A private-key block is refused even if you confirm.`,
-    ]));
-  }
-  panel.append(reviewed.label);
-  if (review) panel.append(anyway.label);
-  panel.append(button, status, result);
-
-  const sync = () => {
-    button.disabled = !reviewed.input.checked || (review && !anyway.input.checked);
-  };
-  reviewed.input.addEventListener("change", sync);
-  anyway.input.addEventListener("change", sync);
-  sync();
-
-  button.addEventListener("click", async () => {
-    button.disabled = true;
-    status.textContent = "Publishing…";
-    result.replaceChildren();
+  drop.addEventListener("drop", async event => {
+    event.preventDefault(); drop.classList.remove("hot");
+    if (publishing) return;
+    const turn = ++generation;
+    stage.replaceChildren(banner("Reading your selection locally…"));
     try {
-      const response = await fetch("/api/snapshots", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: text,
-      });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        status.textContent = body.message || "Publish failed.";
-        sync();
-        return;
+      const items = [...(event.dataTransfer?.items || [])];
+      const entries = items.map(item => item.webkitGetAsEntry?.()).filter(Boolean);
+      const files = entries.length ? await droppedFiles(entries) : [...event.dataTransfer.files];
+      await load(files, turn);
+    } catch (error) { if (turn === generation) stage.replaceChildren(banner(error.message)); }
+  });
+  for (const picker of [input, folder].filter(Boolean)) picker.addEventListener("change", () => {
+    if (publishing) return;
+    const files = [...picker.files]; picker.value = "";
+    if (files.length) load(files, ++generation);
+  });
+  sample?.addEventListener("click", async () => {
+    if (publishing) return;
+    const turn = ++generation;
+    stage.replaceChildren(banner("Loading the synthetic example…"));
+    try {
+      const response = await fetch("/fixtures/sample-snapshot.json");
+      if (!response.ok) throw new Error("The sample fixture could not be loaded.");
+      const text = await response.text();
+      const file = new File([text], "sample-snapshot.json", { type: "application/json" });
+      await load([file], turn);
+    } catch (error) { if (turn === generation) stage.replaceChildren(banner(error.message)); }
+  });
+}
+async function droppedFiles(entries) {
+  const files = [];
+  async function visit(entry, prefix = "", depth = 0) {
+    if (depth > 32 || files.length >= MAX_IMPORT_FILES) throw new Error("The selected directory is too large or too deeply nested.");
+    const path = prefix + entry.name;
+    if (entry.isFile) {
+      const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+      files.push({ name: file.name, size: file.size, webkitRelativePath: prefix ? path : "", arrayBuffer: () => file.arrayBuffer() });
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      for (;;) {
+        const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+        if (!batch.length) break;
+        for (const child of batch) await visit(child, path + "/", depth + 1);
       }
-      status.textContent = "Published. The token is shown once.";
-      remember(body.id, body.delete_token);
-      result.append(published(body));
+    }
+  }
+  for (const entry of entries) await visit(entry);
+  return files;
+}
+async function load(files, turn) {
+  if (turn !== generation) return;
+  stage.replaceChildren(banner("Verifying locally. Your files are not being uploaded…"));
+  try {
+    const imported = await importSnapshot(files);
+    if (turn !== generation) return;
+    stage.replaceChildren();
+    const render = el("div", { class: "render" });
+    stage.append(render);
+    renderSnapshot(render, imported.gate.data);
+    const panel = publishPanel(imported, turn);
+    const scan = render.querySelector("#scan");
+    if (scan) scan.after(panel); else render.prepend(panel);
+  } catch (error) { if (turn === generation) stage.replaceChildren(banner(error.message || "The selection could not be read.")); }
+}
+function publishPanel(imported, turn) {
+  const { text, gate, verified, report, reasons } = imported;
+  const reviewed = checkbox("I reviewed this REPORT.md, the excluded-material list, and the identifier scan. I want to publish only this snapshot JSON.");
+  const button = el("button", { type: "button" }, ["Publish unlisted link"]);
+  const status = el("p", { class: "status", role: "status" });
+  const result = el("div", { class: "publish-result" });
+  const panel = el("section", { class: "publish" }, [
+    el("p", { class: "eyebrow" }, ["Local review → optional publish"]),
+    el("h2", {}, [verified && gate.ok ? "Ready for your review" : "Preview only"]),
+    el("p", {}, ["Only snapshot.json is published. Report and artifact bodies stay in this browser. An unlisted link is readable by anyone who has it. Save the delete token."]),
+  ]);
+  if (report) {
+    const details = el("details", { class: "report-review" }, [el("summary", {}, ["Read REPORT.md · local only"]), el("pre", {}, [report])]);
+    panel.append(details);
+  }
+  if (!gate.ok) panel.append(banner("Publishing is blocked by the exact-byte privacy or structure check. Correct the source capture and import again. There is no override."));
+  for (const reason of reasons) panel.append(banner(reason));
+  if (verified) panel.append(el("p", { class: "verified-note" }, ["Selected file hashes, seal coverage, config metadata and package counts verified locally. This is not a substitute for running the collector’s own validate command or reviewing the capture."]));
+  panel.append(reviewed.label, button, status, result);
+  let submitted = false;
+  const sync = () => { button.disabled = submitted || publishing || turn !== generation || !verified || !gate.ok || !reviewed.input.checked; };
+  reviewed.input.addEventListener("change", sync); sync();
+  button.addEventListener("click", async () => {
+    if (button.disabled || turn !== generation || !inspectPublishText(text).ok) return;
+    publishing = true; submitted = true; sync();
+    for (const control of [input, folder, sample].filter(Boolean)) control.disabled = true;
+    status.textContent = "Publishing your reviewed snapshot…";
+    try {
+      const response = await fetch("/api/snapshots", { method: "POST", headers: { "content-type": "application/json" }, body: text });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) { status.textContent = body.message || "Publish rejected. No link was returned."; submitted = false; return; }
+      if (!/^[a-f0-9]{32}$/.test(body.id) || typeof body.delete_token !== "string" || body.path !== `/s/${body.id}` || body.delete_path !== `/api/snapshots/${body.id}`) throw new Error("unexpected response");
+      status.textContent = "Published. Save your link and delete token below.";
+      remember(body.id, body.delete_token); result.append(published(body));
     } catch {
-      status.textContent = "The Pages function did not answer. Local dev needs wrangler pages dev so the SNAPSHOTS binding exists.";
+      status.textContent = "The publish outcome is uncertain. Do not retry automatically: the server may have stored it. No valid link or token was received.";
+      // No blind retries after a network failure: they may create orphaned objects.
+    } finally {
+      publishing = false;
+      for (const control of [input, folder, sample].filter(Boolean)) control.disabled = false;
       sync();
     }
   });
@@ -218,3 +208,4 @@ function el(tag, attrs, children) {
   }
   return node;
 }
+

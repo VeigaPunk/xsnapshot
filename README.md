@@ -12,21 +12,15 @@ No accounts, snapshot diffs, or fleet dashboard in this version.
 curl -fsSL https://xsnapshot.app/install.sh | bash
 ```
 
-The same script is `public/install.sh`. It clones `xsnapshot-pc` into `./xsnapshot-pc` (or `$XSNAPSHOT_DIR`) and runs `./bin/xsnapshot collect`. A snapshot that already exists for today is left alone. Set `XSNAPSHOT_FORCE=1` to recapture it.
+The same script is `public/install.sh`. It is currently **gated** and exits before downloading or executing anything: a tagged collector release and its exact commit have not been verified. It must not follow default-branch HEAD. See `IMPLEMENTATION.md` for the M4 blocker.
 
-Or run the collector from a checkout:
-
-```bash
-git clone https://github.com/VeigaPunk/xsnapshot-pc.git
-cd xsnapshot-pc
-./bin/xsnapshot collect
-```
+Use an independently reviewed collector checkout until a release is pinned. This site does not install or capture anything on the visitor’s behalf.
 
 Read `snapshots/<date>/REPORT.md` before sharing anything. The allow-list is the privacy control. Redaction is the second line. Windows and macOS collectors are not in this version.
 
 ## Share a snapshot
 
-Drop `data/snapshot.json` on the site. Rendering happens in the browser. Publish is separate: after the redaction preview, `POST /api/snapshots` stores that JSON and returns an unlisted id plus a delete token. The server stores the token only as a SHA-256 hash.
+Choose or drop a complete `snapshots/<id>/` folder. The browser verifies the seal, artifact/config hashes and byte sizes, report, counts and identifier scan locally. Read REPORT.md and the excluded-material list, then explicitly confirm to enable publish. Only the exact original snapshot JSON is sent to `POST /api/snapshots`; report and artifact bodies remain local. A single JSON file is preview-only. There is no publish-anyway override. The server independently rejects privacy matches and stores the delete token only as a SHA-256 hash.
 
 The viewer renders the `xsnapshot/v1` fields the collector writes: host, OS, hardware, storage, network, boot, desktop, services, packages, dev tools, docker, agents, config index, artifacts, privacy, and commands. Config file bodies stay in the local snapshot directory. They are not in `snapshot.json` and are not uploaded. An unknown `schema` is refused and not half-rendered.
 
@@ -77,9 +71,9 @@ Objects stay until someone deletes them with the token. There is no list endpoin
 
 `id` is 32 hex characters (128 random bits). A wrong or missing token is `401`. An unknown id is `404`.
 
-Rejected publishes: invalid JSON, schema other than `xsnapshot/v1`, missing required keys, a private-key block, or a body over 8 MiB. The 8 MiB cap is a single-request limit, not a quota. The required keys match the collector's JSON check: `schema`, `snapshot_id`, `captured_at`, `host`, `os`, `hardware`, `storage`, `desktop`, `packages`, `config_index`, `artifacts`, `privacy`.
+Rejected publishes: invalid UTF-8/JSON, a BOM, schema other than `xsnapshot/v1`, missing required keys, duplicate decoded keys, excessive nesting or complexity, identifier/secret matches, or a body over 8 MiB. The 8 MiB cap is a single-request limit, not a quota. The required keys match the collector's JSON check: `schema`, `snapshot_id`, `captured_at`, `host`, `os`, `hardware`, `storage`, `desktop`, `packages`, `config_index`, `artifacts`, `privacy`.
 
-`xsnapshot validate` in the collector repo also seals the snapshot directory. This site cannot do that check, because v0 never receives those files.
+`xsnapshot validate` in the collector repo remains required. The browser checks supplied file hashes without uploading them; the server cannot attest to local files or human review. These checks are not a complete reproduction of the collector CLI. The importer limits local input to 4096 files / 64 MiB; snapshot JSON is capped at 8 MiB / 200,000 JSON tokens / nesting depth 64. See `IMPLEMENTATION.md` for validation scope and runtime verification limits.
 
 ## Handoff
 
@@ -88,3 +82,4 @@ Rejected publishes: invalid JSON, schema other than `xsnapshot/v1`, missing requ
 ## License
 
 MIT. See [LICENSE](LICENSE).
+

@@ -30,18 +30,15 @@
 
     <section id="install">
       <h2>Run it on the machine</h2>
-      <p class="fine">One line clones the public collector and captures a snapshot in the current directory. The collector is allow-list only. It redacts secrets before it writes. It does not upload.</p>
+      <p class="fine">Installer distribution is waiting for a verified collector release. The command below currently stops safely without downloading or running code. The collector is allow-list only. It redacts secrets before it writes. It does not upload.</p>
       <div class="stack">
         <div class="command">
           <code>curl -fsSL https://xsnapshot.app/install.sh | bash</code>
           <button type="button" class="ghost" data-copy="curl -fsSL https://xsnapshot.app/install.sh | bash">Copy</button>
         </div>
-        <div class="command">
-          <code>git clone https://github.com/VeigaPunk/xsnapshot-pc.git &amp;&amp; cd xsnapshot-pc &amp;&amp; ./bin/xsnapshot collect</code>
-          <button type="button" class="ghost" data-copy="git clone https://github.com/VeigaPunk/xsnapshot-pc.git &amp;&amp; cd xsnapshot-pc &amp;&amp; ./bin/xsnapshot collect">Copy</button>
-        </div>
+
       </div>
-      <p class="fine">That writes <code>snapshots/&lt;date&gt;/data/snapshot.json</code> and <code>REPORT.md</code>. Read the report before you share anything. Same-day reruns leave an existing snapshot in place unless you set <code>XSNAPSHOT_FORCE=1</code>.</p>
+      <p class="fine">An approved collector capture writes <code>snapshots/&lt;date&gt;/data/snapshot.json</code> and <code>REPORT.md</code>. Read the report before you share anything. Same-day reruns leave an existing snapshot in place unless you set <code>XSNAPSHOT_FORCE=1</code>.</p>
     </section>
 
     <section class="grid" aria-label="What a snapshot records">
@@ -67,8 +64,12 @@
         <article class="panel"><span>03</span><p>Publish gives you an unlisted link and a delete token. No account.</p></article>
       </div>
       <div class="drop" data-drop>
-        <strong>Drop snapshot.json</strong>
-        <p class="fine">The viewer renders it in this browser. Publish is a separate step.</p>
+        <strong>Drop your snapshot folder</strong>
+        <p class="fine">Choose the complete snapshots/&lt;id&gt;/ folder for local report and integrity review. A single JSON file opens a preview only.</p>
+        <label class="file button ghost">
+          Choose snapshot folder
+          <input data-folder type="file" webkitdirectory multiple>
+        </label>
         <label class="file button ghost">
           Choose snapshot.json
           <input data-file type="file" accept="application/json,.json">
@@ -87,3 +88,4 @@
   <script type="module" src="/assets/home.js"></script>
 </body>
 </html>
+

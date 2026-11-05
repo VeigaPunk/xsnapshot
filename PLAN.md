@@ -110,7 +110,7 @@ Publishing should require all of:
 - [ ] Human confirmation of REPORT.md privacy section + excluded-material list
 - [ ] Gate runs on the exact bytes being published
 
-**Shipped today (gap):** browser `scanSnapshot` preview + checkboxes; server rejects private-key blocks + bad schema. **Override “publish anyway” is allowed**; REPORT.md / artifact hashes are not available on a JSON-only drop. Closing this gap is a primary remaining implementable item (depends on import-unit decision).
+**Implemented in the current proposal:** directory selection/drop with local seal/index/config hash review and inert REPORT.md display; JSON-only stays preview-only. Explicit human review is required in the browser, identifier matches hard-block without override, and the server independently scans the exact JSON. See `IMPLEMENTATION.md` for deliberate collector-validation differences and outstanding runtime QA.
 
 ## Domain and Cloudflare
 
@@ -123,8 +123,8 @@ Wire everything possible in-repo; live DNS / account changes wait for João. Che
 | M0 | Plan (this file + canvas Page) | **Done** |
 | M1 | Scaffold: landing, viewer shell, sample JSON, wrangler | **Done** (PR #1) |
 | M2 | Functions: publish / get / delete + R2; local `wrangler pages dev` smoke | **Done** (PR #1) |
-| M3 | Privacy gate UI + identifier scan aligned to xsnapshot-pc tests | **Partial** — preview exists; hard-block + REPORT.md/hash gate still open |
-| M4 | Install line points at **tagged** xsnapshot-pc release; Linux copy verified | **Open** (`install.sh` still clones default-branch HEAD `--depth 1`) |
+| M3 | Privacy gate UI + identifier scan aligned to xsnapshot-pc tests | **Implemented for review** — hard-block, exact-byte gate, directory seal/report checks; real Pages/browser QA pending |
+| M4 | Install line points at **tagged** xsnapshot-pc release; Linux copy verified | **Blocked** — no verified tagged release; installer fails closed rather than running default-branch HEAD |
 | M5 | João review → merge site PRs | **Done** for scaffold + handoff docs (PR #1, #2). Further feature PRs still need his yes for deploy |
 | M6 | Cloudflare Pages + R2 + xsnapshot.app DNS/TLS | **Blocked** — wait for João; run `DEPLOY.md` |
 | M7 | Windows PowerShell collector port | Post-v0 launch (collector repo) |
@@ -158,3 +158,8 @@ npm run smoke
 ```
 
 Deploy remains gated on João — `DEPLOY.md`.
+
+
+## Current implementation receipt
+
+See `IMPLEMENTATION.md` for the directory-import choice, exact checks, test evidence and M6 blockers. Feature work remains in a draft PR; no merge, deployment or DNS action is implied.
