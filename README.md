@@ -81,6 +81,10 @@ Rejected publishes: invalid JSON, schema other than `xsnapshot/v1`, missing requ
 
 `xsnapshot validate` in the collector repo also seals the snapshot directory. This site cannot do that check, because v0 never receives those files.
 
+## Handoff
+
+`PLAN.md` is the v0 plan, the shipped-vs-contract gap list, and the open questions. `DEPLOY.md` is the go-live runbook — merge, deploy, and DNS all wait for Joao. `AGENTS.md` records agent rules for this repo.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
