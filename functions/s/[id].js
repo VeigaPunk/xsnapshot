@@ -1,0 +1,86 @@
+import { escapeForScriptJson, isSnapshotId } from "../../public/assets/schema.js";
+import { deleteSnapshot } from "../_lib/snapshot-delete.js";
+import { json, requireBucket, routeId } from "../_lib/http.js";
+import { objectKey } from "../_lib/store.js";
+
+export async function onRequestGet(context) {
+  const missing = requireBucket(context.env);
+  if (missing) return missing;
+  const id = routeId(context.params);
+  if (!isSnapshotId(id)) return text("Snapshot not found.", 404);
+
+  const object = await context.env.SNAPSHOTS.get(objectKey(id));
+  if (!object) return text("Snapshot not found.", 404);
+
+  const raw = await object.text();
+  const shell = await loadShell(context);
+  const embedded = `<script type="application/json" id="xsnapshot-data">${escapeForScriptJson(raw)}</script>`;
+  if (!shell.includes("<!--SNAPSHOT-->")) {
+    return json({
+      error: "viewer_template",
+      message: "view.html is missing the snapshot marker.",
+    }, 500);
+  }
+  const html = shell.replace("<!--SNAPSHOT-->", embedded);
+  return new Response(html, {
+    status: 200,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
+      "x-robots-tag": "noindex, nofollow",
+      "referrer-policy": "no-referrer",
+    },
+  });
+}
+
+export function onRequestDelete(context) {
+  return deleteSnapshot(context, routeId(context.params));
+}
+
+async function loadShell(context) {
+  if (context.env && context.env.ASSETS && typeof context.env.ASSETS.fetch === "function") {
+    try {
+      const url = new URL("/view.html", context.request.url);
+      const response = await context.env.ASSETS.fetch(new Request(url, { method: "GET" }));
+      if (response.ok) return response.text();
+    } catch {
+      // Fall through to the inline shell.
+    }
+  }
+  return fallbackShell();
+}
+
+function fallbackShell() {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Snapshot · xsnapshot</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">xsnapshot</a>
+    <span class="muted">unlisted snapshot</span>
+  </header>
+  <main id="xsnapshot-app" class="wrap"></main>
+  <!--SNAPSHOT-->
+  <script type="module" src="/assets/viewer.js"></script>
+</body>
+</html>`;
+}
+
+function text(message, status) {
+  return new Response(message, {
+    status,
+    headers: {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "no-store",
+      "x-robots-tag": "noindex, nofollow",
+    },
+  });
+}

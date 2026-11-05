@@ -1,0 +1,697 @@
+import { SCHEMA, scanSnapshot, validateSnapshot } from "./schema.js";
+
+const KNOWN_KEYS = new Set([
+  "schema", "snapshot_id", "captured_at", "collector", "host", "os", "omarchy",
+  "hardware", "storage", "network", "services", "boot", "desktop", "dev", "docker",
+  "agents", "packages", "config_footprint", "config_index", "privacy", "commands",
+  "notes", "artifacts",
+]);
+
+const SCAN_LABELS = {
+  uuid: "UUID",
+  mac: "MAC address",
+  ipv4: "IPv4 shape",
+  "machine-id": "machine-id or boot-id",
+  "machine-id-shape": "32-hex token",
+  email: "email",
+  bearer: "bearer token",
+  "private-key": "private key",
+  "secret-assign": "secret-shaped assignment",
+};
+
+export function renderSnapshot(root, data) {
+  root.replaceChildren();
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    root.append(note("This file is not a JSON object."));
+    return { ok: false, publishable: false, scan: null };
+  }
+  if (data.schema !== SCHEMA) {
+    root.append(note(
+      `This viewer reads schema ${SCHEMA}. This file says ${schemaLabel(data)}. Unknown schema versions are not rendered.`,
+    ));
+    return { ok: false, publishable: false, scan: null };
+  }
+
+  const validation = validateSnapshot(data);
+  const scan = scanSnapshot(data);
+  const host = asObject(data.host);
+  const hw = asObject(data.hardware);
+  if (host.hostname) document.title = `${host.hostname} · xsnapshot`;
+
+  const blocks = [];
+  const add = (id, title, nodes) => {
+    const present = (nodes || []).filter(Boolean);
+    if (!present.length) return;
+    blocks.push({
+      id,
+      title,
+      node: el("section", { id, class: "block" }, [el("h2", {}, [title]), present]),
+    });
+  };
+
+  add("summary", "Summary", [summaryBlock(data, host, hw)]);
+  add("scan", "Redaction preview", [scanBlock(scan)]);
+  add("specs", "Specs", [specsBlock(data, host, hw)]);
+  add("components", "Components", [componentsBlock(hw)]);
+  add("storage", "Storage", [storageBlock(data.storage)]);
+  add("wiring", "Wiring", [wiringBlock(data.network)]);
+  add("boot", "Boot", [bootBlock(data.boot)]);
+  add("desktop", "Desktop", [desktopBlock(data.desktop)]);
+  add("services", "Services", [servicesBlock(data.services)]);
+  add("packages", "Packages", [packagesBlock(data.packages)]);
+  add("tooling", "Tooling", [toolingBlock(data.dev)]);
+  add("containers", "Containers", [containersBlock(data.docker)]);
+  add("agents", "Agents", [agentsBlock(data.agents)]);
+  add("configs", "Configs", [configsBlock(data)]);
+  add("artifacts", "Artifacts", [artifactsBlock(data.artifacts)]);
+  add("privacy", "Privacy", [privacyBlock(data.privacy)]);
+  add("commands", "Commands", [commandsBlock(data.commands)]);
+  add("notes", "Notes", [notesBlock(data.notes)]);
+  add("other", "Other fields", [otherBlock(data)]);
+
+  const nav = el("nav", { class: "sidenav", "aria-label": "Snapshot sections" }, [
+    blocks.map((block) => el("a", { href: `#${block.id}` }, [block.title])),
+  ]);
+  const article = el("div", { class: "sections" }, blocks.map((block) => block.node));
+  root.append(el("div", { class: "layout" }, [nav, article]));
+
+  if (!validation.ok) {
+    root.prepend(note(validation.errors.join(" ")));
+  }
+  return { ok: true, publishable: validation.ok, scan, validation };
+}
+
+export async function boot(root) {
+  const embedded = document.getElementById("xsnapshot-data");
+  if (embedded && embedded.textContent.trim()) {
+    let data;
+    try {
+      data = JSON.parse(embedded.textContent);
+    } catch {
+      root.append(note("The stored snapshot JSON could not be parsed."));
+      return;
+    }
+    renderSnapshot(root, data);
+    root.append(deletePanel());
+    return;
+  }
+
+  const demo = new URLSearchParams(location.search).get("demo") === "1";
+  if (!demo) {
+    root.append(note("Drop snapshot.json on the home page, or open this viewer with ?demo=1."));
+    return;
+  }
+  try {
+    const response = await fetch("/fixtures/sample-snapshot.json");
+    if (!response.ok) throw new Error(String(response.status));
+    renderSnapshot(root, await response.json());
+  } catch {
+    root.append(note("The sample fixture could not be loaded."));
+  }
+}
+
+const app = document.getElementById("xsnapshot-app");
+if (app) boot(app);
+
+function summaryBlock(data, host, hw) {
+  const memory = asObject(hw.memory);
+  const gpu = asObject(hw.gpu);
+  const cpu = asObject(hw.cpu);
+  const packages = asObject(data.packages);
+  const privacy = asObject(data.privacy);
+  const cards = [
+    ["Host", host.hostname],
+    ["OS", host.os || asObject(data.os).pretty_name],
+    ["Kernel", host.kernel],
+    ["CPU", cpu.model],
+    ["Memory", memory.total_human],
+    ["GPU", gpu.name],
+    ["Packages", numberOrDash(packages.all_count)],
+    ["Configs", numberOrDash(privacy.config_files_captured)],
+    ["Redactions", numberOrDash(privacy.redactions_applied)],
+  ];
+  return el("div", {}, [
+    el("p", { class: "meta" }, [
+      `${data.snapshot_id || "snapshot"} · ${data.captured_at || "undated"} · ${SCHEMA}`,
+      collectorLabel(data.collector),
+    ].filter(Boolean).join(" · ")),
+    el("div", { class: "cards" }, cards.map(([label, value]) => el("div", { class: "card" }, [
+      el("span", {}, [label]),
+      el("strong", {}, [shown(value)]),
+    ]))),
+  ]);
+}
+
+function scanBlock(scan) {
+  const clean = scan.reviewCount === 0;
+  const intro = clean
+    ? "No UUID, MAC, machine-id, email, bearer, private-key, or secret-assignment patterns in this JSON. Addresses should already be placeholders such as <ip>, <mac>, <uuid>, <email>, and <redacted>."
+    : "Review these matches before publishing. The collector should have removed them. Publishing still requires you to confirm; a private-key block is refused by the server.";
+  const bits = [el("p", {}, [intro])];
+  if (scan.infoCount) {
+    bits.push(el("p", { class: "muted" }, [
+      `${scan.infoCount} four-part number${scan.infoCount === 1 ? "" : "s"} inside package or tool lists. Those are often versions, not addresses.`,
+    ]));
+  }
+  if (scan.truncated) {
+    bits.push(el("p", { class: "muted" }, ["A very long field was scanned only in part."]));
+  }
+  if (scan.findings.length) {
+    bits.push(el("ul", { class: "hits" }, scan.findings.map((hit) => el("li", {}, [
+      el("span", { class: hit.severity === "review" ? "tag bad" : "tag" }, [SCAN_LABELS[hit.id] || hit.id]),
+      " ",
+      el("code", {}, [hit.match]),
+      el("span", { class: "muted path" }, [` ${hit.path}`]),
+    ]))));
+  }
+  return el("div", { class: clean ? "scan ok" : "scan warn" }, bits);
+}
+
+function specsBlock(data, host, hw) {
+  const cpu = asObject(hw.cpu);
+  const memory = asObject(hw.memory);
+  const gpu = asObject(hw.gpu);
+  const board = asObject(hw.board);
+  const os = asObject(data.os);
+  const omarchy = asObject(data.omarchy);
+  return el("div", {}, [
+    specGrid([
+      ["Hostname", host.hostname],
+      ["Chassis", host.chassis],
+      ["Machine", host.machine],
+      ["OS", os.pretty_name || host.os],
+      ["OS id", os.id || host.os_id],
+      ["OS version", os.build_id || host.os_version],
+      ["Kernel", host.kernel || os.kernel],
+      ["Architecture", host.architecture || os.arch],
+      ["CPU", cpu.model],
+      ["Sockets", cpu.sockets],
+      ["Cores", cpu.cores],
+      ["Threads", cpu.threads],
+      ["CPU min MHz", cpu.min_mhz],
+      ["CPU max MHz", cpu.max_mhz],
+      ["Microcode", cpu.microcode],
+      ["Virtualization", cpu.virtualization],
+      ["Memory", memory.total_human],
+      ["Memory bytes", numberOrDash(memory.total_bytes)],
+      ["GPU", gpu.name],
+      ["VRAM", gpu.vram],
+      ["GPU driver", gpu.driver],
+      ["GPU power", gpu.power_limit],
+      ["Board", board.model],
+      ["Board version", board.version],
+      ["Firmware", board.bios],
+      ["Firmware date", board.bios_date],
+      ["System product", board.system_product],
+      ["Omarchy", omarchy.version],
+      ["Omarchy branch", omarchy.branch],
+      ["Omarchy channel", omarchy.channel],
+      ["Last package update", omarchy.last_package_update],
+    ]),
+    extraFields(hw, ["cpu", "memory", "gpu", "board", "devices", "usb"]),
+  ]);
+}
+
+function componentsBlock(hw) {
+  if (!hw || !Object.keys(hw).length) return null;
+  const memory = asObject(hw.memory);
+  const parts = [
+    fold("PCI devices", hw.devices),
+    fold("USB devices", hw.usb),
+    lineList("Memory modules", memory.modules),
+  ].filter(Boolean);
+  return parts.length ? el("div", {}, parts) : null;
+}
+
+function storageBlock(storage) {
+  const data = asObject(storage);
+  if (!Object.keys(data).length) return null;
+  const tree = data.lsblk_json && Array.isArray(data.lsblk_json.blockdevices)
+    ? el("div", { class: "tree" }, data.lsblk_json.blockdevices.map((node) => renderDisk(node, 0)))
+    : null;
+  return el("div", {}, [
+    tree ? el("div", {}, [el("h3", {}, ["Block devices"]), tree]) : null,
+    fold("df", data.df),
+    fold("Swap", data.swap),
+    fold("zram", data.zram),
+    fold("Snapper", data.snapper),
+    fold("Encryption", data.encryption),
+    extraFields(data, ["lsblk_json", "df", "swap", "zram", "snapper", "encryption"]),
+  ]);
+}
+
+function wiringBlock(network) {
+  const data = asObject(network);
+  if (!Object.keys(data).length) return null;
+  return el("div", {}, [
+    el("p", { class: "muted" }, [
+      "Interfaces, routes, resolver, listeners, and firewall as the collector recorded them.",
+    ]),
+    fold("Interfaces", data.links),
+    fold("Routes", data.routes),
+    fold("Resolver", data.dns),
+    fold("Listeners", data.listeners),
+    fold("Firewall", data.firewall),
+    fold("rfkill", data.rfkill),
+    extraFields(data, ["links", "routes", "listeners", "dns", "firewall", "rfkill"]),
+  ]);
+}
+
+function bootBlock(boot) {
+  const data = asObject(boot);
+  if (!Object.keys(data).length) return null;
+  return el("div", {}, [
+    fold("bootctl", data.bootctl),
+    fold("UEFI entries", data.efibootmgr),
+    fold("Secure Boot", data.secure_boot),
+    fold("TPM", data.tpm),
+    fold("Kernel command line", data.cmdline, true),
+    extraFields(data, ["bootctl", "efibootmgr", "secure_boot", "tpm", "cmdline"]),
+  ]);
+}
+
+function desktopBlock(desktop) {
+  const data = asObject(desktop);
+  if (!Object.keys(data).length) return null;
+  return el("div", {}, [
+    specGrid([
+      ["Session", data.hyprland],
+      ["Theme", data.theme],
+      ["Waybar", data.waybar],
+    ]),
+    fold("Environment", data.env),
+    fold("Monitors", data.monitors),
+    fold("Bindings", data.bindings),
+    fold("Locale", data.locale),
+    fold("Time", data.time),
+    fold("Audio", data.audio),
+    extraFields(data, ["env", "hyprland", "monitors", "bindings", "theme", "waybar", "locale", "time", "audio"]),
+  ]);
+}
+
+function servicesBlock(services) {
+  const data = asObject(services);
+  if (!Object.keys(data).length) return null;
+  return el("div", {}, [
+    fold("Enabled system units", data.system_enabled),
+    fold("Running system services", data.system_running),
+    fold("Timers", data.timers),
+    fold("Enabled user units", data.user_enabled),
+    fold("Running user services", data.user_running),
+    fold("Failed system units", data.failed),
+    fold("Failed user units", data.user_failed),
+    extraFields(data, ["system_enabled", "system_running", "timers", "user_enabled", "user_running", "failed", "user_failed"]),
+  ]);
+}
+
+function packagesBlock(packages) {
+  const data = asObject(packages);
+  if (!Object.keys(data).length) return null;
+  const hints = [];
+  if (typeof data.all_count === "number" && Array.isArray(data.all) && data.all_count !== data.all.length) {
+    hints.push(`all_count is ${data.all_count} but all has ${data.all.length} entries.`);
+  }
+  if (typeof data.explicit_count === "number" && Array.isArray(data.explicit) && data.explicit_count !== data.explicit.length) {
+    hints.push(`explicit_count is ${data.explicit_count} but explicit has ${data.explicit.length} entries.`);
+  }
+  if (typeof data.foreign_count === "number" && Array.isArray(data.foreign) && data.foreign_count !== data.foreign.length) {
+    hints.push(`foreign_count is ${data.foreign_count} but foreign has ${data.foreign.length} entries.`);
+  }
+  return el("div", {}, [
+    specGrid([
+      ["Installed", numberOrDash(data.all_count)],
+      ["Explicit", numberOrDash(data.explicit_count)],
+      ["Foreign", numberOrDash(data.foreign_count)],
+    ]),
+    hints.length ? el("p", { class: "muted" }, [hints.join(" ")]) : null,
+    lineList("Explicit", data.explicit),
+    lineList("Foreign", data.foreign),
+    lineList("Largest", data.largest),
+    lineList("All installed", data.all),
+    extraFields(data, ["explicit_count", "all_count", "foreign_count", "foreign", "explicit", "all", "largest"]),
+  ]);
+}
+
+function toolingBlock(dev) {
+  const data = asObject(dev);
+  if (!Object.keys(data).length) return null;
+  return el("div", {}, [
+    data.tools && typeof data.tools === "object" ? specGrid(Object.entries(data.tools)) : null,
+    fold("npm global", data.npm_global),
+    fold("Cargo", data.cargo_installed),
+    fold("pip user", data.pip_user),
+    fold("Ruby gems", data.gem_local),
+    lineList("Projects", data.projects),
+    lineList("Manifests", data.manifests),
+    extraFields(data, ["tools", "npm_global", "cargo_installed", "pip_user", "gem_local", "projects", "manifests"]),
+  ]);
+}
+
+function containersBlock(docker) {
+  const data = asObject(docker);
+  if (!Object.keys(data).length) return null;
+  const info = asObject(data.info);
+  return el("div", {}, [
+    Object.keys(info).length ? specGrid(Object.entries(info).map(([key, value]) => [key, present(value)])) : null,
+    lineList("Containers", data.containers),
+    lineList("Images", data.images),
+    lineList("Volumes", data.volumes),
+    lineList("Networks", data.networks),
+    extraFields(data, ["info", "containers", "images", "volumes", "networks"]),
+  ]);
+}
+
+function agentsBlock(agents) {
+  const data = asObject(agents);
+  if (!Object.keys(data).length) return null;
+  const roles = asObject(data.omp_model_roles);
+  return el("div", {}, [
+    specGrid([
+      ["OMP agents", data.omp_agents],
+      ["Devin agents", data.devin_agents],
+      ["Devin theme", data.devin_theme],
+      ["Devin model", data.devin_model],
+      ["Skills", data.agents_skills],
+      ["Codex config", data.codex_config],
+      ["Grok config", data.grok_config],
+      ["Kimi config", data.kimi_tui_config],
+      ["Claude settings", data.claude_settings],
+    ]),
+    Object.keys(roles).length ? el("div", {}, [el("h3", {}, ["OMP model roles"]), specGrid(Object.entries(roles))]) : null,
+    lineList("OpenCode configs", data.opencode_configs),
+    extraFields(data, [
+      "omp_agents", "omp_model_roles", "devin_agents", "devin_theme", "devin_model",
+      "agents_skills", "opencode_configs", "codex_config", "grok_config", "kimi_tui_config", "claude_settings",
+    ]),
+  ]);
+}
+
+function configsBlock(data) {
+  const footprint = asObject(data.config_footprint);
+  const index = Array.isArray(data.config_index) ? data.config_index : [];
+  if (!index.length && !Object.keys(footprint).length) return null;
+  const rows = index.map((entry) => {
+    const item = asObject(entry);
+    return [
+      shown(item.path),
+      shown(item.source),
+      formatBytes(item.bytes),
+      numberOrDash(item.redactions),
+      typeof item.snapshot_sha256 === "string" ? item.snapshot_sha256.slice(0, 12) : "—",
+    ];
+  });
+  const areaRows = Object.entries(footprint).map(([area, info]) => {
+    const bucket = asObject(info);
+    return [area, numberOrDash(bucket.files), formatBytes(bucket.bytes)];
+  });
+  return el("div", {}, [
+    el("p", { class: "muted" }, [
+      "snapshot.json indexes allow-listed config files. The file bodies stay in the local snapshot directory (applied/ and etc/) and are not part of this JSON.",
+    ]),
+    areaRows.length ? table(["Area", "Files", "Bytes"], areaRows) : null,
+    rows.length ? filterTable(
+      ["Path", "Source", "Bytes", "Redactions", "SHA-256"],
+      rows,
+      "Filter config paths",
+    ) : null,
+  ]);
+}
+
+function artifactsBlock(artifacts) {
+  if (!Array.isArray(artifacts) || !artifacts.length) return null;
+  const rows = artifacts.map((item) => {
+    const entry = asObject(item);
+    return [
+      shown(entry.path),
+      formatBytes(entry.bytes),
+      typeof entry.sha256 === "string" ? entry.sha256.slice(0, 12) : "—",
+    ];
+  });
+  return el("div", {}, [
+    el("p", { class: "muted" }, [
+      `${artifacts.length} artifact rows. Hashes refer to files in the local snapshot directory. data/snapshot.json itself is not in this list.`,
+    ]),
+    filterTable(["Path", "Bytes", "SHA-256"], rows, "Filter artifact paths"),
+  ]);
+}
+
+function privacyBlock(privacy) {
+  const data = asObject(privacy);
+  if (!Object.keys(data).length) return null;
+  const excluded = Array.isArray(data.excluded) ? data.excluded : [];
+  return el("div", {}, [
+    data.policy ? el("p", {}, [String(data.policy)]) : null,
+    specGrid([
+      ["Redactions applied", data.redactions_applied],
+      ["Config files captured", data.config_files_captured],
+      ["Artifact seal", data.artifact_seal],
+    ]),
+    excluded.length ? el("ul", {}, excluded.map((item) => el("li", {}, [String(item)]))) : null,
+    extraFields(data, ["policy", "excluded", "redactions_applied", "config_files_captured", "artifact_seal"]),
+  ]);
+}
+
+function commandsBlock(commands) {
+  if (!Array.isArray(commands) || !commands.length) return null;
+  const rows = commands.map((item) => {
+    const entry = asObject(item);
+    return [
+      shown(entry.command),
+      numberOrDash(entry.returncode),
+      formatBytes(entry.stdout_bytes),
+      formatBytes(entry.stderr_bytes),
+      shown(entry.started_at),
+    ];
+  });
+  return el("div", {}, [
+    el("p", { class: "muted" }, ["Command output is stored in the local system/ files. This index records the invocation only."]),
+    filterTable(["Command", "Exit", "stdout", "stderr", "Started"], rows, "Filter commands"),
+  ]);
+}
+
+function notesBlock(notes) {
+  if (!Array.isArray(notes) || !notes.length) return null;
+  return el("ul", {}, notes.map((item) => el("li", {}, [String(item)])));
+}
+
+function otherBlock(data) {
+  const extra = Object.keys(data).filter((key) => !KNOWN_KEYS.has(key));
+  if (!extra.length) return null;
+  return el("div", {}, extra.map((key) => fold(key, jsonText(data[key]), true)));
+}
+
+function extraFields(obj, known) {
+  if (!obj || typeof obj !== "object") return null;
+  const extra = Object.keys(obj).filter((key) => !known.includes(key));
+  if (!extra.length) return null;
+  return el("div", {}, [el("h3", {}, ["Additional fields"]), extra.map((key) => fold(key, jsonText(obj[key])))]);
+}
+
+function renderDisk(node, depth) {
+  const item = asObject(node);
+  const mounts = Array.isArray(item.mountpoints) ? item.mountpoints.filter(Boolean).join(", ") : "";
+  const bits = [item.size, item.type, item.fstype, item.model, item.tran, mounts].filter((part) => part);
+  const row = el("div", { class: "disk" }, [
+    el("strong", {}, [shown(item.name)]),
+    bits.length ? el("span", { class: "muted" }, [` ${bits.join(" · ")}`]) : null,
+  ]);
+  row.style.marginLeft = `${depth * 16}px`;
+  const children = Array.isArray(item.children) ? item.children.map((child) => renderDisk(child, depth + 1)) : [];
+  return el("div", {}, [row, children]);
+}
+
+function deletePanel() {
+  const match = location.pathname.match(/^\/s\/([0-9a-f]{32})$/);
+  if (!match) return el("span");
+  const id = match[1];
+  const input = el("input", {
+    type: "password",
+    autocomplete: "off",
+    spellcheck: "false",
+    "aria-label": "Delete token",
+    placeholder: "Delete token",
+  });
+  const status = el("p", { class: "status", role: "status" }, [""]);
+  try {
+    const saved = sessionStorage.getItem(`xsnapshot:delete:${id}`);
+    if (saved) {
+      input.value = saved;
+      status.textContent = "Token filled from this browser tab. It is not stored on the server.";
+    }
+  } catch {
+    // sessionStorage can be unavailable.
+  }
+  const form = el("form", { class: "delete" }, [
+    el("h2", {}, ["Delete"]),
+    el("p", { class: "muted" }, ["Anyone with the link can read this snapshot. The delete token is the only way to remove it."]),
+    input,
+    el("button", { type: "submit" }, ["Delete snapshot"]),
+    status,
+  ]);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    status.textContent = "Deleting…";
+    try {
+      const response = await fetch(`/api/snapshots/${id}`, {
+        method: "DELETE",
+        headers: { authorization: `Bearer ${input.value.trim()}` },
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        status.textContent = body.message || "Delete failed.";
+        return;
+      }
+      status.textContent = "Deleted. This link will no longer resolve.";
+      try { sessionStorage.removeItem(`xsnapshot:delete:${id}`); } catch { /* ignore */ }
+    } catch {
+      status.textContent = "The delete request did not complete.";
+    }
+  });
+  return form;
+}
+
+function specGrid(pairs) {
+  const dl = el("dl", { class: "specs" });
+  for (const [key, value] of pairs) {
+    if (value == null || value === "") continue;
+    dl.append(el("dt", {}, [String(key)]), el("dd", {}, [present(value)]));
+  }
+  return dl.childNodes.length ? dl : null;
+}
+
+function fold(title, value, open = false) {
+  if (value == null || value === "") return null;
+  const text = typeof value === "string" ? value : jsonText(value);
+  if (!text.trim()) return null;
+  const lines = text.split("\n").length;
+  const details = el("details", { class: "fold", open: open || text.length < 280 }, [
+    el("summary", {}, [title, el("span", { class: "muted" }, [` ${lines} ${lines === 1 ? "line" : "lines"}`])]),
+    el("pre", {}, [text]),
+  ]);
+  return details;
+}
+
+function lineList(title, lines) {
+  if (!Array.isArray(lines) || !lines.length) return null;
+  const text = lines.map((line) => String(line)).join("\n");
+  return fold(`${title} (${lines.length})`, text, lines.length <= 12);
+}
+
+function table(headers, rows) {
+  return el("div", { class: "table-wrap" }, [
+    el("table", {}, [
+      el("thead", {}, [el("tr", {}, headers.map((header) => el("th", {}, [header])))]),
+      el("tbody", {}, rows.map((row) => el("tr", {}, row.map((cell) => el("td", {}, [cell]))))),
+    ]),
+  ]);
+}
+
+function filterTable(headers, rows, placeholder) {
+  const input = el("input", { type: "search", class: "filter", placeholder, "aria-label": placeholder });
+  const tbody = el("tbody");
+  const tableNode = el("table", {}, [
+    el("thead", {}, [el("tr", {}, headers.map((header) => el("th", {}, [header])))]),
+    tbody,
+  ]);
+  const draw = () => {
+    const query = input.value.trim().toLowerCase();
+    const matched = query ? rows.filter((row) => row.join(" ").toLowerCase().includes(query)) : rows;
+    const visible = matched.slice(0, 300);
+    tbody.replaceChildren(...visible.map((row) => el("tr", {}, row.map((cell) => el("td", {}, [cell])))));
+    if (matched.length > visible.length) {
+      tbody.append(el("tr", {}, [
+        el("td", { colspan: String(headers.length) }, [`Showing ${visible.length} of ${matched.length}. Search to narrow.`]),
+      ]));
+    }
+    if (!matched.length) {
+      tbody.append(el("tr", {}, [el("td", { colspan: String(headers.length) }, ["No matches."])]));
+    }
+  };
+  input.addEventListener("input", draw);
+  draw();
+  return el("div", {}, [input, el("div", { class: "table-wrap" }, [tableNode])]);
+}
+
+function note(message) {
+  return el("p", { class: "banner" }, [message]);
+}
+
+function collectorLabel(collector) {
+  const data = asObject(collector);
+  if (!data.name && !data.version) return "";
+  return `${data.name || "collector"} ${data.version || ""}`.trim();
+}
+
+function schemaLabel(data) {
+  const value = data ? data.schema : undefined;
+  if (typeof value === "string" && value) return value.slice(0, 80);
+  if (value == null) return "(missing)";
+  return "(not a string)";
+}
+
+function asObject(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
+function shown(value) {
+  if (value == null || value === "") return "—";
+  return String(value);
+}
+
+function present(value) {
+  if (typeof value === "boolean") return value ? "yes" : "no";
+  if (typeof value === "number") return String(value);
+  if (value == null || value === "") return "—";
+  if (Array.isArray(value)) return value.map((item) => String(item)).join(", ") || "—";
+  if (typeof value === "object") return jsonText(value);
+  return String(value);
+}
+
+function numberOrDash(value) {
+  return typeof value === "number" && Number.isFinite(value) ? String(value) : "—";
+}
+
+function formatBytes(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
+  let size = value;
+  let index = 0;
+  while (size >= 1024 && index < units.length - 1) {
+    size /= 1024;
+    index += 1;
+  }
+  const digits = index === 0 ? 0 : 1;
+  return `${size.toFixed(digits)} ${units[index]}`;
+}
+
+function jsonText(value) {
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+function el(tag, attrs, children = []) {
+  const node = document.createElement(tag);
+  if (attrs) {
+    for (const [key, value] of Object.entries(attrs)) {
+      if (value == null || value === false) continue;
+      if (key === "class") node.className = value;
+      else if (key === "open") node.open = Boolean(value);
+      else node.setAttribute(key, String(value));
+    }
+  }
+  append(node, children);
+  return node;
+}
+
+function append(node, children) {
+  const list = Array.isArray(children) ? children : [children];
+  for (const child of list) {
+    if (child == null || child === false) continue;
+    if (Array.isArray(child)) append(node, child);
+    else if (child instanceof Node) node.append(child);
+    else node.append(document.createTextNode(String(child)));
+  }
+}

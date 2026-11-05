@@ -1,0 +1,102 @@
+import {
+  MAX_BYTES,
+  containsPrivateKey,
+  validateSnapshot,
+} from "../../public/assets/schema.js";
+
+export function json(body, status = 200, extra = {}) {
+  const headers = new Headers({
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+    "x-robots-tag": "noindex, nofollow",
+  });
+  for (const [key, value] of Object.entries(extra)) headers.set(key, value);
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+export function requireBucket(env) {
+  if (!env || !env.SNAPSHOTS || typeof env.SNAPSHOTS.get !== "function") {
+    return json({
+      error: "binding_missing",
+      message: "R2 binding SNAPSHOTS is not configured. See the README.",
+    }, 500);
+  }
+  return null;
+}
+
+export function routeId(params) {
+  const id = params && params.id;
+  return Array.isArray(id) ? id[0] : id;
+}
+
+export function readDeleteToken(request) {
+  const authorization = request.headers.get("authorization") || "";
+  const bearer = authorization.match(/^Bearer\s+(\S+)\s*$/i);
+  if (bearer) return bearer[1];
+  const header = request.headers.get("x-delete-token");
+  return header ? header.trim() : "";
+}
+
+export async function readSnapshotBody(request) {
+  const type = (request.headers.get("content-type") || "").toLowerCase();
+  if (type && !type.includes("application/json") && !type.includes("text/plain")) {
+    return {
+      response: json({
+        error: "unsupported_media_type",
+        message: "Send the snapshot as application/json.",
+      }, 415),
+    };
+  }
+
+  const declared = Number(request.headers.get("content-length") || "0");
+  if (Number.isFinite(declared) && declared > MAX_BYTES) {
+    return { response: tooLarge() };
+  }
+
+  const bytes = await request.arrayBuffer();
+  if (bytes.byteLength > MAX_BYTES) return { response: tooLarge() };
+
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return {
+      response: json({ error: "invalid_utf8", message: "Body is not UTF-8." }, 400),
+    };
+  }
+  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+  if (!text.trim()) {
+    return { response: json({ error: "empty", message: "Body is empty." }, 400) };
+  }
+  if (containsPrivateKey(text)) {
+    return {
+      response: json({
+        error: "private_key",
+        message: "This file contains a private-key block. Remove it before publishing.",
+      }, 400),
+    };
+  }
+
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { response: json({ error: "invalid_json", message: "Body is not JSON." }, 400) };
+  }
+  const result = validateSnapshot(data);
+  if (!result.ok) {
+    return {
+      response: json({ error: result.code, message: result.errors.join(" ") }, 400),
+    };
+  }
+  return { text, data };
+}
+
+function tooLarge() {
+  return json({
+    error: "too_large",
+    message: `A single snapshot request is limited to ${MAX_BYTES} bytes.`,
+  }, 413);
+}

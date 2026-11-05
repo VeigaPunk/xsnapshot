@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>xsnapshot — a last-known-good checkpoint of your PC</title>
+  <meta name="description" content="Linux-first PC snapshots. The collector writes snapshot.json and REPORT.md on the machine, redacts secrets, and uploads nothing unless you publish an unlisted link.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.bunny.net">
+  <link href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600|ibm-plex-mono:400,500" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+  <a class="skip" href="#install">Skip to install</a>
+  <header class="topbar">
+    <a class="brand" href="/">xsnapshot</a>
+    <nav>
+      <a href="#install">Install</a>
+      <a href="#share">Share</a>
+      <a href="/view.html?demo=1">Sample</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <p class="eyebrow">xsnapshot/v1 · Linux first · local by default</p>
+      <h1>A last-known-good<br>checkpoint<br>of your PC.</h1>
+      <p class="lead">Hardware, packages, config paths, and wiring. A record, not a disk image. Secrets, keys, and serials stay out.</p>
+      <p><span class="pill">Linux first</span> Windows and macOS collectors come later. The page already reads <code>xsnapshot/v1</code>.</p>
+    </section>
+
+    <section id="install">
+      <h2>Run it on the machine</h2>
+      <p class="fine">One line clones the public collector and captures a snapshot in the current directory. The collector is allow-list only. It redacts secrets before it writes. It does not upload.</p>
+      <div class="stack">
+        <div class="command">
+          <code>curl -fsSL https://xsnapshot.app/install.sh | bash</code>
+          <button type="button" class="ghost" data-copy="curl -fsSL https://xsnapshot.app/install.sh | bash">Copy</button>
+        </div>
+        <div class="command">
+          <code>git clone https://github.com/VeigaPunk/xsnapshot-pc.git &amp;&amp; cd xsnapshot-pc &amp;&amp; ./bin/xsnapshot collect</code>
+          <button type="button" class="ghost" data-copy="git clone https://github.com/VeigaPunk/xsnapshot-pc.git &amp;&amp; cd xsnapshot-pc &amp;&amp; ./bin/xsnapshot collect">Copy</button>
+        </div>
+      </div>
+      <p class="fine">That writes <code>snapshots/&lt;date&gt;/data/snapshot.json</code> and <code>REPORT.md</code>. Read the report before you share anything. Same-day reruns leave an existing snapshot in place unless you set <code>XSNAPSHOT_FORCE=1</code>.</p>
+    </section>
+
+    <section class="grid" aria-label="What a snapshot records">
+      <article class="panel">
+        <strong>Specs</strong>
+        <p>Host, firmware, CPU, memory, GPU, and the OS the collector actually saw.</p>
+      </article>
+      <article class="panel">
+        <strong>Wiring</strong>
+        <p>Disks, boot chain, interfaces, routes, and firewall. Addresses are placeholders.</p>
+      </article>
+      <article class="panel">
+        <strong>Packages and configs</strong>
+        <p>Package inventories plus an index of allow-listed config files. Not a disk image, and not a backup.</p>
+      </article>
+    </section>
+
+    <section id="share">
+      <h2>Share only if you want to</h2>
+      <div class="steps">
+        <article class="panel"><span>01</span><p>The snapshot stays on disk. Opening it here does not upload it.</p></article>
+        <article class="panel"><span>02</span><p>The redaction preview flags UUIDs, MACs, addresses, machine-ids, emails, tokens, and private keys.</p></article>
+        <article class="panel"><span>03</span><p>Publish gives you an unlisted link and a delete token. No account.</p></article>
+      </div>
+      <div class="drop" data-drop>
+        <strong>Drop snapshot.json</strong>
+        <p class="fine">The viewer renders it in this browser. Publish is a separate step.</p>
+        <label class="file button ghost">
+          Choose snapshot.json
+          <input data-file type="file" accept="application/json,.json">
+        </label>
+        <button type="button" class="ghost" data-sample>Load sample</button>
+      </div>
+      <div data-stage></div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Collector: <a href="https://github.com/VeigaPunk/xsnapshot-pc">VeigaPunk/xsnapshot-pc</a>. Schema <code>xsnapshot/v1</code>. This site is meant to be served at xsnapshot.app.</p>
+      <p>No accounts, diffs, or fleet dashboard in this version. An unlisted link is secret only as long as the URL stays secret.</p>
+    </div>
+  </footer>
+  <script type="module" src="/assets/home.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# xsnapshot.app — Cloudflare Pages + one R2 bucket.
+# This file does not set DNS, routes, or credentials.
+# Attach the production domain (xsnapshot.app) in the Cloudflare dashboard.
+
+name = "xsnapshot"
+compatibility_date = "2026-11-05"
+pages_build_output_dir = "public"
+
+# Create once before the first deploy:
+#   npx wrangler r2 bucket create xsnapshot-snapshots
+# Local `wrangler pages dev` simulates this binding; it does not need the remote bucket.
+[[r2_buckets]]
+binding = "SNAPSHOTS"
+bucket_name = "xsnapshot-snapshots"
