@@ -1,157 +1,160 @@
-# xsnapshot.app — v0 plan and handoff notes
+# xsnapshot.app — v0 plan (Claude / agent handoff)
 
-Status: **v0 shipped to `main`** (PR #1). This file is the handoff brief for the
-next agent. Read it together with `README.md` (user-facing contract) and
-`DEPLOY.md` (go-live steps, gated on Joao).
+**Living plan (canonical UI):** [xsnapshot.app v0 project plan](https://cursor.com/canvas/store-e8681dec-b59a-4a06-97cf-e097f1b7c4b7/64fcdab6-842f-40a7-80e9-980c09709ed2)
 
-## What v0 is
+**Repo state:** `main` @ post–PR #2 (`PLAN.md` / `DEPLOY.md` / `AGENTS.md` + Windows-safe `bash -n`). Site scaffold + Functions + tests shipped in PR #1. **Do not deploy or touch DNS until João says so** — see `DEPLOY.md`.
 
-A Cloudflare Pages site at `xsnapshot.app` with three jobs:
+This file is the implementable brief. Prefer the canvas for the product narrative; keep this file in sync when milestones move.
 
-1. Distribute the collector: one-line `curl | bash` install that clones
-   `VeigaPunk/xsnapshot-pc` and runs `./bin/xsnapshot collect` locally.
-2. Render `xsnapshot/v1` `snapshot.json` files in the browser — from a dropped
-   file, the bundled demo fixture, or a published `/s/:id` link.
-3. Publish a snapshot as an **unlisted** link: `POST /api/snapshots` stores the
-   exact JSON bytes in R2 and returns a 128-bit id plus a delete token (only its
-   SHA-256 is stored). No accounts, no index, no listing.
+---
 
-## Goals
+## North star
 
-- Landing page that explains the collector and the privacy model.
-- Browser viewer for every `xsnapshot/v1` field the collector writes.
-- Redaction preview (identifier/secret shape scan) before any publish.
-- Unlisted publish + delete-by-token over Pages Functions + R2.
-- Fail closed on unknown schema versions; tolerate unknown keys.
-- Zero secrets in the repo; no DNS or zone changes from code.
+A record of a machine, not a disk image. Secrets stay out. Nothing uploads unless the user explicitly publishes after a redaction preview. Domain: **xsnapshot.app**. Product repo: **VeigaPunk/xsnapshot**. Collector truth: **VeigaPunk/xsnapshot-pc** (`schema xsnapshot/v1`).
 
-## Non-goals (v0)
+## Decision snapshot
 
-- No accounts, snapshot diffs, fleet dashboard, or public index.
-- No Windows/macOS collectors (collector repo is Linux-first).
-- No upload of the full `snapshots/<id>/` directory — see open questions.
-- No artifact-body hosting; config file bodies and command output stay local.
-- No analytics or visitor identity.
-- No automatic publish: loading a snapshot locally never uploads it.
+| | |
+|---|---|
+| Product | Any-user Deathstart-style PC snapshots |
+| Domain | xsnapshot.app (João owns) |
+| Product repo | VeigaPunk/xsnapshot (private; old X-archive site gone) |
+| Collector | VeigaPunk/xsnapshot-pc — `bin/xsnapshot` + `lib/xsnapshot.py` |
+| Coord / Deathstart | VeigaPunk/xsnap_PC language only; **deathstart-app is out of v0** |
+| Stack | Cloudflare Pages + R2 + Pages Functions; wrangler; client-side render |
+| Auth | None in v0 (unlisted id + delete token) |
+| Platforms | Linux first → Windows PowerShell → macOS |
+| Deploy rule | No deploy / DNS / zone changes without João yes |
+
+## Goals (in v0)
+
+- One-line install that runs the allow-listed Linux collector offline
+- Local `snapshot.json` + `REPORT.md` with secrets redacted before write
+- Optional drop-to-share with redaction preview → unlisted link + delete token
+- Client-side viewer for specs, components, configs, wiring, packages
+- Pages + R2 storage only; no accounts
+- In-repo wrangler + DNS/domain handoff so a less-integrated agent can go live
+
+## Non-goals (out of v0)
+
+- Snapshot diffs / fleet dashboards
+- Accounts, better-auth, Postgres, TanStack Start (deathstart-app path)
+- Server-side collection or reading the visitor machine
+- Analytics identity or auto-publish
+- Invented quotas or metrics
+
+## Repos and contracts
+
+| Repo | Role | v0 use |
+|---|---|---|
+| VeigaPunk/xsnapshot | Product site + Functions + docs | Build here |
+| VeigaPunk/xsnapshot-pc | Collector + plazir27 example + PRIVACY/WEBSITE | Format + install line source of truth |
+| VeigaPunk/xsnap_PC | Deathstart coordination | Product language only |
+| VeigaPunk/deathstart-app | Auth/Postgres/upload API | **Out of v0 — do not pull in** |
+
+Contract: `xsnapshot-pc/docs/WEBSITE.md` (requirements, not shipped code). Align the product to it. Known tension: João originally briefed `snapshot.json` drop; WEBSITE.md prefers full `snapshots/<id>/` directory import — see Open questions.
+
+## Capture format
+
+Schema `xsnapshot/v1`. Example tree (`snapshots/2026-10-19/`): `REPORT.md`, `ARTIFACTS.sha256`, `data/snapshot.json`, `applied/`, `etc/`, `packages/`, `system/`. Collector: Python stdlib only, read-only, no network. Allow-list primary; redactor defense-in-depth.
+
+- **data/snapshot.json** — machine-readable source of truth (`schema` + collector metadata)
+- **REPORT.md** — human inventory; privacy section must be reviewable before publish
+- **ARTIFACTS.sha256** — seals artifact files; viewer verifies when bodies present
+- **applied/ etc/ packages/ system/** — allow-listed configs; never execute as HTML/JS in the viewer
+
+Unknown keys: ignore (additive). Unknown schema major (`xsnapshot/vN`): **fail closed** — never half-render.
 
 ## Architecture
 
-Static assets in `public/` are served by Cloudflare Pages. `functions/` holds
-Pages Functions (Workers runtime) for the small JSON API. One R2 bucket,
-`xsnapshot-snapshots`, bound as `SNAPSHOTS`, stores one object per published
-snapshot at `snapshots/<id>.json` where `<id>` is 32 lowercase hex chars
-(128 random bits).
+```
+User PC → Collector (xsnapshot-pc) → local snapshot.json + REPORT.md
+                ↓ (opt-in drop)
+         xsnapshot.app (Pages + viewer) → Pages Functions → R2 (JSON)
+```
 
-Request flows:
+- Landing `/` — install command, local-first copy, share CTA
+- Viewer — client-side from JSON; inert text rendering only
+- API — `POST` publish → unguessable id + delete token; `GET /s/:id`; `DELETE` with token
+- Storage — R2 object per snapshot; no Postgres
 
-- `POST /api/snapshots` — body is `snapshot.json` (`application/json`, ≤ 8 MiB).
-  `functions/_lib/http.js` enforces media type, byte cap, UTF-8, private-key
-  block rejection, then `validateSnapshot` from `public/assets/schema.js`.
-  On success `functions/_lib/store.js` writes the **raw request text** (not a
-  re-serialization) with `token_sha256` in custom metadata. Returns
-  `{ id, path, delete_token, delete_path }`.
-- `GET /s/:id` — `functions/s/[id].js` fetches the R2 object, embeds the raw
-  JSON into `view.html` at `<!--SNAPSHOT-->` inside
-  `<script type="application/json" id="xsnapshot-data">` (escaped via
-  `escapeForScriptJson`), and serves it `noindex`. `viewer.js` parses and
-  renders. Delete token is never embedded.
-- `GET /api/snapshots/:id` — raw stored JSON, `noindex`.
-- `DELETE /api/snapshots/:id` and `DELETE /s/:id` — bearer or
-  `X-Delete-Token`; compared timing-safe against the stored SHA-256.
-- `GET /api/snapshots` — `405`; there is deliberately no index.
-
-The browser path never touches the server until publish: `home.js` reads the
-dropped file with `FileReader`, `viewer.js` renders it, `schema.js` scans it.
-`/view.html?demo=1` loads `public/fixtures/sample-snapshot.json` (synthetic).
-
-## File map
+### File map (shipped)
 
 | Path | Role |
 |---|---|
-| `public/index.html` | Landing page: install lines, drop zone, sample loader. |
-| `public/view.html` | Viewer shell; `<!--SNAPSHOT-->` marker replaced by the Function. |
-| `public/assets/home.js` | Drop/file ingest, render, publish panel, delete-token UX. |
-| `public/assets/viewer.js` | Renders every known `xsnapshot/v1` section; inert DOM only (no `innerHTML`/`eval`). |
-| `public/assets/schema.js` | **Shared** module: `SCHEMA`, `REQUIRED_KEYS`, `validateSnapshot`, `scanSnapshot`, `escapeForScriptJson`, `sha256Hex`. Imported by both browser and `functions/`. |
-| `public/assets/app.css` | Styles. |
-| `public/install.sh` | curl\|bash installer → clones xsnapshot-pc, runs collect. LF-only (`.gitattributes`). |
-| `public/fixtures/sample-snapshot.json` | Synthetic demo fixture. |
-| `public/_headers`, `public/robots.txt` | Security headers; disallow `/s/` `/api/`. |
-| `functions/api/snapshots.js` | `POST` publish, `GET`/`DELETE` → 405. |
-| `functions/api/snapshots/[id].js` | `GET` JSON, `DELETE` with token. |
-| `functions/s/[id].js` | `GET` viewer HTML, `DELETE`. Falls back to an inline shell if `view.html` is unreachable via `ASSETS`. |
-| `functions/_lib/http.js` | JSON responses, body reader/validator, token header parsing. |
-| `functions/_lib/store.js` | R2 key layout, id/token generation, token hash compare. |
-| `functions/_lib/snapshot-delete.js` | Shared delete handler. |
-| `scripts/smoke.mjs` | End-to-end contract check against `wrangler pages dev`. |
-| `test/schema.test.mjs` | Node test-runner unit tests (schema, scanner, escaping, install.sh syntax). |
-| `wrangler.toml` | Pages config: `pages_build_output_dir = "public"`, R2 binding `SNAPSHOTS` → `xsnapshot-snapshots`. Source of truth for deploy config. |
-| `package.json` | `dev` = `wrangler pages dev --ip 127.0.0.1 --port 8788`; `deploy` = `wrangler pages deploy --project-name xsnapshot`; `test` = `node --test`; `smoke` = `node scripts/smoke.mjs`. |
+| `public/index.html` | Landing: install, drop zone, sample |
+| `public/view.html` | Viewer shell; `<!--SNAPSHOT-->` for Functions |
+| `public/assets/{home,viewer,schema,app.css}.js` | Ingest, render, shared validate/scan |
+| `public/install.sh` | curl\|bash → clone xsnapshot-pc, collect (LF via `.gitattributes`) |
+| `functions/api/snapshots.js` + `[id].js` | Publish / get / delete |
+| `functions/s/[id].js` | HTML viewer for published id |
+| `functions/_lib/{http,store,snapshot-delete}.js` | Shared helpers |
+| `scripts/smoke.mjs`, `test/schema.test.mjs` | Contract + unit tests |
+| `wrangler.toml` | Pages + R2 binding `SNAPSHOTS` → `xsnapshot-snapshots` |
+| `DEPLOY.md` | Gated go-live runbook |
+| `AGENTS.md` | Agent rules for this repo |
 
-## What v0 ships vs the collector contract
+## User flows
 
-Contract source: `VeigaPunk/xsnapshot-pc` → `docs/WEBSITE.md` (itself marked
-"not shipped" from the collector side — it fixes requirements, not code).
+1. **Capture locally** — one-line install; writes under `snapshots/<date>/` with redaction. Nothing leaves the machine.
+2. **Validate** — `./bin/xsnapshot validate` (+ tests). Structure and artifact hashes must pass before any publish path.
+3. **Optional share** — drop `snapshot.json` (or directory — open Q) on the site. Viewer renders locally first. Redaction / identifier scan preview. Explicit confirm → publish.
+4. **Unlisted link** — `https://xsnapshot.app/s/<id>` + delete token. No account.
 
-| Contract item | v0 status |
-|---|---|
-| §1 Distribute collector, run locally | **Shipped.** `install.sh` clones `xsnapshot-pc` and runs `./bin/xsnapshot collect`. Gap: contract wants a *tagged, byte-identical* build; `install.sh` clones default-branch HEAD with `--depth 1`, no tag pin. |
-| §2 Import `snapshots/<id>/` directory | **Not shipped — the big open question.** v0 accepts only `data/snapshot.json` as a single file (drop or publish). No folder picker, no zip/tar, no client-side directory read. REPORT.md, `applied/`, `etc/`, `packages/`, `system/`, `ARTIFACTS.sha256` never leave the machine. |
-| §3 Static viewer over `data/snapshot.json` | **Mostly shipped.** Renders all known fields, inert DOM, tolerates unknown keys (`KNOWN_KEYS` + "Other fields" + `extraFields`). Gaps: artifact SHA-256 **verification** impossible (files not uploaded — viewer shows hash prefixes only); offline viewing works for dropped files except the Bunny Fonts CDN fetch. |
-| §4 Privacy gate before publish | **Partial.** Browser `scanSnapshot` preview + required checkboxes; server hard-rejects private-key blocks and schema violations. Gaps vs contract: contract says *any* identifier-scan hit **blocks** publish until corrected — v0 allows "publish anyway" after confirm; contract wants human review of `REPORT.md`'s privacy section — REPORT.md is never uploaded, so the site cannot show it; contract wants `xsnapshot validate` (incl. artifact hashes) to pass — v0 cannot run that check server-side because it never receives the directory. |
-| §5 Schema versioning | **Shipped.** `schema !== "xsnapshot/v1"` fails closed in both browser and Functions; unknown keys ignored. |
+## Privacy gate (from WEBSITE.md + PRIVACY.md)
 
-## Done vs left
+Publishing should require all of:
 
-Done in v0: landing, install path, JSON drop → render → redaction preview →
-unlisted publish → `/s/:id` viewer → delete-by-token → smoke + unit tests.
-Encoding is clean UTF-8 (verified across the tree; `João` renders correctly).
-`install.sh` stays LF via `.gitattributes`; the `bash -n` unit test pipes the
-script on stdin so Windows paths never reach bash.
+- [ ] Structure + artifact hash validation passes
+- [ ] Raw-identifier scan (UUID, MAC, IPv4, machine/boot-ID, literal secrets) clean
+- [ ] Human confirmation of REPORT.md privacy section + excluded-material list
+- [ ] Gate runs on the exact bytes being published
 
-Left for later (needs Joao's call):
+**Shipped today (gap):** browser `scanSnapshot` preview + checkboxes; server rejects private-key blocks + bad schema. **Override “publish anyway” is allowed**; REPORT.md / artifact hashes are not available on a JSON-only drop. Closing this gap is a primary remaining implementable item (depends on import-unit decision).
 
-- Directory import (`snapshots/<id>/` pick/drop, zip/tar) — changes what the
-  site can verify (artifact hashes, REPORT.md review) and what R2 stores.
-- Publish-gate strictness: hard-block on scan hits vs current override.
-- Collector release pinning (tag vs HEAD) in `install.sh`.
-- `www.xsnapshot.app` handling (redirect vs serve).
-- Retention/expiry policy for R2 objects (currently: kept until token delete).
-- Node engine note: repo wants Node ≥ 22 (`engines`); `npm test` also runs on
-  Node 20, but `wrangler` (dev/deploy/smoke) requires ≥ 22.
+## Domain and Cloudflare
 
-## Open questions
+Wire everything possible in-repo; live DNS / account changes wait for João. Checklist lives in `DEPLOY.md` (wrangler login → R2 → Pages project → deploy → custom domain → verify curls → rollback).
 
-1. **JSON-only vs directory import.** Does v0 stay JSON-only (simple, privacy
-   boundary = one file the user chose) or grow the contract's primary path —
-   folder pick/drop of `snapshots/<id>/`, client-side read of
-   `data/snapshot.json`, optional artifact-hash verification? A directory
-   import would also let the site render REPORT.md and verify
-   `ARTIFACTS.sha256` client-side without uploading anything.
-2. **www.** Serve `www.xsnapshot.app` too, or 301 → apex? Needs a DNS/custom-
-   domain decision in Cloudflare (see DEPLOY.md).
-3. **Retention.** Objects persist until deleted by token; there is no TTL,
-   listing, or quota. Is indefinite-unlisted acceptable, or should R2
-   lifecycle rules / an expiry be added later?
-4. **Publish gate.** Should review-severity scan hits hard-block like the
-   contract's identifier scan, or is confirm-and-publish-anyway the intended
-   UX?
-5. **Collector pinning.** Should `install.sh` fetch a tagged release of
-   xsnapshot-pc instead of default-branch HEAD?
+## Milestones
+
+| ID | Item | Status |
+|---|---|---|
+| M0 | Plan (this file + canvas Page) | **Done** |
+| M1 | Scaffold: landing, viewer shell, sample JSON, wrangler | **Done** (PR #1) |
+| M2 | Functions: publish / get / delete + R2; local `wrangler pages dev` smoke | **Done** (PR #1) |
+| M3 | Privacy gate UI + identifier scan aligned to xsnapshot-pc tests | **Partial** — preview exists; hard-block + REPORT.md/hash gate still open |
+| M4 | Install line points at **tagged** xsnapshot-pc release; Linux copy verified | **Open** (`install.sh` still clones default-branch HEAD `--depth 1`) |
+| M5 | João review → merge site PRs | **Done** for scaffold + handoff docs (PR #1, #2). Further feature PRs still need his yes for deploy |
+| M6 | Cloudflare Pages + R2 + xsnapshot.app DNS/TLS | **Blocked** — wait for João; run `DEPLOY.md` |
+| M7 | Windows PowerShell collector port | Post-v0 launch (collector repo) |
+| M8 | macOS collector port | Post-v0 launch (collector repo) |
+
+## What Claude / next agent should implement next
+
+Work **in this repo** unless the change belongs in `xsnapshot-pc`. Prefer small PRs. Do not deploy or edit DNS.
+
+1. **Decide with João (or implement the preferred path):** import unit — full `snapshots/<id>/` directory (canvas preference for fidelity) vs stay JSON-only MVP. If directory: folder/zip pick, client-side `data/snapshot.json` read, optional `ARTIFACTS.sha256` verify, REPORT.md privacy review UI — without uploading artifact bodies unless product says so.
+2. **Tighten M3 privacy gate** to match WEBSITE.md: hard-block on scan hits (or make override an explicit João-approved UX); run gate on exact publish bytes; surface REPORT.md when available.
+3. **M4:** pin `install.sh` to a tagged xsnapshot-pc release (byte-identical), keep Linux verified.
+4. Keep `npm test` + `npm run smoke` green (Node ≥ 22 for wrangler).
+5. When João says go-live: execute `DEPLOY.md` only — paste verification curls back.
+
+## Open questions (João)
+
+1. **Import unit** — Prefer directory for fidelity; JSON-only as MVP if needed.
+2. **Install distribution** — public xsnapshot-pc tag vs thin wrapper in product repo.
+3. **www** — redirect www → apex or dual-host.
+4. **Retention** — unlisted forever vs idle TTL (later).
+5. **Publish gate** — hard-block on identifier hits vs confirm-and-publish-anyway.
 
 ## Verify
 
 ```bash
-npm ci          # Node >= 22 recommended (engines); npm test also runs on Node 20
-npm test        # unit tests: schema, scanner, escaping, install.sh bash -n
-npm run dev     # wrangler pages dev on http://127.0.0.1:8788 (simulates SNAPSHOTS locally)
-npm run smoke   # 22-check contract test against the dev server
+npm ci          # Node >= 22 recommended
+npm test
+npm run dev     # http://127.0.0.1:8788
+npm run smoke
 ```
 
-Browser check: open `http://127.0.0.1:8788/`, drop
-`public/fixtures/sample-snapshot.json` (or use "Load sample"), confirm the
-redaction preview and publish panel render; `/view.html?demo=1` shows the
-fixture through the viewer path.
-
-Deploy is documented in `DEPLOY.md` and is **gated on Joao** — do not merge,
-deploy, or touch DNS/zone settings until he says so.
+Deploy remains gated on João — `DEPLOY.md`.
