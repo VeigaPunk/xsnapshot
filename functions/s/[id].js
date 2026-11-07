@@ -1,3 +1,4 @@
+import { securityHeaders } from "../_lib/security.js";
 import { escapeForScriptJson, isSnapshotId } from "../../public/assets/schema.js";
 import { deleteSnapshot } from "../_lib/snapshot-delete.js";
 import { json, requireBucket, routeId } from "../_lib/http.js";
@@ -25,14 +26,14 @@ export async function onRequestGet(context) {
   const html = shell.replace("<!--SNAPSHOT-->", () => shareSummary(raw, id) + embedded);
   return new Response(html, {
     status: 200,
-    headers: {
+    headers: securityHeaders({
       "content-type": "text/html; charset=utf-8",
       "cache-control": "private, no-store",
       "x-content-type-options": "nosniff",
       "x-robots-tag": "noindex, nofollow",
       "referrer-policy": "no-referrer",
       "link": `</api/snapshots/${id}>; rel="alternate"; type="application/json"`,
-    },
+    }),
   });
 }
 
@@ -79,10 +80,11 @@ function fallbackShell() {
 function text(message, status) {
   return new Response(message, {
     status,
-    headers: {
+    headers: securityHeaders({
       "content-type": "text/plain; charset=utf-8",
       "cache-control": "no-store",
       "x-robots-tag": "noindex, nofollow",
-    },
+    }),
   });
 }
+
