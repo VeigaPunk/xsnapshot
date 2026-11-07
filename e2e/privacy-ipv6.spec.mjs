@@ -6,6 +6,15 @@ import { createHash } from 'node:crypto';
 import { createPublication, publicationHeaders } from '../public/assets/publication.js';
 const hash = value => createHash('sha256').update(value).digest('hex');
 
+async function chooseFolder(page, folder) {
+  // Exercise the real chooser activation, including reset-before-open. Calling
+  // setInputFiles twice without a click is not a user's same-folder reselect.
+  const choosing = page.waitForEvent('filechooser');
+  await page.locator('label.file').filter({ has: page.locator('[data-folder]') }).click();
+  await (await choosing).setFiles(folder);
+}
+
+
 async function writeCapture(folder, note) {
   const data = JSON.parse(await readFile('public/fixtures/sample-snapshot.json', 'utf8'));
   const bodies = new Map([['REPORT.md', '# Synthetic privacy test\nNo real machine data.'], ['etc/example.conf', 'local-only artifact']]);
@@ -25,7 +34,7 @@ test('IPv6 is blocked locally and by the API; a corrected reimport needs fresh r
   page.on('request', req => { if (req.method() === 'POST') posts++; });
   try {
     const json = await writeCapture(folder, 'Endpoint: https://[2001:db8:abcd::7]:8443/');
-    await page.goto('/'); await page.locator('[data-folder]').setInputFiles(folder);
+    await page.goto('/'); await chooseFolder(page, folder);
     const publish = page.getByRole('button', { name: 'Publish unlisted link', exact: true });
     await expect(page.locator('.publish > h2')).toHaveText('Preview only');
     await expect(page.locator('#scan')).toContainText('IPv6 address');
@@ -38,7 +47,7 @@ test('IPv6 is blocked locally and by the API; a corrected reimport needs fresh r
     // Synthetic fixture correction models a new source capture; the website
     // must not silently rewrite the chosen JSON or carry old review consent.
     const corrected = await writeCapture(folder, 'Endpoint: <ipv6>');
-    await page.locator('[data-folder]').setInputFiles(folder);
+    await chooseFolder(page, folder);
     await expect(page.locator('.publish > h2')).toHaveText('Ready for your review');
     await expect(page.locator('.publish > label input')).not.toBeChecked(); await expect(publish).toBeDisabled();
     await page.locator('.publish > label input').check(); await publish.click();

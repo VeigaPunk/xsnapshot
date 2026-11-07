@@ -106,3 +106,6 @@ MIT. See [LICENSE](LICENSE).
 
 
 Saved private publishing receipts can be reopened on `/recover.html`. Import stays local; availability checks never send the token, and deletion requires a separate explicit confirmation. See `PUBLISH_RECOVERY.md` for validation, same-origin safeguards and interrupted-request limitations.
+
+
+Docker inventory shows collector-reported section status, including missing/failed queries and legacy captures without endpoint information. Empty arrays are described as empty only when that query was reported successful; missing data never proves there are no containers. The local-transport marker is a claim in the snapshot, not verification of daemon identity or location. See [collector local-only inventory](https://github.com/VeigaPunk/xsnapshot-pc/pull/3) for the corresponding collector change.

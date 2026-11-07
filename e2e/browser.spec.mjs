@@ -52,7 +52,7 @@ test('landing and native tools render responsively without external requests',as
 test('folder review → publish → shared HTML/raw JSON → delete',async({page,request},testInfo)=>{
  const {folder,json}=await capture();let id,token;
  try {
-  await page.goto('/');await page.locator('[data-folder]').setInputFiles(folder);const publish=page.getByRole('button',{name:'Publish unlisted link'});await expect(publish).toBeDisabled();
+  await page.goto('/');await page.locator('[data-folder]').setInputFiles(folder);expect(await page.locator('[data-folder]').evaluate(input=>input.files.length)).toBe(4);const publish=page.getByRole('button',{name:'Publish unlisted link'});await expect(publish).toBeDisabled();
   await page.getByText('Read REPORT.md · local only',{exact:true}).click();await expect(page.locator('.report-review pre')).toContainText('no personal machine');
   await page.getByRole('checkbox').check();await expect(publish).toBeEnabled();await publish.click();await expect(page.locator('.result-card')).toBeVisible();await expect(publish).toBeDisabled();
   const path=await page.locator('.result-card a').getAttribute('href');id=path.split('/').pop();token=await page.locator('.result-card p.command-line code').textContent();

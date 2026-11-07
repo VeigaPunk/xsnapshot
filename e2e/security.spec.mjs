@@ -36,7 +36,10 @@ test('security headers protect static and shared pages while native tools remain
       const form = document.createElement('form'); form.action = 'https://blocked.example.invalid/form'; document.body.append(form); form.requestSubmit();
       try { await fetch('https://blocked.example.invalid/request'); } catch { /* Expected CSP denial, no real data. */ }
     });
-    await expect.poll(()=>page.evaluate(()=>window.__cspViolations.includes('connect-src'))).toBe(true);
+    // Violation events are asynchronous and can arrive in different orders.
+    // Wait for every required policy signal, not only the fetch denial.
+    const directives = ['connect-src','script-src-elem','script-src-attr','img-src','base-uri','form-action'];
+    await expect.poll(()=>page.evaluate(expected=>expected.every(d=>window.__cspViolations.includes(d)),directives)).toBe(true);
     const checks = await page.evaluate(()=>({inline:window.__inlineRan,handler:window.__handlerRan,base:document.baseURI,violations:window.__cspViolations}));
     expect(checks.inline).toBeUndefined();expect(checks.handler).toBeUndefined();expect(checks.base).toBe(current);
     for (const directive of ['script-src-elem','script-src-attr','img-src','base-uri','form-action']) expect(checks.violations).toContain(directive);
