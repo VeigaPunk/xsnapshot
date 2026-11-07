@@ -23,7 +23,13 @@ for (const lostDeleteResponse of [false, true]) test(`private receipt reopens in
     expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
     expect(await page.locator('body').innerHTML()).not.toContain(receipt.delete_token);
     const remove = page.getByRole('button', { name: 'Delete published snapshot' });
+    const consent = page.locator('[data-recovery-consent]');
     await expect(remove).toBeDisabled();
+    await expect(consent).toHaveCSS('outline-width', '1px');
+    await expect(consent).toHaveCSS('outline-color', 'rgb(139, 154, 145)');
+    await consent.focus(); await page.keyboard.press('Space'); await expect(consent).toBeChecked();
+    await expect(consent).toHaveCSS('outline-width', '2px');
+    await page.keyboard.press('Space'); await expect(consent).not.toBeChecked(); await expect(remove).toBeDisabled();
     await page.getByRole('button', { name: 'Check availability' }).click();
     await expect(page.locator('[data-recovery-check-status]')).toContainText('Available now');
     expect(calls.length).toBe(1); expect(calls[0].method).toBe('HEAD'); expect(calls[0].headers.authorization).toBeUndefined(); expect(JSON.stringify(calls)).not.toContain(receipt.delete_token);
