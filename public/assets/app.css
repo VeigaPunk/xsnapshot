@@ -308,3 +308,13 @@ input[type="checkbox"] { accent-color: var(--accent); flex-shrink: 0; width: 20p
 .frame-bin{display:grid;grid-template-columns:115px minmax(40px,1fr) 48px;align-items:center;gap:12px;font-size:.8rem;font-variant-numeric:tabular-nums}
 .frame-bin span:last-child{text-align:right;color:var(--muted)}
 @media(max-width:600px){.model-comparison{grid-template-columns:1fr}.frame-bin{grid-template-columns:105px minmax(20px,1fr) 42px;gap:8px}}
+
+.comparison-summary{margin:24px 0}
+.comparison-row{margin:12px 0;padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.comparison-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:.8rem}
+.comparison-heading .eyebrow{margin:0}
+.comparison-row h4{margin:10px 0 16px;overflow-wrap:anywhere}
+.comparison-row .tool-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.comparison-row dd{overflow-wrap:anywhere;white-space:pre-wrap}
+.comparison-count{font-size:.85rem;color:var(--muted)}
+@media(max-width:600px){.comparison-row .tool-facts{grid-template-columns:1fr}.comparison-heading{align-items:flex-start;flex-direction:column;gap:4px}}

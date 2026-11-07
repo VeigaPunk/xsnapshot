@@ -1,6 +1,7 @@
+import { parseComparisonText, compareSnapshots, MAX_COMPARISON_BYTES } from './comparison.js';
 import { REFERENCE_DATE, MODEL_REFERENCES, GAME_REFERENCES, hardwareProfile, compareModels, gameMemoryChecks, snapshotChecks, rebuildPlan, parseFrameTimes, MAX_BENCHMARK_BYTES } from './insights.js';
 
-const TABS=[['optimize','Overview'],['models','Local AI'],['gaming','Gaming'],['troubleshoot','Troubleshoot'],['rebuild','Rebuild']];
+const TABS=[['optimize','Overview'],['models','Local AI'],['gaming','Gaming'],['troubleshoot','Troubleshoot'],['compare','Changes'],['rebuild','Rebuild']];
 let sequence=0;
 export function createWorkbench({data,mode='local',id,goal=new URLSearchParams(location.search).get('goal')}={}) {
  const key=`workbench-${++sequence}`,profile=hardwareProfile(data);
@@ -10,7 +11,7 @@ export function createWorkbench({data,mode='local',id,goal=new URLSearchParams(l
  ]);
  const tabs=node('div',{class:'workbench-tabs',role:'tablist','aria-label':'Snapshot tools'}),body=node('div');
  const panels=new Map([
-  ['optimize',overview(data,profile)],['models',models(profile,key)],['gaming',gaming(profile,key)],['troubleshoot',troubleshoot(data,key)],['rebuild',rebuild(data,key)],
+  ['optimize',overview(data,profile)],['models',models(profile,key)],['gaming',gaming(profile,key)],['troubleshoot',troubleshoot(data,key)],['compare',comparison(data,key)],['rebuild',rebuild(data,key)],
  ]);
  TABS.forEach(([name,label],index)=>{
   const button=node('button',{type:'button',role:'tab',id:`${key}-${name}`,'data-goal':name,'aria-controls':`${key}-${name}-panel`},[label]);
@@ -103,6 +104,57 @@ function gaming(profile,key) {
  sample.addEventListener('click',()=>{generation++;show('frametime_ms\n'+Array(100).fill('16.6666666667').join('\n'),true);});
  return pane;
 }
+
+function comparison(data,key) {
+ const upload=node('input',{id:`${key}-compare-file`,type:'file',accept:'.json,application/json'});
+ const direction=selectInput(`${key}-compare-direction`,[['baseline','Selected file → this snapshot'],['reverse','This snapshot → selected file']]);
+ const inventory=selectInput(`${key}-compare-inventory`,[['all','All packages'],['explicit','Explicit packages'],['foreign','Foreign packages']]);
+ const search=node('input',{id:`${key}-compare-search`,type:'search',placeholder:'Filter by package, config path or system field'});
+ const clear=node('button',{type:'button',class:'ghost'},['Clear comparison']);
+ const summary=node('div',{class:'comparison-summary',role:'status','aria-live':'polite'}),results=node('div',{class:'comparison-results'});
+ let selected=null,generation=0,limit=50,report=null;
+ const pane=node('div',{},[node('h3',{},['See what changed between captures']),node('p',{},['Compare a previous snapshot with this one after an upgrade, a hardware change or a rebuild. The selected JSON stays in this tab.']),
+  node('div',{class:'tool-fields'},[field('Choose comparison snapshot JSON',upload),field('Comparison direction',direction),field('Package inventory',inventory)]),clear,summary,
+  field('Filter recorded changes',search),results,
+  note('Compare captures from the same machine and collection scope. A missing index entry does not prove a file was deleted from disk. Config changes compare redacted file fingerprints, not file bodies. No change is applied and no comparison file is uploaded.'),
+ ]);
+ const empty=()=>{report=null;summary.replaceChildren(note('Choose another snapshot JSON, up to 8 MiB. This comparison cannot verify its artifact files or prove who captured it.'));results.replaceChildren();search.disabled=true;clear.disabled=true;};
+ const renderRows=()=>{
+  if(!report)return;
+  const query=search.value.toLowerCase(),rows=report.rows.filter(row=>(row.name+' '+row.kind+' '+row.status).toLowerCase().includes(query));
+  const visible=rows.slice(0,limit);
+  const labels={added:'New in index',removed:'No longer in index',changed:'Changed', 'not-comparable':'Missing comparable metadata'};
+  results.replaceChildren(node('p',{class:'comparison-count'},[`Showing ${visible.length} of ${rows.length} matching recorded changes.`]),
+   ...visible.map(row=>node('article',{class:'comparison-row'},[node('div',{class:'comparison-heading'},[node('span',{class:'eyebrow'},[row.kind]),node('strong',{},[labels[row.status]])]),node('h4',{},[row.name]),facts([['Before',row.before],['After',row.after]])])));
+  if(rows.length>visible.length){const more=node('button',{type:'button',class:'ghost'},['Show 50 more changes']);more.addEventListener('click',()=>{limit+=50;renderRows();});results.append(more);}
+  if(!rows.length)results.append(note(query?'No changes match this filter.':'No differences found in the comparable recorded fields and indexes. Missing data is not proof that the setup is unchanged.'));
+ };
+ const update=()=>{
+  if(!selected){empty();return;}
+  const before=direction.value==='baseline'?selected.data:data,after=direction.value==='baseline'?data:selected.data;
+  report=compareSnapshots(before,after,{packageKind:inventory.value});search.disabled=false;clear.disabled=false;limit=50;
+  const download=node('button',{type:'button',class:'ghost'},['Download comparison report']);
+  download.addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)+'\n'],{type:'application/json'}));node('a',{href:url,download:'xsnapshot-comparison.json'}).click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+  summary.replaceChildren(facts([['Before capture',report.beforeDate],['After capture',report.afterDate],['System fields changed',String(report.system.filter(row=>row.status==='changed').length)],['Package entries changed',report.packages.available?String(report.packages.rows.length):'Not comparable'],['Config entries changed',report.configs.available?String(report.configs.rows.length):'Not comparable']]),
+   ...(report.reversedDates?[note('The before capture has a later timestamp. Check your chosen direction and the machine clocks.')]:[]),
+   ...(!report.packages.available?[note('Package comparison unavailable: an inventory is missing, malformed, duplicated or over its 20,000-entry limit.')]:[]),
+   ...(!report.configs.available?[note('Config comparison unavailable: an index is malformed, duplicated or over its 4,096-entry limit.')]:[]),
+   note(`${report.system.filter(row=>row.status==='not-comparable').length} system fields and ${report.configs.unknown} shared config entries lack comparable values. Missing or unsupported data is not counted as a confirmed change.`),
+   ...(selected.privacyFindings?[note('The selected JSON contains privacy findings. It remains local; review the original file before sharing it elsewhere.')]:[]),download);
+  renderRows();
+ };
+ upload.addEventListener('change',async()=>{
+  const turn=++generation,file=upload.files?.[0];upload.value='';if(!file)return;
+  selected=null;report=null;results.replaceChildren();search.disabled=true;clear.disabled=false;summary.replaceChildren(note('Reading comparison locally…'));
+  try{if(file.size>MAX_COMPARISON_BYTES)throw Error('Comparison JSON is limited to 8 MiB.');const text=await file.text();if(turn!==generation)return;selected=parseComparisonText(text);update();}
+  catch(error){if(turn===generation){selected=null;report=null;summary.replaceChildren(note(error.message));}}
+ });
+ direction.addEventListener('change',update);inventory.addEventListener('change',update);
+ search.addEventListener('input',()=>{limit=50;renderRows();});
+ clear.addEventListener('click',()=>{generation++;selected=null;search.value='';empty();});
+ empty();return pane;
+}
+
 function troubleshoot(data,key) {
  const choices={boot:['Check the recorded boot loader, disk layout and kernel before changing boot entries.','Verify a recovery medium and a backup are available.','Compare the current boot error with this capture; never rewrite disks from inventory text.'],display:['Compare the recorded GPU, driver and desktop session with the current machine.','Reproduce the issue with one display/settings change at a time.','Record a known-good driver/kernel combination before upgrades.'],network:['Compare interface names, DNS and firewall state with the current machine.','Check physical/Wi-Fi connectivity and whether the problem affects one app or all traffic.','The snapshot intentionally redacts addresses; verify current network values locally.'],packages:['Use the package list as a historical reference, not a lockfile guaranteed to reinstall.','Check current package repositories and the package manager’s own logs.','Change one package group at a time and preserve a recovery path.']};
  const input=selectInput(`${key}-symptom`,[['boot','Boot / startup'],['display','Display / graphics'],['network','Network'],['packages','Packages / updates']]);const result=node('ol');

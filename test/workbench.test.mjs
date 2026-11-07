@@ -71,3 +71,33 @@ test('PresentMon UI uses present-rate labels, keeps context live and clears stal
  upload.dispatchEvent(new dom.window.Event('change'));await Promise.resolve();await Promise.resolve();
  label.dispatchEvent(new dom.window.Event('input'));assert.doesNotMatch(game.querySelector('.benchmark-result').textContent,/50.0/);
 });
+
+test('comparison is local, shows version differences, supports reverse direction and filtering',async t=>{
+ const {dom,panel}=setup(t,{goal:'compare'}),pane=panel('compare'),upload=pane.querySelector('input[type=file]');
+ const before=structuredClone(fixture);before.packages.all=['git 1.0','removed 2.0'];before.hardware.memory.total_bytes=8*2**30;
+ Object.defineProperty(upload,'files',{value:[{size:3000,text:async()=>JSON.stringify(before)}],configurable:true});
+ upload.dispatchEvent(new dom.window.Event('change'));await Promise.resolve();await Promise.resolve();
+ assert.match(pane.querySelector('.comparison-summary').textContent,/System fields changed1/);
+ const search=pane.querySelector('input[type=search]');search.value='removed';search.dispatchEvent(new dom.window.Event('input'));
+ assert.match(pane.querySelector('.comparison-results').textContent,/No longer in index/);
+ const direction=pane.querySelector('select[id$="-compare-direction"]');direction.value='reverse';direction.dispatchEvent(new dom.window.Event('change'));
+ assert.match(pane.querySelector('.comparison-results').textContent,/New in index/);
+ pane.querySelector('button').click();assert.match(pane.querySelector('.comparison-summary').textContent,/Choose another snapshot/);assert.equal(search.disabled,true);
+});
+test('clearing comparison supersedes an older pending file read',async t=>{
+ const {dom,panel}=setup(t,{goal:'compare'}),pane=panel('compare'),upload=pane.querySelector('input[type=file]');let resolve;
+ Object.defineProperty(upload,'files',{value:[{size:3000,text:()=>new Promise(r=>resolve=r)}],configurable:true});
+ upload.dispatchEvent(new dom.window.Event('change'));pane.querySelector('button').click();
+ resolve(JSON.stringify(fixture));await Promise.resolve();await Promise.resolve();
+ assert.match(pane.querySelector('.comparison-summary').textContent,/Choose another snapshot/);assert.equal(pane.querySelectorAll('.comparison-row').length,0);
+});
+test('comparison caps rendered rows, pages on demand and clears invalid replacement',async t=>{
+ const {dom,panel}=setup(t,{goal:'compare'}),pane=panel('compare'),upload=pane.querySelector('input[type=file]');
+ const before=structuredClone(fixture);before.packages.all=Array.from({length:80},(_,i)=>'synthetic-'+i+' 1');
+ Object.defineProperty(upload,'files',{value:[{size:6000,text:async()=>JSON.stringify(before)}],configurable:true});
+ upload.dispatchEvent(new dom.window.Event('change'));await Promise.resolve();await Promise.resolve();assert.equal(pane.querySelectorAll('.comparison-row').length,50);
+ pane.querySelector('.comparison-results button').click();assert.ok(pane.querySelectorAll('.comparison-row').length>50);
+ Object.defineProperty(upload,'files',{value:[{size:10,text:async()=>'broken'}],configurable:true});
+ upload.dispatchEvent(new dom.window.Event('change'));await Promise.resolve();await Promise.resolve();
+ assert.match(pane.querySelector('.comparison-summary').textContent,/failed validation/);assert.equal(pane.querySelectorAll('.comparison-row').length,0);
+});
