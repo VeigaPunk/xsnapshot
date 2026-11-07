@@ -10,7 +10,7 @@ export function createInventoryTable({headers,rows,caption,filterLabel}={}) {
   node('thead',{role:'rowgroup'},[node('tr',{role:'row'},headers.map((header,index)=>node('th',{id:key+'-column-'+index,scope:'col',role:'columnheader'},[header])))]),tbody,
  ]);
  const count=node('p',{id:key+'-count',class:'inventory-count',role:'status','aria-live':'polite','aria-atomic':'true'});
- const input=filterLabel?node('input',{id:key+'-filter',type:'search',class:'filter',placeholder:filterLabel,'aria-controls':key+'-table'}):null;
+ const input=filterLabel?node('input',{id:key+'-filter',type:'search',class:'filter',placeholder:'Search any recorded field','aria-controls':key+'-table'}):null;
  table.id=key+'-table';
  const buttons=[['First page',0],['Previous page',-1],['Next page',1],['Last page',Infinity]].map(([label,step])=>{
   const button=node('button',{type:'button',class:'ghost'},[label]);return {button,step};

@@ -418,7 +418,7 @@ function configsBlock(data) {
     rows.length ? filterTable(
       ["Path", "Source", "Bytes", "Redactions", "SHA-256"],
       rows,
-      "Filter config paths", "Captured config index",
+      "Search config index", "Captured config index",
     ) : null,
   ]);
 }
@@ -437,7 +437,7 @@ function artifactsBlock(artifacts) {
     el("p", { class: "muted" }, [
       `${artifacts.length} artifact rows. Hashes refer to files in the local snapshot directory. data/snapshot.json itself is not in this list.`,
     ]),
-    filterTable(["Path", "Bytes", "SHA-256"], rows, "Filter artifact paths", "Captured artifacts"),
+    filterTable(["Path", "Bytes", "SHA-256"], rows, "Search artifact index", "Captured artifacts"),
   ]);
 }
 
@@ -471,7 +471,7 @@ function commandsBlock(commands) {
   });
   return el("div", {}, [
     el("p", { class: "muted" }, ["Command output is stored in the local system/ files. This index records the invocation only."]),
-    filterTable(["Command", "Exit", "stdout", "stderr", "Started"], rows, "Filter commands", "Recorded command invocations"),
+    filterTable(["Command", "Exit", "stdout", "stderr", "Started"], rows, "Search recorded commands", "Recorded command invocations"),
   ]);
 }
 

@@ -25,7 +25,7 @@ test('inventory rows remain readable, named and fully reachable at every viewpor
   const cell=await configs.locator('tbody tr').first().locator('th').boundingBox();expect(cell.width).toBeGreaterThan(180);
   const label=await configs.locator('.inventory-cell-label').first().boundingBox(),value=await configs.locator('.inventory-cell-value').first().boundingBox();expect(value.y).toBeGreaterThanOrEqual(label.y+label.height);
  }
- const filter=page.getByLabel('Filter config paths',{exact:true});await filter.fill(first.snapshot_sha256.slice(-20));await expect(configs.locator('.inventory-row')).toHaveCount(1);await expect(filter).toBeFocused();
+ const filter=page.getByLabel('Search config index',{exact:true});await filter.fill(first.snapshot_sha256.slice(-20));await expect(configs.locator('.inventory-row')).toHaveCount(1);await expect(filter).toBeFocused();
  await filter.fill('no-config-matches');await expect(page.locator('#configs .inventory-count').last()).toContainText('No matching rows');await expect(configs).toContainText('No matching rows.');
  await filter.fill('');await expect(configs.locator('.inventory-row')).toHaveCount(data.config_index.length);
  await expect(commands.locator('.inventory-row')).toHaveCount(50);
@@ -33,12 +33,12 @@ test('inventory rows remain readable, named and fully reachable at every viewpor
  await pages.getByRole('button',{name:'Last page',exact:true}).focus();await page.keyboard.press('Enter');
  await expect(commands.locator('.inventory-row').first()).toBeFocused();await expect(commands).toContainText('component-324');await expect(commands.locator('.inventory-row')).toHaveCount(25);
  await expect(pages.getByRole('button',{name:'Next page',exact:true})).toBeDisabled();
- const commandFilter=page.getByLabel('Filter commands',{exact:true});await commandFilter.fill('component-324');await expect(commands.locator('.inventory-row')).toHaveCount(1);await expect(commandFilter).toBeFocused();await expect(pages).toBeHidden();
+ const commandFilter=page.getByLabel('Search recorded commands',{exact:true});await commandFilter.fill('component-324');await expect(commands.locator('.inventory-row')).toHaveCount(1);await expect(commandFilter).toBeFocused();await expect(pages).toBeHidden();
  await commandFilter.fill('');await expect(commands.locator('.inventory-row')).toHaveCount(50);await expect(pages).toBeVisible();
  await pages.getByRole('button',{name:'Next page',exact:true}).click();await expect(commands).toContainText('component-050');await expect(commands.locator('.inventory-row').first()).toBeFocused();
  // Keep visual fixtures short while proving all 325 entries remain reachable.
  await commandFilter.fill('component-324');
- await page.getByLabel('Filter artifact paths',{exact:true}).fill('REPORT.md');
+ await page.getByLabel('Search artifact index',{exact:true}).fill('REPORT.md');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  const ids=await page.locator('[id]').evaluateAll(nodes=>nodes.map(n=>n.id));expect(new Set(ids).size).toBe(ids.length);
  await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
