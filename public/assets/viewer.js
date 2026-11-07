@@ -1,3 +1,4 @@
+import { createInventoryTable } from './inventory.js';
 import { SCHEMA, scanSnapshot, validateSnapshot } from "./schema.js";
 import { createWorkbench } from "./workbench.js";
 
@@ -402,7 +403,7 @@ function configsBlock(data) {
       shown(item.source),
       formatBytes(item.bytes),
       numberOrDash(item.redactions),
-      typeof item.snapshot_sha256 === "string" ? item.snapshot_sha256.slice(0, 12) : "—",
+      typeof item.snapshot_sha256 === "string" ? item.snapshot_sha256 : "—",
     ];
   });
   const areaRows = Object.entries(footprint).map(([area, info]) => {
@@ -413,11 +414,11 @@ function configsBlock(data) {
     el("p", { class: "muted" }, [
       "snapshot.json indexes allow-listed config files. The file bodies stay in the local snapshot directory (applied/ and etc/) and are not part of this JSON.",
     ]),
-    areaRows.length ? table(["Area", "Files", "Bytes"], areaRows) : null,
+    areaRows.length ? table(["Area", "Files", "Bytes"], areaRows, "Config footprint") : null,
     rows.length ? filterTable(
       ["Path", "Source", "Bytes", "Redactions", "SHA-256"],
       rows,
-      "Filter config paths",
+      "Search config index", "Captured config index",
     ) : null,
   ]);
 }
@@ -429,14 +430,14 @@ function artifactsBlock(artifacts) {
     return [
       shown(entry.path),
       formatBytes(entry.bytes),
-      typeof entry.sha256 === "string" ? entry.sha256.slice(0, 12) : "—",
+      typeof entry.sha256 === "string" ? entry.sha256 : "—",
     ];
   });
   return el("div", {}, [
     el("p", { class: "muted" }, [
       `${artifacts.length} artifact rows. Hashes refer to files in the local snapshot directory. data/snapshot.json itself is not in this list.`,
     ]),
-    filterTable(["Path", "Bytes", "SHA-256"], rows, "Filter artifact paths"),
+    filterTable(["Path", "Bytes", "SHA-256"], rows, "Search artifact index", "Captured artifacts"),
   ]);
 }
 
@@ -470,7 +471,7 @@ function commandsBlock(commands) {
   });
   return el("div", {}, [
     el("p", { class: "muted" }, ["Command output is stored in the local system/ files. This index records the invocation only."]),
-    filterTable(["Command", "Exit", "stdout", "stderr", "Started"], rows, "Filter commands"),
+    filterTable(["Command", "Exit", "stdout", "stderr", "Started"], rows, "Search recorded commands", "Recorded command invocations"),
   ]);
 }
 
@@ -598,39 +599,12 @@ function lineList(title, lines) {
   return fold(`${title} (${lines.length})`, text, lines.length <= 12);
 }
 
-function table(headers, rows) {
-  return el("div", { class: "table-wrap" }, [
-    el("table", {}, [
-      el("thead", {}, [el("tr", {}, headers.map((header) => el("th", {}, [header])))]),
-      el("tbody", {}, rows.map((row) => el("tr", {}, row.map((cell) => el("td", {}, [cell]))))),
-    ]),
-  ]);
+function table(headers, rows, caption) {
+  return createInventoryTable({headers, rows, caption});
 }
 
-function filterTable(headers, rows, placeholder) {
-  const input = el("input", { type: "search", class: "filter", placeholder, "aria-label": placeholder });
-  const tbody = el("tbody");
-  const tableNode = el("table", {}, [
-    el("thead", {}, [el("tr", {}, headers.map((header) => el("th", {}, [header])))]),
-    tbody,
-  ]);
-  const draw = () => {
-    const query = input.value.trim().toLowerCase();
-    const matched = query ? rows.filter((row) => row.join(" ").toLowerCase().includes(query)) : rows;
-    const visible = matched.slice(0, 300);
-    tbody.replaceChildren(...visible.map((row) => el("tr", {}, row.map((cell) => el("td", {}, [cell])))));
-    if (matched.length > visible.length) {
-      tbody.append(el("tr", {}, [
-        el("td", { colspan: String(headers.length) }, [`Showing ${visible.length} of ${matched.length}. Search to narrow.`]),
-      ]));
-    }
-    if (!matched.length) {
-      tbody.append(el("tr", {}, [el("td", { colspan: String(headers.length) }, ["No matches."])]));
-    }
-  };
-  input.addEventListener("input", draw);
-  draw();
-  return el("div", {}, [input, el("div", { class: "table-wrap" }, [tableNode])]);
+function filterTable(headers, rows, filterLabel, caption) {
+  return createInventoryTable({headers, rows, caption, filterLabel});
 }
 
 function note(message) {
