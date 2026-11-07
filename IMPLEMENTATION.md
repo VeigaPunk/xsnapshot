@@ -45,3 +45,20 @@ Wrangler 4.158.0 compiled the Functions and parsed the local R2 binding, but loc
 Verification: 83/83 tests passed on Node 24.22.1, including 16 DOM-flow tests. JavaScript syntax checks and `git diff --check` passed. A fresh local `npm run dev` compiled the Worker and parsed the R2 binding, then failed at `uv_interface_addresses` with system error 1. Thus `npm run smoke` against a running Pages runtime remains blocked, and real-browser/mobile visual QA remains unverified. No remote runtime, merge, deployment, DNS, Cloudflare account or collector changes were attempted.
 
 The collector releases API still returned an empty list on 2026-11-07; no legitimate release pin was verified. M4 and the M6 authorization/QA gates above remain open.
+
+
+## Native tools and release preparation (2026-11-07)
+
+The latest direction removes AI handoff UI. Native model-memory, sourced game
+requirements, local frame-time analysis, troubleshooting and rebuild-checklist
+tools now accompany the inventory. See NATIVE_TOOLS.md and DESIGN.md. Shared
+pages include a server-rendered summary and raw JSON link; untrusted strings
+are escaped, including literal replacement tokens in embedded JSON. Installer
+verification and same-day failure recovery are hardened without enabling its
+unset release pin.
+
+The current combined suite passes 123 tests; real Functions compilation passes.
+A six-scenario Playwright suite and CI workflow are included, but discovery is
+not an execution pass. VERIFICATION.md tracks the current runtime/QA results.
+The user's latest direction permits pushing and merging verified quality work.
+It does not authorize production deployment, DNS changes or new credentials.

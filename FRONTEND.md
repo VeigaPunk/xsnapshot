@@ -21,3 +21,13 @@ The DOM simulation is not a browser engine or a visual layout check. Chromium co
 ## Committed lifecycle regressions (2026-11-07)
 
 `test/dom.test.mjs` now keeps the local-only import, inert report, explicit consent, exact publish bytes and JSON-preview checks in the normal `npm test` suite. It additionally covers server/intermediary failure and malformed-receipt lockout, stale import/sample cancellation, repeated delete submission, token cleanup, and an uncertain delete followed by a 404 retry. The combined suite passes 83/83 tests. No visual redesign was made; real-browser and Pages runtime limits still apply.
+
+
+## Native workbench (2026-11-07)
+
+The latest interface removes AI handoff and adds native browser tools, with
+source links, visible assumptions, keyboard tabs and retained form state. The
+near-black/mint visual direction takes inspiration from xsnap.app while keeping
+the PC inventory identity. See DESIGN.md for choices, NATIVE_TOOLS.md for feature
+boundaries and VERIFICATION.md for current checks. Historical counts above refer
+to their earlier revisions, not the final combined tree.
