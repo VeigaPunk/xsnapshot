@@ -13,3 +13,12 @@
 /api/*
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store
+
+
+/recover.html
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: private, no-store
+
+/recover
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: private, no-store

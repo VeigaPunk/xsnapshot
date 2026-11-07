@@ -25,6 +25,17 @@ export async function onRequestGet(context) {
   });
 }
 
+export async function onRequestHead(context) {
+  const missing = requireBucket(context.env);
+  if (missing) return new Response(null, { status: missing.status, headers: missing.headers });
+  const id = routeId(context.params);
+  const exists = isSnapshotId(id) && await context.env.SNAPSHOTS.head(objectKey(id));
+  return new Response(null, { status: exists ? 200 : 404, headers: {
+    "cache-control": "private, no-store", "x-robots-tag": "noindex, nofollow",
+    "x-content-type-options": "nosniff", "referrer-policy": "no-referrer",
+  } });
+}
+
 export function onRequestDelete(context) {
   return deleteSnapshot(context, routeId(context.params));
 }
@@ -33,5 +44,6 @@ export function onRequestPost() {
   return json({
     error: "method_not_allowed",
     message: "POST the snapshot to /api/snapshots.",
-  }, 405, { allow: "GET, DELETE" });
+  }, 405, { allow: "GET, HEAD, DELETE" });
 }
+
