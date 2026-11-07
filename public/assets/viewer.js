@@ -358,14 +358,50 @@ function toolingBlock(dev) {
 function containersBlock(docker) {
   const data = asObject(docker);
   if (!Object.keys(data).length) return null;
-  const info = asObject(data.info);
+  const info = asObject(data.info), statuses = asObject(data.section_status);
+  const label = (labels, value) => typeof value === "string" && Object.hasOwn(labels, value) ? labels[value] : null;
+  const summary = label({
+    captured: "Capture reported complete", partial: "Partial Docker inventory",
+    unavailable: "Docker inventory unavailable",
+  }, data.capture_status) || "Docker capture status not recorded";
+  const statusText = status => label({
+    captured: "Captured", not_attempted: "Not queried", command_failed: "Query failed",
+    timeout: "Query timed out", command_unavailable: "Command unavailable",
+    invalid_response: "Invalid response",
+  }, status) || "Capture status unknown";
+  const knownLocal = data.transport === "local-unix-socket-only";
+  const section = (key, title) => {
+    const status = statuses[key], lines = data[key];
+    const valid = Array.isArray(lines) && lines.every(line => typeof line === "string");
+    return el("div", { class: "docker-section", "data-docker-section": key }, [
+      el("h3", {}, [title]),
+      el("p", { class: "muted" }, [statusText(status)]),
+      valid && lines.length ? lineList("Recorded entries", lines) :
+        el("p", {}, [status === "captured" && valid ? "No entries returned by this query." :
+          status === "captured" ? "The recorded inventory has an unsupported format." :
+          "No verified inventory here. This does not mean none exist."]),
+      valid && lines.length && status !== "captured" ?
+        el("p", { class: "muted" }, ["Recorded values are shown, but successful capture is not confirmed."]) : null,
+    ]);
+  };
   return el("div", {}, [
-    Object.keys(info).length ? specGrid(Object.entries(info).map(([key, value]) => [key, present(value)])) : null,
-    lineList("Containers", data.containers),
-    lineList("Images", data.images),
-    lineList("Volumes", data.volumes),
-    lineList("Networks", data.networks),
-    extraFields(data, ["info", "containers", "images", "volumes", "networks"]),
+    el("div", { class: "banner docker-status" }, [
+      el("strong", {}, [summary]),
+      el("p", {}, [knownLocal ?
+        "The collector reports local Unix transport only. Remote, custom and Docker Desktop contexts are omitted. A local socket does not verify the daemon’s identity or physical location." :
+        "This snapshot does not record a local-only Docker transport. Do not assume the inventory belongs to a daemon on this PC."]),
+      el("p", {}, ["Capture statuses are recorded claims, not independently verified by this website. Missing or failed queries never prove resources are absent."]),
+    ]),
+    el("div", { class: "docker-section", "data-docker-section": "info" }, [
+      el("h3", {}, ["Daemon details"]), el("p", { class: "muted" }, [statusText(statuses.info)]),
+      Object.keys(info).length ? specGrid(Object.entries(info).map(([key, value]) => [key, present(value)])) :
+        el("p", {}, ["No daemon details recorded."]),
+      Object.keys(info).length && statuses.info !== "captured" ?
+        el("p", { class: "muted" }, ["Recorded values are shown, but successful capture is not confirmed."]) : null,
+    ]),
+    section("containers", "Containers"), section("images", "Images"),
+    section("volumes", "Volumes"), section("networks", "Networks"),
+    extraFields(data, ["info", "containers", "images", "volumes", "networks", "capture_status", "section_status", "transport", "daemon_identity_verified", "socket_kind", "reason"]),
   ]);
 }
 
