@@ -50,7 +50,7 @@ function compareIndexes(a,b,kind) {
   const old=a.get(name),next=b.get(name);
   if(!a.has(name))rows.push({kind,name,status:'added',before:'Not in index',after:next??(kind==='config'?'Fingerprint not recorded':'Version not recorded')});
   else if(!b.has(name))rows.push({kind,name,status:'removed',before:old??(kind==='config'?'Fingerprint not recorded':'Version not recorded'),after:'Not in index'});
-  else if(old===next){if(old===null&&kind==='config')unknown++;else unchanged++;}
+  else if(old===next){if(old===null)unknown++;else unchanged++;}
   else if(old===null||next===null){unknown++;rows.push({kind,name,status:'not-comparable',before:old??'Not recorded',after:next??'Not recorded'});}
   else rows.push({kind,name,status:'changed',before:old,after:next});
  }

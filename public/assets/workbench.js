@@ -135,11 +135,11 @@ function comparison(data,key) {
   report=compareSnapshots(before,after,{packageKind:inventory.value});search.disabled=false;clear.disabled=false;limit=50;
   const download=node('button',{type:'button',class:'ghost'},['Download comparison report']);
   download.addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)+'\n'],{type:'application/json'}));node('a',{href:url,download:'xsnapshot-comparison.json'}).click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-  summary.replaceChildren(facts([['Before capture',report.beforeDate],['After capture',report.afterDate],['System fields changed',String(report.system.filter(row=>row.status==='changed').length)],['Package entries changed',report.packages.available?String(report.packages.rows.length):'Not comparable'],['Config entries changed',report.configs.available?String(report.configs.rows.length):'Not comparable']]),
+  summary.replaceChildren(facts([['Before capture',report.beforeDate],['After capture',report.afterDate],['System fields changed',String(report.system.filter(row=>row.status==='changed').length)],['Package index differences',report.packages.available?String(report.packages.rows.length):'Not comparable'],['Config index differences',report.configs.available?String(report.configs.rows.length):'Not comparable']]),
    ...(report.reversedDates?[note('The before capture has a later timestamp. Check your chosen direction and the machine clocks.')]:[]),
    ...(!report.packages.available?[note('Package comparison unavailable: an inventory is missing, malformed, duplicated or over its 20,000-entry limit.')]:[]),
    ...(!report.configs.available?[note('Config comparison unavailable: an index is malformed, duplicated or over its 4,096-entry limit.')]:[]),
-   note(`${report.system.filter(row=>row.status==='not-comparable').length} system fields and ${report.configs.unknown} shared config entries lack comparable values. Missing or unsupported data is not counted as a confirmed change.`),
+   note(`${report.system.filter(row=>row.status==='not-comparable').length} system fields and ${report.packages.unknown} shared package entries and ${report.configs.unknown} shared config entries lack comparable values. Missing or unsupported data is not counted as a confirmed change.`),
    ...(selected.privacyFindings?[note('The selected JSON contains privacy findings. It remains local; review the original file before sharing it elsewhere.')]:[]),download);
   renderRows();
  };

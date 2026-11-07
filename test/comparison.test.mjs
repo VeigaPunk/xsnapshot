@@ -42,6 +42,7 @@ test('missing package version is uncertainty, not a verified update',()=>{
  const before=structuredClone(fixture),after=structuredClone(fixture);
  before.packages.all=['alpha'];after.packages.all=['alpha 2'];
  assert.equal(compareSnapshots(before,after).packages.rows[0].status,'not-comparable');
+ after.packages.all=['alpha'];assert.equal(compareSnapshots(before,after).packages.unknown,1);assert.equal(compareSnapshots(before,after).packages.unchanged,0);
 });
 test('config comparisons are redacted fingerprints and do not read or include file bodies',()=>{
  const before=structuredClone(fixture),after=structuredClone(fixture);
