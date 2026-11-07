@@ -1,3 +1,4 @@
+import { createGGUFInspector } from './gguf-view.js';
 import { compareBenchmarkRuns } from './benchmark-comparison.js';
 import { parseComparisonText, compareSnapshots, MAX_COMPARISON_BYTES } from './comparison.js';
 import { REFERENCE_DATE, MODEL_REFERENCES, GAME_REFERENCES, hardwareProfile, compareModels, gameMemoryChecks, snapshotChecks, rebuildPlan, parseFrameTimes, MAX_BENCHMARK_BYTES } from './insights.js';
@@ -77,7 +78,7 @@ function models(profile,key) {
    ])));
   }catch(error){result.replaceChildren(note(error.message));comparison.replaceChildren(note('Correct the assumptions to compare models.'));}
  };
- for(const input of [model,bits,budget,overhead,context,sequences,cacheBits])input.addEventListener('input',update);update();return pane;
+ for(const input of [model,bits,budget,overhead,context,sequences,cacheBits])input.addEventListener('input',update);update();pane.append(createGGUFInspector(key));return pane;
 }
 function gaming(profile,key) {
  const select=selectInput(`${key}-game`,GAME_REFERENCES.map(game=>[game.id,`${game.name} · ${game.tier}`]));

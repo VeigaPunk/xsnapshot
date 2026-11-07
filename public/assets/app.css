@@ -383,3 +383,10 @@ input[type="checkbox"] { accent-color: var(--accent); flex-shrink: 0; width: 20p
  .inventory-table .inventory-row{border-color:CanvasText}
  .inventory-row:focus-visible{outline-color:Highlight}
 }
+
+/* Local model-file inspection remains distinct from the reference calculator. */
+.gguf-inspector { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.gguf-inspector > label { display: block; margin-bottom: .5rem; font-size: .85rem; font-weight: 600; }
+.gguf-result:not(:empty) { padding: 1rem 1.2rem; border: 1px solid #40594f; border-radius: 8px; background: var(--bg-3); }
+.gguf-result h5 { font-size: .95rem; margin: 1.25rem 0 .5rem; }
+.gguf-result li { margin: .6rem 0; }
