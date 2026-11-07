@@ -20,7 +20,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build:functions
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:browser
       - name: Upload synthetic browser results
         if: always()
@@ -31,3 +31,4 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+

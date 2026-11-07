@@ -1,49 +1,57 @@
 # Verification record
 
-## Verified 2026-11-07
+## Verified baseline, 2026-11-07
 
-- `npm test`: **129 passed**, including pure functions, simulated DOM/R2 full
-  application contract, installer fixtures and server-rendered summary safety.
-- `npm run build:functions`: **passed**, real Wrangler Functions bundle compiled.
-- **Six Chromium scenarios passed** against the real local Pages runtime and
-  simulated R2, on desktop, 390 px and 320 px viewports.
-- Covered local calculations, keyboard tabs, no external requests, CSV import,
-  checklist download, complete-folder import, report/consent gate, exact JSON
-  publish/read, shared HTML, saved deletion token and confirmed deletion.
-- Inspected generated landing, model and gaming screenshots across these widths.
-  Overflow checks passed. This is not an exhaustive accessibility audit or a
-  claim of testing every browser/real PC.
-- Evidence: https://github.com/VeigaPunk/xsnapshot/actions/runs/42338664324
-  (feature head `cacdf466ae227f774db57f16fda68ecbe759f983`, PR #9).
-- The CI runner is pinned to Ubuntu 24.04, supported by the pinned Playwright
-  version. An earlier ubuntu-latest run failed during browser installation
-  after that alias moved to Ubuntu 26.04; it never reached browser tests.
+The exact website feature head `58237113a9ff9f6d291f1cd2cd9738e7f25a4468`
+(PR #19) passed 218 Node tests, the Functions build, 33 Chromium scenarios and
+23 real local Pages/R2 smoke assertions:
+https://github.com/VeigaPunk/xsnapshot/actions/runs/42351612679
 
-The verified baseline includes narrow navigation, full selected game labels and
-23 API smoke assertions in the desktop browser scenario.
+This is a feature-branch verification record, not a claim that the work is merged
+or deployed. Earlier milestones remain in their PR histories. The current branch
+must pass its own exact-head checks before integration.
 
-The verified feature head adds six-model/context/cache comparisons, strict
-PresentMon parsing, frame-distribution charts and local report downloads. Browser
-checks cover context recomputation, PresentMon metric labels, report
-content/privacy and responsive model/benchmark screens.
+## Browser coverage
 
-The next incremental Changes tab adds local before/after snapshot comparison.
-Its 35 focused tests (including existing native tools) passed locally without
-filesystem writes. The exact new PR head must also pass the full suite, Functions
-build and all browser scenarios before integration. Comparison browser checks
-exercise file import, direction, filtering, report download, clearing, no external
-requests and responsive screenshots.
+The Playwright matrix keeps the full Chromium suite at 1440px desktop, 390px
+mobile and 320px narrow viewports. It also runs high-impact workflows in Firefox
+at desktop width and WebKit at 390px:
+
+- Landing and native tools, local model-memory changes, keyboard tabs, gaming
+  CSV/PresentMon import, snapshot comparison, checklist/report downloads and no
+  unexpected external requests.
+- Complete-folder import, integrity/report review, consent, exact-byte
+  publication, server-rendered HTML, raw JSON and deletion.
+- Local GGUF metadata and llama-bench analysis, invalid replacement, state
+  clearing, safe report downloads and no file upload.
+- Interrupted publication, saved receipt recovery in a fresh page, interrupted
+  deletion, repeated actions and Back navigation.
+- Explicit browser security headers and blocked inline scripts/event handlers,
+  off-origin resources/connections, external forms, base replacement and framing.
+
+Firefox/WebKit are targeted engine checks, not the full Chromium accessibility
+and layout audit. Chromium retains inventory pagination/overflow, focused
+keyboard/contrast/high-contrast checks and gaming baseline-comparison coverage.
+A 390px WebKit run is not real iPhone/iOS Safari verification. The suite uses
+Playwright's pinned browser builds on Ubuntu 24.04, not every installed browser
+version, GPU or OS. It does not establish WCAG conformance or actual model/game
+compatibility. The exact CI run is the record of which checks passed.
+
+There are no automatic retries: failures remain visible rather than being hidden
+by a second attempt. Browser failures retain synthetic traces/screenshots. Private
+receipt tokens are synthetic; recovery screenshots avoid displaying them.
 
 ## Execution boundaries
 
 The development cloud host cannot start Pages due to interface/socket
 restrictions (`uv_interface_addresses` system error). No syscall shim or
-security bypass was used. The same source ran normally in CI without production
-credentials. Workspace-local Wrangler logs are configured by the dev wrapper.
+security bypass is used. CI runs local Pages and local simulated R2 without
+production credentials. Workspace-local Wrangler logs are configured by the dev
+wrapper. A browser installation/setup failure is not a passing browser test.
 
-Production deployment, a real collector capture and actual game/model execution
-are not verified. Synthetic fixture success is not evidence of hardware
-compatibility, predicted FPS or successful restoration.
+Production deployment, a new real collector capture and actual game/model
+execution are not verified. Synthetic fixture success is not evidence of
+hardware compatibility, predicted FPS or successful restoration.
 
 ## Run on a supported Linux machine
 
@@ -51,14 +59,22 @@ compatibility, predicted FPS or successful restoration.
 npm ci
 npm test
 npm run build:functions
-npx playwright install chromium
+npx playwright install chromium firefox webkit
 npm run test:browser
 ```
 
-The browser runner starts and stops local Pages itself. It uses only synthetic
-fixtures and local simulated R2. On a clean system, Playwright may require system
-libraries; its error identifies missing packages. Install those through the
-machine's normal approved package-management process.
+To isolate an engine:
+
+```sh
+npm run test:browser -- --project=firefox
+npm run test:browser -- --project=webkit
+npm run test:browser -- --project=desktop --project=mobile --project=narrow
+```
+
+The runner starts and stops local Pages itself. It uses only synthetic fixtures
+and local simulated R2. On a clean system, browser engines may need system
+libraries. Install those through the machine's normal approved package-management
+process. CI's ephemeral Ubuntu runner uses Playwright's `--with-deps` setup.
 
 For the API smoke separately, run `npm run dev` in one terminal, then
 `npm run smoke` in another. Default URL is loopback `http://127.0.0.1:8788`.
@@ -67,6 +83,8 @@ synthetic snapshots.
 
 ## Remaining release gates
 
-Collector distribution needs a legitimate reviewed tag/commit and real Linux
-capture validation (see INSTALLER.md). Production Cloudflare deployment,
-account/resource creation and domain/DNS changes remain separately gated.
+Collector distribution needs an owner-approved license, reviewed version/source
+and provenance, a code-only package, and real Linux capture/import validation
+(see INSTALLER.md and the collector release runbook). Prepared packaging tooling
+is not a release. Production Cloudflare deployment, account/resource creation and
+domain/DNS changes remain separately gated.
