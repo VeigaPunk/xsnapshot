@@ -1,3 +1,5 @@
+import { ipv6Addresses } from './ipv6.js';
+
 /**
  * xsnapshot/v1 helpers shared by the browser and the Pages Functions.
  *
@@ -114,7 +116,7 @@ export async function sha256Hex(value) {
  * The collector's allow-list is the real control. This scan is the human gate
  * before an unlisted publish. It follows the raw-identifier patterns in
  * xsnapshot-pc tests/test_snapshot.py, plus emails, bearers, private keys,
- * and secret-shaped assignments. Valid 64-hex SHA-256 fields are skipped.
+ * and secret-shaped assignments. IPv6 text forms use a bounded local parser. Valid 64-hex SHA-256 fields are skipped.
  * Four-part numbers in recognized package inventory version strings are "info" because versions often
  * look like IPv4 (the collector documents the same false positive).
  */
@@ -139,6 +141,7 @@ export function scanSnapshot(data) {
 
   function scanString(text, path, versionAllowed = false) {
     const sample = text;
+    for (const address of ipv6Addresses(text)) add("ipv6", "review", path, address);
     const rules = rulesFor(path, versionAllowed);
     for (const rule of rules) {
       const re = new RegExp(rule.source, rule.flags);
@@ -293,3 +296,4 @@ export function inspectPublishText(text) {
   const scan = scanSnapshot(data);
   return { ok: scan.reviewCount === 0 && !scan.truncated, code: scan.reviewCount ? "privacy_blocked" : "ok", data, scan };
 }
+
