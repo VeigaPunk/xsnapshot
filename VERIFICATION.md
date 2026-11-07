@@ -20,7 +20,14 @@
   after that alias moved to Ubuntu 26.04; it never reached browser tests.
 
 The verified baseline includes narrow navigation, full selected game labels and
-23 API smoke assertions in the desktop browser scenario.\n\nThe next feature increment adds six-model/context/cache comparisons, strict\nPresentMon parsing, frame-distribution charts and local report downloads. Its\n22 focused pure-function/DOM tests passed in a read-only local run. Full suite,\nPages build and all browser scenarios must pass on its exact PR head before\nintegration. New browser checks include context recomputation, PresentMon\nmetric labels, report content/privacy and responsive model/benchmark screens.
+23 API smoke assertions in the desktop browser scenario.
+
+The next feature increment adds six-model/context/cache comparisons, strict
+PresentMon parsing, frame-distribution charts and local report downloads. Its
+22 focused pure-function/DOM tests passed in a read-only local run. Full suite,
+Pages build and all browser scenarios must pass on its exact PR head before
+integration. New browser checks include context recomputation, PresentMon
+metric labels, report content/privacy and responsive model/benchmark screens.
 
 ## Execution boundaries
 
