@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { memoryGiB, hardwareProfile, estimateModel, gameMemoryChecks, GAME_REFERENCES, snapshotChecks, rebuildPlan, parseFrameTimes, MAX_BENCHMARK_BYTES } from '../public/assets/insights.js';
+import { memoryGiB, estimateKVCache, compareModels, MODEL_REFERENCES, hardwareProfile, estimateModel, gameMemoryChecks, GAME_REFERENCES, snapshotChecks, rebuildPlan, parseFrameTimes, MAX_BENCHMARK_BYTES } from '../public/assets/insights.js';
 const fixture=JSON.parse(readFileSync(new URL('../public/fixtures/sample-snapshot.json',import.meta.url)));
 const csv=values=>'frametime_ms\n'+values.join('\n');
 
@@ -47,4 +47,37 @@ test('frame-time analysis derives FPS from duration, not the average instantaneo
 });
 test('frame-time analysis rejects malformed, excessive, undersized and zero-duration samples',()=>{
  for(const value of ['other\n'+Array(100).fill(10).join('\n'),csv(Array(99).fill(10)),csv([...Array(99).fill(10),0]),csv([...Array(99).fill(10),-5]),csv([...Array(99).fill(10),'1,2']),csv([...Array(99).fill(10),60001]),'x'.repeat(MAX_BENCHMARK_BYTES+1)])assert.throws(()=>parseFrameTimes(value));
+});
+
+test('model architecture cache grows with context and concurrency, independently of weights',()=>{
+ const model=MODEL_REFERENCES.find(x=>x.id==='qwen3-4b');
+ const base=estimateKVCache({...model,contextTokens:4096,sequences:1,cacheBits:16});
+ assert.equal(base,.5625);
+ assert.equal(estimateKVCache({...model,contextTokens:8192,sequences:2,cacheBits:16}),base*4);
+ assert.equal(estimateKVCache({...model,cacheBits:8}),base/2);
+ const results=compareModels({budgetGiB:8});
+ assert.equal(results.length,6);assert.equal(results[0].name,'Qwen3-0.6B');
+ assert.equal(results.find(x=>x.id==='qwen3-14b').status,'over-budget');
+ assert.equal(results.find(x=>x.id==='qwen3-4b').status,'within-assumptions');
+ assert.ok(results.every(x=>x.source.startsWith('https://huggingface.co/Qwen/')&&x.configSource.endsWith('/config.json')));
+});
+test('cache assumptions reject fractions, zeros, excessive contexts and unsupported precision',()=>{
+ const model=MODEL_REFERENCES[0];
+ for(const delta of [{layers:0},{kvHeads:1.5},{headDimension:NaN},{contextTokens:32769},{sequences:0},{sequences:17},{cacheBits:4}])assert.throws(()=>estimateKVCache({...model,...delta}));
+});
+const present=(rows,header='Application,ProcessID,SwapChainAddress,MsBetweenPresents')=>header+'\n'+rows.join('\n');
+test('PresentMon imports exactly one stream and labels presents rather than visible FPS',()=>{
+ const rows=Array(100).fill('"Game, quoted.exe",123,0xA,20');
+ const result=parseFrameTimes(present(['"Game, quoted.exe",123,0xA,0',...rows]));
+ assert.equal(result.averageFps,50);assert.equal(result.metric,'application-presents');assert.equal(result.format,'PresentMon');assert.equal(result.skipped,1);assert.equal(result.frames,100);
+ assert.equal(result.medianFrameMs,20);assert.equal(result.p99FrameMs,20);
+ assert.equal(result.distribution.reduce((sum,x)=>sum+x.count,0),100);
+ assert.ok(!JSON.stringify(result).includes('quoted.exe'));
+});
+test('PresentMon never mixes different processes or swap chains and rejects ambiguous files',()=>{
+ const rows=Array(100).fill('game,1,0xA,20');
+ for(const bad of ['other,1,0xA,20','game,2,0xA,20','game,1,0xB,20','game,1,0xA,0','game,1,,20','game,1,0xA,NA','game,1,0xA,20,extra','"unterminated,1,0xA,20','"game"x,1,0xA,20'])
+  assert.throws(()=>parseFrameTimes(present([...rows,bad])));
+ assert.throws(()=>parseFrameTimes(present(rows,'Application,ProcessID,SwapChainAddress,CPUFrameTime')));
+ assert.throws(()=>parseFrameTimes(present(rows,'Application,Application,SwapChainAddress,MsBetweenPresents')));
 });

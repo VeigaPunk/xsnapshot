@@ -7,20 +7,33 @@ implemented.
 
 ## Model memory
 
-The reference cards checked on 2026-11-07 are Qwen3-4B (4.0B parameters) and
-Qwen3-8B (8.2B). These are named reference models, not a claim to be the newest
-models or a complete model catalog:
+Reference family checked on 2026-11-07: Qwen3-0.6B (0.6B parameters),
+Qwen3-1.7B (1.7B), Qwen3-4B (4.0B), Qwen3-8B (8.2B), Qwen3-14B
+(14.8B), Qwen3-32B (32.8B). These are named dense reference models, not the
+newest-model catalog or a quality ranking. Each UI row links its official card
+at https://huggingface.co/Qwen/Qwen3-{size}; selected models also link the
+official config.json.
 
-- https://huggingface.co/Qwen/Qwen3-4B
-- https://huggingface.co/Qwen/Qwen3-8B
-- https://huggingface.co/docs/accelerate/usage_guides/model_size_estimator
+Architecture facts from those configurations: 28/28/36/36/40/64 layers
+respectively, 8 KV heads, 128 dimensions per head, no sliding window.
+The full-attention cache calculation is:
 
-Idealized weight bytes = parameters × bits / 8. GiB uses 2^30 bytes. Quantization
-metadata, mixed precision, runtime allocation, KV cache, context length and
-batch size change actual requirements. Editable defaults of 2 GiB runtime/system
-reserve and 1 GiB KV cache are assumptions, not measured requirements. The budget
-starts from recorded VRAM, or recorded total RAM if VRAM is unknown. Users must
-adjust it to free usable memory and verify runtime/device support separately.
+- Idealized weight bytes = parameters × bits / 8.
+- KV bytes = 2 × layers × KV heads × head dimension × context tokens ×
+  concurrent sequences × bytes per cache value.
+- Total = idealized weights + calculated KV cache + editable reserve.
+- GiB uses 2^30 bytes. Context includes prompt and output. The UI caps context at
+  32,768, the native length stated in the cards, without assuming YaRN setup.
+
+Sources: https://huggingface.co/docs/transformers/cache_explanation and
+https://huggingface.co/docs/accelerate/usage_guides/model_size_estimator .
+These are arithmetic estimates, not allocations measured by a runtime.
+Quantization metadata, mixed precision, tensor padding, runtime allocations and
+offload change real memory. 8-bit cache support must be verified in the chosen
+runtime. The 2 GiB reserve is an editable assumption. The budget starts from
+recorded VRAM, or total RAM if VRAM is unknown; do not add RAM and VRAM together.
+Users must verify free memory and exact GPU/OS/driver support. Link:
+https://docs.ollama.com/gpu . No automatic compatibility or speed claim is made.
 
 ## Gaming references
 
@@ -39,12 +52,34 @@ must accompany any real measured result. Linux anti-cheat support is separate.
 
 ## Measured frame-time CSV
 
-Import a single UTF-8 column headed `frametime_ms`, with 100–200,000 positive
-millisecond values, each <=60,000. Limit 5 MiB. No timestamps or arbitrary columns
-are inferred. Average FPS = 1000 × frame count / total frame milliseconds.
-1% low FPS = 1000 / mean of the slowest ceil(N × .01) frame times. Definitions
-vary across tools; this one is stated in the UI. It describes the imported run
-only. The built-in 60 FPS sample is synthetic and labeled as such.
+Two explicit formats are accepted, with no inferred units:
+
+1. Single UTF-8 column headed `frametime_ms`.
+2. PresentMon CSV with `Application`, `ProcessID`, `SwapChainAddress` and
+   `MsBetweenPresents`. Extra columns are ignored. Quoted comma-containing
+   values are supported, multiline fields are rejected. Process and swap-chain
+   identity must be consistent across the whole file. Mixed streams are rejected.
+   One initial zero interval is excluded and disclosed; other zero/invalid
+   intervals fail validation.
+
+PresentMon source checked 2026-11-07:
+https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md#csv-columns
+Its MsBetweenPresents metric is time between Present() calls, not displayed
+frame duration. Results are therefore labeled **present rate (Hz)**, not
+displayed FPS. Dropped presents can be included and generated frames are not
+inferred. This is a local analyzer, not a game-performance forecast.
+
+Both formats require 100–200,000 positive millisecond intervals <=60,000, within
+5 MiB. Average rate = 1000 × interval count / total interval milliseconds.
+1% low rate = 1000 / mean of the slowest ceil(N × .01) intervals. Median and p99
+use nearest-rank percentiles. The histogram counts intervals in explicit
+millisecond buckets; it does not classify playability.
+
+A user-triggered JSON report download includes entered context, aggregate
+statistics, assumptions and synthetic status. It excludes raw CSV rows and
+process identifiers. Neither CSV nor report is uploaded. The built-in 60 FPS
+example remains synthetic and clearly labeled. Results from real user files
+are not independently authenticated.
 
 ## Rebuild
 

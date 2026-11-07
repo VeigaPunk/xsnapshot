@@ -1,4 +1,4 @@
-import { REFERENCE_DATE, MODEL_REFERENCES, GAME_REFERENCES, hardwareProfile, estimateModel, gameMemoryChecks, snapshotChecks, rebuildPlan, parseFrameTimes, MAX_BENCHMARK_BYTES } from './insights.js';
+import { REFERENCE_DATE, MODEL_REFERENCES, GAME_REFERENCES, hardwareProfile, compareModels, gameMemoryChecks, snapshotChecks, rebuildPlan, parseFrameTimes, MAX_BENCHMARK_BYTES } from './insights.js';
 
 const TABS=[['optimize','Overview'],['models','Local AI'],['gaming','Gaming'],['troubleshoot','Troubleshoot'],['rebuild','Rebuild']];
 let sequence=0;
@@ -33,24 +33,35 @@ function overview(data,profile) {
  return pane;
 }
 function models(profile,key) {
- const model=selectInput(`${key}-model`,MODEL_REFERENCES.map(item=>[item.id,item.name]));
+ const model=selectInput(`${key}-model`,MODEL_REFERENCES.map(item=>[item.id,item.name]));model.value='qwen3-4b';
  const bits=selectInput(`${key}-bits`,[['4','4-bit'],['8','8-bit'],['16','16-bit']]);
  const budget=numberInput(`${key}-budget`,profile.vramGiB??profile.ramGiB??'',.1,4096,.1);
- const overhead=numberInput(`${key}-overhead`,2,0,1024,.25),kv=numberInput(`${key}-kv`,1,0,1024,.25);
- const result=node('div',{class:'calculation-result',role:'status','aria-live':'polite'});
- const pane=node('div',{},[node('h3',{},['Estimate model memory, here in the browser']),node('p',{},['Start with a documented model, then change the assumptions. This estimates memory only, not speed, quality or runtime compatibility.']),
-  node('div',{class:'tool-fields'},[field('Model reference',model),field('Weight precision',bits),field('Memory budget (GiB)',budget),field('Runtime / system reserve (GiB)',overhead),field('KV cache allowance (GiB)',kv)]),
-  note(`Budget starts from ${profile.vramGiB!==null?'recorded GPU VRAM':profile.ramGiB!==null?'recorded total system RAM':'no recorded value'}. Edit it for the device and free memory you will actually use. The 2 GiB reserve and 1 GiB KV allowance are editable assumptions, not measured requirements.`),result,
-  node('p',{class:'muted'},['Weights ≈ parameters × bits ÷ 8. Quantization metadata, mixed precision, context length, batch size, offload and runtime allocations can increase actual use. Being within this estimate does not establish that the model will run.']),
-  node('p',{},[external('How model memory estimation works','https://huggingface.co/docs/accelerate/usage_guides/model_size_estimator'),` · Reference cards checked ${REFERENCE_DATE}.`]),
+ const overhead=numberInput(`${key}-overhead`,2,0,1024,.25);
+ const context=selectInput(`${key}-context`,[1024,4096,8192,16384,32768].map(n=>[n,n.toLocaleString('en-US')+' tokens']));context.value='4096';
+ const sequences=numberInput(`${key}-sequences`,1,1,16,1);
+ const cacheBits=selectInput(`${key}-cache-bits`,[['16','16-bit cache'],['8','8-bit cache'],['32','32-bit cache']]);
+ const result=node('div',{class:'calculation-result',role:'status','aria-live':'polite'}),comparison=node('div',{class:'model-comparison'});
+ const pane=node('div',{},[node('h3',{},['Find a memory budget that makes sense']),node('p',{},['Compare six documented model sizes. See how longer context and concurrent conversations change memory, before you download anything.']),
+  node('div',{class:'tool-fields'},[field('Model reference',model),field('Weight precision',bits),field('Memory budget (GiB)',budget),field('Runtime / system reserve (GiB)',overhead),field('Context per conversation',context),field('Concurrent conversations',sequences),field('KV cache precision',cacheBits)]),
+  note(`Budget starts from ${profile.vramGiB!==null?'recorded GPU VRAM':profile.ramGiB!==null?'recorded total system RAM':'no recorded value'}. Use free memory on one device, not RAM plus VRAM. The 2 GiB reserve is an editable assumption, not a measured requirement.`),result,
+  node('h4',{},['Compare at the same settings']),node('p',{class:'muted'},['A memory comparison, not a quality ranking or a promise of compatibility. Each row includes its own model architecture.']),comparison,
+  node('details',{class:'methodology'},[node('summary',{},['How this estimate works']),node('p',{},['Idealized weights = parameters × bits ÷ 8. Full-attention KV cache = 2 × layers × KV heads × head dimension × tokens × conversations × bytes per value. The cache uses the official Qwen3 configurations. Context includes prompt and output, up to 32,768 tokens here.']),node('p',{},['Real quantization includes metadata and mixed precision. Runtime allocations, padding and offload change memory use. An 8-bit cache is an assumption; your runtime must support it. These formulas do not predict tokens per second or model quality.']),node('p',{},[external('Cache explanation','https://huggingface.co/docs/transformers/cache_explanation'),' · ',external('Weight memory estimation','https://huggingface.co/docs/accelerate/usage_guides/model_size_estimator')])]),
+  node('article',{class:'insight'},[node('h4',{},['Before you run a model']),node('ol',{},[node('li',{},['Check your exact GPU, OS and driver against the runtime support list.']),node('li',{},['Choose a trusted model file and quantization. Check its real file size and license.']),node('li',{},['Start with one conversation and short context. Measure memory and speed locally.'])]),node('p',{},[external('Ollama GPU / driver requirements','https://docs.ollama.com/gpu'),` · References checked ${REFERENCE_DATE}. This is a reference family, not a live catalog of the newest models.`])]),
  ]);
  const update=()=>{
-  const selected=MODEL_REFERENCES.find(item=>item.id===model.value);
-  try{const estimate=estimateModel({parameters:selected.parameters,bits:Number(bits.value),budgetGiB:budget.value===''?null:Number(budget.value),overheadGiB:overhead.value===''?NaN:Number(overhead.value),kvGiB:kv.value===''?NaN:Number(kv.value)});
-   result.replaceChildren(node('p',{class:'estimate-state'},[estimate.status==='unknown'?'Memory budget needed':estimate.status==='over-budget'?'Over the chosen memory budget':'Within the chosen assumptions']),facts([['Idealized weight size',gib(estimate.weightsGiB)],['With entered allowances',gib(estimate.totalGiB)],['Remaining budget',gib(estimate.headroomGiB)]]),node('p',{},[`${selected.parameters} billion parameters. `,external('Official model card',selected.source)]));
-  }catch(error){result.replaceChildren(note(error.message));}
+  try{
+   const values=compareModels({bits:Number(bits.value),budgetGiB:budget.value===''?null:Number(budget.value),overheadGiB:overhead.value===''?NaN:Number(overhead.value),contextTokens:Number(context.value),sequences:Number(sequences.value),cacheBits:Number(cacheBits.value)});
+   const selected=values.find(item=>item.id===model.value);
+   result.replaceChildren(node('p',{class:'estimate-state'},[selected.status==='unknown'?'Memory budget needed':selected.status==='over-budget'?'Over the chosen memory budget':'Within the chosen assumptions']),facts([['Idealized weight size',gib(selected.weightsGiB)],['Calculated KV cache',gib(selected.kvGiB)],['Total with reserve',gib(selected.totalGiB)],['Remaining budget',gib(selected.headroomGiB)]]),node('p',{},[`${selected.parameters} billion parameters · ${selected.layers} layers. `,external('Model card',selected.source),' · ',external('Architecture',selected.configSource)]));
+   const max=Math.max(...values.map(item=>item.totalGiB),Number(budget.value)||0);
+   comparison.replaceChildren(...values.map(item=>node('article',{class:'model-row'},[
+    node('div',{class:'model-row-heading'},[external(item.name,item.source),node('strong',{},[gib(item.totalGiB)])]),
+    node('progress',{max,value:item.totalGiB,'aria-label':`${item.name}: ${gib(item.totalGiB)} estimated total`}),
+    node('p',{class:'muted'},[item.status==='unknown'?'Enter a budget to compare':item.status==='over-budget'?`${gib(-item.headroomGiB)} over budget`:`${gib(item.headroomGiB)} remaining under these assumptions`]),
+   ])));
+  }catch(error){result.replaceChildren(note(error.message));comparison.replaceChildren(note('Correct the assumptions to compare models.'));}
  };
- for(const input of [model,bits,budget,overhead,kv])input.addEventListener('input',update);update();return pane;
+ for(const input of [model,bits,budget,overhead,context,sequences,cacheBits])input.addEventListener('input',update);update();return pane;
 }
 function gaming(profile,key) {
  const select=selectInput(`${key}-game`,GAME_REFERENCES.map(game=>[game.id,`${game.name} · ${game.tier}`]));
@@ -60,15 +71,35 @@ function gaming(profile,key) {
  const pane=node('div',{},[node('h3',{},['Check requirements. Measure actual frames.']),field('Published game profile',select),reference,
   note('Memory capacity checks do not rank CPUs or GPUs, verify driver support, or predict your FPS. These are two games with sourced profiles, not a complete or live game catalog.'),
   node('p',{},[external('Linux / Proton and anti-cheat support','https://partner.steamgames.com/doc/steamhardware/proton?l=english'),' is a separate check from hardware capability.']),
-  node('h4',{},['Analyze a local benchmark CSV']),node('p',{},['Use one column named frametime_ms with 100–200,000 positive frame times in milliseconds (5 MiB maximum). No benchmark file is uploaded.']),
+  node('h4',{},['Analyze a local benchmark CSV']),node('p',{},['Import a frametime_ms column or a PresentMon CSV containing MsBetweenPresents. Use 100–200,000 intervals, at most 5 MiB. One application process and swap chain per run. Nothing is uploaded.']),
   field('Benchmark context (kept in this tab)',gameLabel),field('Choose frame-time CSV',upload),sample,benchmark,
   note('Average FPS = frames ÷ measured duration. 1% low = 1000 ÷ mean of the slowest 1% of frame times (rounded up). Other tools may use a different definition. Results describe the imported run only; they are not forecasts.'),
  ]);
  const updateReference=()=>{const game=GAME_REFERENCES.find(item=>item.id===select.value);reference.replaceChildren(node('h4',{},[`${game.name} · ${game.tier}`]),facts([['Publisher target',game.fps?`${game.fps} FPS on its reference configuration — not your FPS`:'No FPS target provided'],['Test target',game.settings],['Reference CPU',game.cpu],['Reference GPU',game.gpu],['OS / storage',`${game.os}; ${game.storageGB} GB free space`]]),...gameMemoryChecks(profile,game).map(check=>node('p',{class:'memory-check'},[`${check.label}: ${gib(check.actualGiB)} recorded; ${check.requiredGB===null?'no universal capacity threshold listed':`${check.requiredGB} GB publisher threshold`}. ${check.status==='capacity-met'?'Capacity threshold met.':check.status==='below-capacity'?'Below capacity threshold.':'Needs verification.'}`])),node('p',{},[external('Publisher source',game.source),` · checked ${REFERENCE_DATE}. FPS for this rig is not estimated.`]));};
  select.addEventListener('change',updateReference);updateReference();
  let generation=0;
- const show=(text,synthetic)=>{const stats=parseFrameTimes(text);benchmark.replaceChildren(node('h4',{},[synthetic?'Synthetic demonstration — not a game result':'Imported run — source supplied by you']),node('p',{},[gameLabel.value||'No game/settings context entered']),facts([['Average FPS',stats.averageFps.toFixed(1)],['1% low FPS',stats.onePercentLow.toFixed(1)],['Frames',String(stats.frames)],['Measured duration',`${stats.durationSeconds.toFixed(2)} seconds`],['Slowest frame',`${stats.maxFrameMs.toFixed(2)} ms`]]));};
- upload.addEventListener('change',async()=>{const turn=++generation,file=upload.files?.[0];upload.value='';if(!file)return;try{if(file.size>MAX_BENCHMARK_BYTES)throw Error('Benchmark CSV is limited to 5 MiB.');const text=await file.text();if(turn!==generation)return;show(text,false);}catch(error){if(turn===generation)benchmark.replaceChildren(note(error.message));}});
+ let currentRun=null;
+ const renderRun=()=>{
+  if(!currentRun)return;
+  const {stats,synthetic}=currentRun,presents=stats.metric==='application-presents';
+  const label=gameLabel.value||'No game/settings context entered';
+  const download=node('button',{type:'button',class:'ghost'},['Download run report']);
+  download.addEventListener('click',()=>{
+   const report={schema:'xsnapshot/benchmark-report/v1',synthetic,context:gameLabel.value,analysis:stats,meaning:presents?'Application Present() intervals, not displayed frames or generated-frame FPS':'User-supplied frame durations; not independently verified',onePercentLowDefinition:'1000 / mean of slowest ceil(N * 0.01) intervals',privacy:'Analyzed locally; this report excludes CSV rows and process identifiers'};
+   const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)+'\n'],{type:'application/json'}));node('a',{href:url,download:'xsnapshot-benchmark-report.json'}).click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+  benchmark.replaceChildren(node('h4',{},[synthetic?'Synthetic demonstration — not a game result':'Imported run — source supplied by you']),node('p',{},[label]),
+   presents?note('PresentMon: application present rate, not displayed FPS. Dropped presents may be included; this does not measure frame generation or confirm visible smoothness.'):note('Frame-duration statistics describe this file only, not future FPS.'),
+   facts([[presents?'Average present rate (Hz)':'Average FPS',stats.averageFps.toFixed(1)],[presents?'1% low present rate (Hz)':'1% low FPS',stats.onePercentLow.toFixed(1)],['Frames',String(stats.frames)],['Measured duration',`${stats.durationSeconds.toFixed(2)} seconds`],['Median interval',`${stats.medianFrameMs.toFixed(2)} ms`],['99th-percentile interval',`${stats.p99FrameMs.toFixed(2)} ms`],['Slowest frame',`${stats.maxFrameMs.toFixed(2)} ms`]]),
+   node('h4',{},['Where the frame time went']),node('p',{class:'muted'},['Interval counts, not a forecast. Longer intervals can indicate stutter, loading or a pause.']),
+   node('div',{class:'frame-distribution'},stats.distribution.map(bin=>node('div',{class:'frame-bin'},[node('span',{},[bin.label]),node('progress',{max:stats.frames,value:bin.count,'aria-label':`${bin.label}: ${bin.count} intervals`}),node('span',{},[`${(100*bin.count/stats.frames).toFixed(1)}%`])]))),
+   node('p',{class:'muted'},[`Format: ${stats.format}.${stats.skipped?' One initial zero interval was excluded.':''}`]),download,
+   node('p',{},[external('PresentMon metric definitions','https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md#csv-columns')]));
+ };
+ gameLabel.addEventListener('input',renderRun);
+ const show=(text,synthetic)=>{currentRun={stats:parseFrameTimes(text),synthetic};renderRun();};
+
+ upload.addEventListener('change',async()=>{const turn=++generation,file=upload.files?.[0];upload.value='';if(!file)return;try{if(file.size>MAX_BENCHMARK_BYTES)throw Error('Benchmark CSV is limited to 5 MiB.');const text=await file.text();if(turn!==generation)return;show(text,false);}catch(error){if(turn===generation){currentRun=null;benchmark.replaceChildren(note(error.message));}}});
  sample.addEventListener('click',()=>{generation++;show('frametime_ms\n'+Array(100).fill('16.6666666667').join('\n'),true);});
  return pane;
 }
