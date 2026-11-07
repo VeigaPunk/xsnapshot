@@ -86,3 +86,29 @@ are not independently authenticated.
 The checklist includes the snapshot's explicit package list and config index.
 It does not include file bodies, secrets or personal data backups, and is not a
 shell script. It calls for verified backups, selective restore and a new capture.
+
+## Before/after comparison
+
+The Changes tab compares a locally selected xsnapshot/v1 JSON with the open
+capture. Direction is explicit and can be reversed. JSON size, duplicate-key,
+depth and schema checks reuse the existing importer gates. Privacy findings are
+disclosed but do not prevent a local-only comparison. No second snapshot is
+uploaded, fetched remotely or persisted.
+
+System comparison covers CPU, GPU, total RAM/VRAM, OS, kernel and recorded desktop
+environment. Missing/unsupported values are not confirmed changes. Exact memory
+values are compared before display rounding. Packages are compared by package
+name and recorded version within a selected all/explicit/foreign inventory.
+Missing, malformed or duplicate inventories are unavailable, not empty.
+Package inventory is bounded at 20,000 entries; config index at 4,096.
+
+Config comparisons use the captured redacted-file SHA-256 fingerprint and safe
+relative path. An index addition/removal is not proof of a filesystem
+addition/deletion; capture scope can differ. Missing fingerprints remain unknown.
+There are no file bodies and no inference about causes, speed, successful
+restoration or whether both snapshots came from the same real machine.
+
+Rendering starts with 50 change rows, supports filtering and explicit pagination.
+Clear/replacement invalidates older pending reads. A user-triggered local JSON
+download includes recorded differences and limitations, not arbitrary original
+snapshot fields. The app never applies any listed change.
