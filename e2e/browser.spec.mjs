@@ -3,6 +3,8 @@ import { readFile, mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 const hash=value=>createHash('sha256').update(value).digest('hex');
 async function capture() {
  const folder=await mkdtemp(join(tmpdir(),'xsnapshot-browser-'));
@@ -18,7 +20,7 @@ async function noOverflow(page) {expect(await page.evaluate(()=>document.documen
 
 test('landing and native tools render responsively without external requests',async({page},testInfo)=>{
  const errors=[],external=[];page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:8788'))external.push(request.url());});
- await page.goto('/');await expect(page.locator('h1')).toHaveText('Your setup, saved.Your next move, clearer.');await noOverflow(page);await page.screenshot({path:testInfo.outputPath('landing.png'),fullPage:true});
+ await page.goto('/');await expect(page.locator('h1')).toHaveText('Your setup, saved.Your next move, clearer.');await noOverflow(page);await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:testInfo.outputPath('landing.png'),fullPage:true});
  await page.goto('/view.html?demo=1&goal=models');await expect(page.getByRole('tab',{name:'Local AI'})).toHaveAttribute('aria-selected','true');await expect(page.locator('.calculation-result')).toContainText('Within the chosen assumptions');
  await page.getByLabel('Memory budget (GiB)').fill('2');await expect(page.locator('.calculation-result')).toContainText('Over the chosen memory budget');
  await page.getByRole('tab',{name:'Local AI'}).focus();await page.keyboard.press('ArrowRight');await expect(page.getByRole('tab',{name:'Gaming'})).toBeFocused();
@@ -42,5 +44,6 @@ test('folder review → publish → shared HTML/raw JSON → delete',async({page
   const html=await request.get(path);expect(await html.text()).toContain('Machine-readable snapshot');expect(await html.text()).not.toContain(token);
   await page.locator('.result-card a').click();await expect(page.locator('#specs')).toContainText('Example Eight-Core Processor');await expect(page.locator('.delete input')).toHaveValue(token);await noOverflow(page);await page.screenshot({path:testInfo.outputPath('shared.png'),fullPage:true});
   await page.locator('.delete button').click();await expect(page.locator('.delete .status')).toContainText('Deleted.');expect((await request.get(path)).status()).toBe(404);expect((await request.get(`/api/snapshots/${id}`)).status()).toBe(404);
+  if(testInfo.project.name==='desktop'){const smoke=await promisify(execFile)(process.execPath,['scripts/smoke.mjs']);expect(smoke.stdout).toContain('smoke ok');console.log(smoke.stdout);}
  } finally {if(id&&token)await request.delete(`/api/snapshots/${id}`,{headers:{authorization:`Bearer ${token}`}});await rm(folder,{recursive:true,force:true});}
 });

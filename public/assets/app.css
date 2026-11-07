@@ -286,3 +286,8 @@ input[type="checkbox"] { accent-color: var(--accent); flex-shrink: 0; width: 20p
   .tool-facts { grid-template-columns: 1fr; }
   .calculation-result, .benchmark-result:not(:empty) { padding: 1rem; }
 }
+
+@media (max-width: 767px) {
+  .topbar nav { width: 100%; gap: .6rem; justify-content: space-between; }
+  .topbar nav a { min-height: 36px; font-size: .74rem; }
+}
