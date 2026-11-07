@@ -1,3 +1,4 @@
+import { compareBenchmarkRuns } from './benchmark-comparison.js';
 import { parseComparisonText, compareSnapshots, MAX_COMPARISON_BYTES } from './comparison.js';
 import { REFERENCE_DATE, MODEL_REFERENCES, GAME_REFERENCES, hardwareProfile, compareModels, gameMemoryChecks, snapshotChecks, rebuildPlan, parseFrameTimes, MAX_BENCHMARK_BYTES } from './insights.js';
 
@@ -83,18 +84,56 @@ function gaming(profile,key) {
  const reference=node('div',{class:'game-reference'}),benchmark=node('div',{class:'benchmark-result',role:'status','aria-live':'polite'});
  const gameLabel=node('input',{id:`${key}-benchmark-label`,type:'text',maxlength:'200',placeholder:'Game, version, resolution, preset, RT and upscaling'});
  const upload=node('input',{id:`${key}-benchmark`,type:'file',accept:'.csv,text/csv'}),sample=node('button',{type:'button',class:'ghost'},['Try synthetic frame-time sample']);
+ const baselineButton=node('button',{type:'button',class:'ghost'},['Use current run as baseline']);
+ const clearRuns=node('button',{type:'button',class:'ghost'},['Clear benchmark runs']);
+ const matching=node('input',{id:`${key}-benchmark-match`,type:'checkbox','aria-describedby':`${key}-benchmark-method`});
+ const compareResult=node('div',{class:'benchmark-comparison',role:'status','aria-live':'polite'});
+ const baselineSummary=node('p',{class:'tool-note'});
+ const downloadComparison=node('button',{type:'button',class:'ghost'},['Download benchmark comparison']);
  const pane=node('div',{},[node('h3',{},['Check requirements. Measure actual frames.']),field('Published game profile',select),reference,
   note('Memory capacity checks do not rank CPUs or GPUs, verify driver support, or predict your FPS. These are two games with sourced profiles, not a complete or live game catalog.'),
   node('p',{},[external('Linux / Proton and anti-cheat support','https://partner.steamgames.com/doc/steamhardware/proton?l=english'),' is a separate check from hardware capability.']),
   node('h4',{},['Analyze a local benchmark CSV']),node('p',{},['Import a frametime_ms column or a PresentMon CSV containing MsBetweenPresents. Use 100–200,000 intervals, at most 5 MiB. One application process and swap chain per run. Nothing is uploaded.']),
   field('Benchmark context (kept in this tab)',gameLabel),field('Choose frame-time CSV',upload),sample,benchmark,
+  node('section',{class:'benchmark-compare-tools','aria-labelledby':`${key}-benchmark-compare-title`},[
+   node('h4',{id:`${key}-benchmark-compare-title`},['Did the change help? Compare two runs.']),
+   node('p',{},['Name your imported run above, keep it as a baseline, then import the next run. A baseline stays only in this tab; synthetic examples cannot be used.']),
+   node('div',{class:'workbench-actions'},[baselineButton,clearRuns]),baselineSummary,
+   node('label',{class:'benchmark-confirm',for:matching.id},[matching,node('span',{},['Same benchmark scene and settings; only the intended change differs.'])]),
+   node('p',{class:'muted',id:`${key}-benchmark-method`},['Match the game/version, capture tool and options, test route, duration, resolution, preset, ray tracing, upscaling/frame generation, frame cap, V-sync, OS/runtime and power conditions, except the change being tested. Repeat runs to check normal variation.']),
+   compareResult,downloadComparison,
+  ]),
   note('Average FPS = frames ÷ measured duration. 1% low = 1000 ÷ mean of the slowest 1% of frame times (rounded up). Other tools may use a different definition. Results describe the imported run only; they are not forecasts.'),
  ]);
  const updateReference=()=>{const game=GAME_REFERENCES.find(item=>item.id===select.value);reference.replaceChildren(node('h4',{},[`${game.name} · ${game.tier}`]),facts([['Publisher target',game.fps?`${game.fps} FPS on its reference configuration — not your FPS`:'No FPS target provided'],['Test target',game.settings],['Reference CPU',game.cpu],['Reference GPU',game.gpu],['OS / storage',`${game.os}; ${game.storageGB} GB free space`]]),...gameMemoryChecks(profile,game).map(check=>node('p',{class:'memory-check'},[`${check.label}: ${gib(check.actualGiB)} recorded; ${check.requiredGB===null?'no universal capacity threshold listed':`${check.requiredGB} GB publisher threshold`}. ${check.status==='capacity-met'?'Capacity threshold met.':check.status==='below-capacity'?'Below capacity threshold.':'Needs verification.'}`])),node('p',{},[external('Publisher source',game.source),` · checked ${REFERENCE_DATE}. FPS for this rig is not estimated.`]));};
  select.addEventListener('change',updateReference);updateReference();
  let generation=0;
- let currentRun=null;
+ let currentRun=null,baseline=null,comparisonReport=null,reading=false;
+ const updateComparison=()=>{
+  baselineButton.disabled=!currentRun||currentRun.synthetic||!gameLabel.value.trim();
+  clearRuns.disabled=!reading&&!currentRun&&!baseline;
+  baselineSummary.textContent=baseline?'Baseline: '+baseline.context:'No baseline kept. Import and name a measured run to enable the baseline button.';
+  const state=compareBenchmarkRuns(baseline,currentRun?{...currentRun,context:gameLabel.value}:null,{conditionsConfirmed:matching.checked});
+  matching.disabled=!baseline||!currentRun||currentRun.synthetic||baseline.stats.metric!==currentRun.stats.metric||!gameLabel.value.trim();
+  comparisonReport=state.status==='compared'?state:null;downloadComparison.disabled=!comparisonReport;
+  const messages={
+   'missing-run':baseline?'Baseline kept. Import the next measured run, name its settings, then confirm comparable conditions.':'Your baseline and next run will be compared here.',
+   'invalid-run':'These run statistics cannot be compared safely.',
+   'synthetic-run':'Synthetic demonstration data cannot be compared with measured runs.',
+   'different-metrics':'Different measurements: application present rate cannot be compared with frame-duration FPS. Use the same capture metric for both runs.',
+   'missing-context':'Enter the game, settings and intended change for the current run before comparing.',
+   'needs-confirmation':'Review both run descriptions and confirm comparable test conditions to show the differences.',
+  };
+  if(!comparisonReport){compareResult.replaceChildren(note(messages[state.status]));return;}
+  const unit=state.before.metric==='application-presents'?'Hz':'FPS';
+  const labels={averageFps:'Average '+(unit==='Hz'?'present rate (Hz)':'FPS'),onePercentLow:'1% low '+(unit==='Hz'?'present rate (Hz)':'FPS'),p99FrameMs:'99th-percentile interval (ms)'};
+  const signed=value=>(value>0?'+':'')+value.toFixed(1);
+  compareResult.replaceChildren(node('h4',{},['Observed differences, not a prediction']),facts([['Baseline context',state.before.context],['Current context',state.after.context],['Baseline intervals / duration',state.before.frames+' / '+state.before.durationSeconds.toFixed(2)+' seconds'],['Current intervals / duration',state.after.frames+' / '+state.after.durationSeconds.toFixed(2)+' seconds']]),
+   ...state.metrics.map(row=>node('article',{class:'benchmark-delta'},[node('h4',{},[labels[row.key]]),facts([['Baseline',row.before.toFixed(2)],['Current',row.after.toFixed(2)],['Current − baseline',signed(row.difference)+' ('+signed(row.percentChange)+'%)']])])),
+   note('These differences describe two supplied files. They do not prove that a change caused an improvement, measure run-to-run variance, or predict another game. '+(unit==='Hz'?'Present rates still do not measure displayed FPS.':'A lower interval or higher rate is not by itself a playability verdict.')));
+ };
  const renderRun=()=>{
+  updateComparison();
   if(!currentRun)return;
   const {stats,synthetic}=currentRun,presents=stats.metric==='application-presents';
   const label=gameLabel.value||'No game/settings context entered';
@@ -111,12 +150,16 @@ function gaming(profile,key) {
    node('p',{class:'muted'},[`Format: ${stats.format}.${stats.skipped?' One initial zero interval was excluded.':''}`]),download,
    node('p',{},[external('PresentMon metric definitions','https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md#csv-columns')]));
  };
- gameLabel.addEventListener('input',renderRun);
- const show=(text,synthetic)=>{currentRun={stats:parseFrameTimes(text),synthetic};renderRun();};
+ gameLabel.addEventListener('input',()=>{matching.checked=false;renderRun();});
+ const show=(text,synthetic)=>{reading=false;matching.checked=false;currentRun={stats:parseFrameTimes(text),synthetic};renderRun();};
 
- upload.addEventListener('change',async()=>{const turn=++generation,file=upload.files?.[0];upload.value='';if(!file)return;try{if(file.size>MAX_BENCHMARK_BYTES)throw Error('Benchmark CSV is limited to 5 MiB.');const text=await file.text();if(turn!==generation)return;show(text,false);}catch(error){if(turn===generation){currentRun=null;benchmark.replaceChildren(note(error.message));}}});
+ upload.addEventListener('change',async()=>{const turn=++generation,file=upload.files?.[0];upload.value='';if(!file)return;reading=true;currentRun=null;matching.checked=false;benchmark.replaceChildren(note('Reading benchmark locally…'));updateComparison();try{if(file.size>MAX_BENCHMARK_BYTES)throw Error('Benchmark CSV is limited to 5 MiB.');const text=await file.text();if(turn!==generation)return;show(text,false);}catch(error){if(turn===generation){reading=false;currentRun=null;benchmark.replaceChildren(note(error.message));updateComparison();}}});
  sample.addEventListener('click',()=>{generation++;show('frametime_ms\n'+Array(100).fill('16.6666666667').join('\n'),true);});
- return pane;
+ baselineButton.addEventListener('click',()=>{if(!currentRun||currentRun.synthetic||!gameLabel.value.trim())return;generation++;baseline={stats:structuredClone(currentRun.stats),synthetic:false,context:gameLabel.value.trim()};currentRun=null;gameLabel.value='';matching.checked=false;benchmark.replaceChildren();updateComparison();upload.focus();});
+ clearRuns.addEventListener('click',()=>{generation++;reading=false;currentRun=null;baseline=null;gameLabel.value='';matching.checked=false;benchmark.replaceChildren();updateComparison();upload.focus();});
+ matching.addEventListener('change',updateComparison);
+ downloadComparison.addEventListener('click',()=>{if(!comparisonReport)return;const url=URL.createObjectURL(new Blob([JSON.stringify(comparisonReport,null,2)+'\n'],{type:'application/json'}));node('a',{href:url,download:'xsnapshot-benchmark-comparison.json'}).click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+ updateComparison();return pane;
 }
 
 function comparison(data,key) {

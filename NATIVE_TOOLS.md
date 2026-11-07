@@ -112,3 +112,32 @@ Rendering starts with 50 change rows, supports filtering and explicit pagination
 Clear/replacement invalidates older pending reads. A user-triggered local JSON
 download includes recorded differences and limitations, not arbitrary original
 snapshot fields. The app never applies any listed change.
+
+
+## Comparing two measured runs
+
+The Gaming tab can retain one named imported run as a baseline, then compare a
+second import. Only aggregate statistics and explicitly entered context are
+retained in this tab. No CSV rows, process identities or filenames enter the
+comparison report. Reloading or clearing removes the baseline; a local report
+download is an explicit user action.
+
+Comparison is disabled for a built-in synthetic run, missing context, invalid
+summaries or differing metrics. In particular, PresentMon application present
+rate cannot be compared to a generic frame-duration FPS measurement. Before
+numeric differences appear, users must confirm comparable conditions. A new
+file, changed description or replacement baseline clears that confirmation.
+This is the user's assertion, not automatic verification of test conditions.
+
+The comparison shows the supplied baseline/current average rate, 1% low rate
+and p99 interval. Absolute change = current - baseline. Percentage change =
+(current / baseline - 1) * 100. Baseline/current interval counts and durations
+remain visible, including when they differ. Neither a two-run delta nor a
+matching label establishes causality, statistical significance or repeatability.
+The UI asks users to repeat runs, match test scope and capture options, and
+record the intended change. It makes no improved-rig or future-FPS claim.
+
+PresentMon metric definitions were rechecked against its primary README on
+2026-11-07. This feature does not download or run PresentMon, recommend an
+unsigned binary, or create a benchmark database. It analyzes files the user
+already chose locally.
