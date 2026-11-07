@@ -27,7 +27,7 @@ test('IPv6 is blocked locally and by the API; a corrected reimport needs fresh r
     const json = await writeCapture(folder, 'Endpoint: https://[2001:db8:abcd::7]:8443/');
     await page.goto('/'); await page.locator('[data-folder]').setInputFiles(folder);
     const publish = page.getByRole('button', { name: 'Publish unlisted link', exact: true });
-    await expect(page.locator('.publish h2')).toHaveText('Preview only');
+    await expect(page.locator('.publish > h2')).toHaveText('Preview only');
     await expect(page.locator('#scan')).toContainText('IPv6 address');
     await expect(page.locator('.publish')).toContainText('There is no override.');
     await page.locator('.publish > label input').check(); await expect(publish).toBeDisabled(); expect(posts).toBe(0);
@@ -39,7 +39,7 @@ test('IPv6 is blocked locally and by the API; a corrected reimport needs fresh r
     // must not silently rewrite the chosen JSON or carry old review consent.
     const corrected = await writeCapture(folder, 'Endpoint: <ipv6>');
     await page.locator('[data-folder]').setInputFiles(folder);
-    await expect(page.locator('.publish h2')).toHaveText('Ready for your review');
+    await expect(page.locator('.publish > h2')).toHaveText('Ready for your review');
     await expect(page.locator('.publish > label input')).not.toBeChecked(); await expect(publish).toBeDisabled();
     await page.locator('.publish > label input').check(); await publish.click();
     await expect(page.locator('.result-card')).toBeVisible(); expect(posts).toBe(1);
