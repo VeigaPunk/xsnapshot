@@ -390,3 +390,8 @@ input[type="checkbox"] { accent-color: var(--accent); flex-shrink: 0; width: 20p
 .gguf-result:not(:empty) { padding: 1rem 1.2rem; border: 1px solid #40594f; border-radius: 8px; background: var(--bg-3); }
 .gguf-result h5 { font-size: .95rem; margin: 1.25rem 0 .5rem; }
 .gguf-result li { margin: .6rem 0; }
+
+.model-benchmark-inspector { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.model-benchmark-result:not(:empty) { padding: 1rem 1.2rem; border: 1px solid #40594f; border-radius: 8px; background: var(--bg-3); }
+.model-benchmark-result h5 { font-size: 1.05rem; margin: .5rem 0 1rem; overflow-wrap: anywhere; }
+

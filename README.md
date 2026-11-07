@@ -9,13 +9,13 @@ No accounts or fleet dashboard. Before/after comparison runs locally in the brow
 ## Built-in workbench
 
 Open a local capture or the synthetic sample to use model-memory calculations,
-bounded local GGUF metadata inspection, sourced game requirements, local frame-time/PresentMon CSV analysis, before/after
+bounded local GGUF metadata inspection, imported llama-bench measurements, sourced game requirements, local frame-time/PresentMon CSV analysis, before/after
 snapshot comparison, troubleshooting and an inventory-based rebuild checklist. These tools run in the
 browser without a chatbot or external AI handoff. They show their assumptions
 and sources rather than inventing compatibility or FPS predictions. See
 [NATIVE_TOOLS.md](NATIVE_TOOLS.md) for the exact scope. Keyboard, validation and
 high-contrast behavior are documented in [ACCESSIBILITY.md](ACCESSIBILITY.md),
-including the limits of automated checks. [GGUF.md](GGUF.md) explains the model-file inspector's strict limits: no model upload, execution or compatibility claim.
+including the limits of automated checks. [GGUF.md](GGUF.md) explains the model-file inspector's strict limits: no model upload, execution or compatibility claim. [MODEL_BENCHMARKS.md](MODEL_BENCHMARKS.md) documents imported prompt/generation measurements and a local test command.
 
 ## Install the collector
 
@@ -100,4 +100,5 @@ Rejected publishes: invalid UTF-8/JSON, a BOM, schema other than `xsnapshot/v1`,
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
 
