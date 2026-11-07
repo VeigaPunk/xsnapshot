@@ -163,7 +163,11 @@ tbody tr:hover { background: #1b251d; }
 .report-review pre { max-height: 32rem; overflow: auto; }
 .verified-note { color: var(--ok); font-size: .85rem; padding-left: .85rem; border-left: 2px solid #6a965c; }
 .check { display: flex; align-items: flex-start; gap: .65rem; margin: 1.2rem 0; font-size: .9rem; }
-input[type="checkbox"] { accent-color: var(--accent); flex-shrink: 0; width: 20px; height: 20px; margin: 3px 0 0; }
+/* Keep native check/toggle behavior; dark WebKit paints a faint unchecked box. */
+input[type="checkbox"] { accent-color: var(--accent); flex-shrink: 0; width: 20px; height: 20px; margin: 3px 0 0; outline: 1px solid #8b9a91; outline-offset: 1px; }
+input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+input[type="checkbox"]:disabled { outline-color: var(--line); }
+@media(forced-colors:active) { input[type="checkbox"] { outline-color: CanvasText; } input[type="checkbox"]:focus-visible { outline-color: Highlight; } }
 .hits { list-style: none; padding: 0; }
 .hits li { padding: .6rem 0; border-bottom: 1px solid var(--line); }
 .tag { display: inline-block; border-radius: 4px; padding: .1rem .45rem; background: #2c3d2f; font-size: .75rem; }

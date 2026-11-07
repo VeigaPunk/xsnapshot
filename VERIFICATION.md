@@ -35,7 +35,7 @@ keyboard/contrast/high-contrast checks and gaming baseline-comparison coverage.
 A 390px WebKit run is not real iPhone/iOS Safari verification. The suite uses
 Playwright's pinned browser builds on Ubuntu 24.04, not every installed browser
 version, GPU or OS. It does not establish WCAG conformance or actual model/game
-compatibility. The exact CI run is the record of which checks passed.
+compatibility. The exact CI run is the record of which checks passed. Consent checkboxes retain native controls, with an explicit visible boundary on dark WebKit and keyboard Space/focus checks across the matrix.
 
 There are no automatic retries: failures remain visible rather than being hidden
 by a second attempt. Browser failures retain synthetic traces/screenshots. Private
