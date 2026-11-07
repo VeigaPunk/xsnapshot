@@ -1,19 +1,21 @@
 # xsnapshot
 
-A last-known-good checkpoint of a PC: hardware, packages, config paths, and wiring. A record, not a disk image. Secrets, keys, and serials stay out.
+A last-known-good checkpoint of a PC: hardware, packages, config paths, and wiring. A record, not a disk image. Collection and validation are designed to exclude sensitive identifiers; review every capture before sharing.
 
 Linux first. The collector lives in [VeigaPunk/xsnapshot-pc](https://github.com/VeigaPunk/xsnapshot-pc) (schema `xsnapshot/v1`). It writes `snapshot.json` and `REPORT.md` on the machine and uploads nothing. This repo is the website: a landing page, a browser viewer, and an optional unlisted share.
 
-No accounts, snapshot diffs, or fleet dashboard in this version.
+No accounts or fleet dashboard. Before/after comparison runs locally in the browser.
 
 ## Built-in workbench
 
 Open a local capture or the synthetic sample to use model-memory calculations,
-sourced game requirements, local frame-time CSV analysis, troubleshooting
-checklists and an inventory-based rebuild checklist. These tools run in the
+sourced game requirements, local frame-time/PresentMon CSV analysis, before/after
+snapshot comparison, troubleshooting and an inventory-based rebuild checklist. These tools run in the
 browser without a chatbot or external AI handoff. They show their assumptions
 and sources rather than inventing compatibility or FPS predictions. See
-[NATIVE_TOOLS.md](NATIVE_TOOLS.md) for the exact scope.
+[NATIVE_TOOLS.md](NATIVE_TOOLS.md) for the exact scope. Keyboard, validation and
+high-contrast behavior are documented in [ACCESSIBILITY.md](ACCESSIBILITY.md),
+including the limits of automated checks.
 
 ## Install the collector
 
@@ -59,7 +61,10 @@ For real-browser tests and screenshots, install Chromium with `npx playwright in
 
 ## Deploy
 
-Production host is **xsnapshot.app**. João owns that domain. Attach it in the Cloudflare dashboard when you are ready. This repo does not change DNS or Cloudflare zone settings.
+The intended production hostname is **xsnapshot.app**. João owns that domain.
+This is deployment configuration, not a claim that production is live. Follow
+[DEPLOY.md](DEPLOY.md) only after the separate deployment/domain approval. This
+repo does not change DNS or Cloudflare zone settings.
 
 ```bash
 npx wrangler r2 bucket create xsnapshot-snapshots

@@ -36,10 +36,10 @@ function overview(data,profile) {
 function models(profile,key) {
  const model=selectInput(`${key}-model`,MODEL_REFERENCES.map(item=>[item.id,item.name]));model.value='qwen3-4b';
  const bits=selectInput(`${key}-bits`,[['4','4-bit'],['8','8-bit'],['16','16-bit']]);
- const budget=numberInput(`${key}-budget`,profile.vramGiB??profile.ramGiB??'',.1,4096,.1);
- const overhead=numberInput(`${key}-overhead`,2,0,1024,.25);
+ const budget=numberInput(`${key}-budget`,profile.vramGiB??profile.ramGiB??'',0,4096,'any');
+ const overhead=numberInput(`${key}-overhead`,2,0,1024,'any');overhead.required=true;
  const context=selectInput(`${key}-context`,[1024,4096,8192,16384,32768].map(n=>[n,n.toLocaleString('en-US')+' tokens']));context.value='4096';
- const sequences=numberInput(`${key}-sequences`,1,1,16,1);
+ const sequences=numberInput(`${key}-sequences`,1,1,16,1);sequences.required=true;
  const cacheBits=selectInput(`${key}-cache-bits`,[['16','16-bit cache'],['8','8-bit cache'],['32','32-bit cache']]);
  const result=node('div',{class:'calculation-result',role:'status','aria-live':'polite'}),comparison=node('div',{class:'model-comparison'});
  const pane=node('div',{},[node('h3',{},['Find a memory budget that makes sense']),node('p',{},['Compare six documented model sizes. See how longer context and concurrent conversations change memory, before you download anything.']),
@@ -49,7 +49,21 @@ function models(profile,key) {
   node('details',{class:'methodology'},[node('summary',{},['How this estimate works']),node('p',{},['Idealized weights = parameters × bits ÷ 8. Full-attention KV cache = 2 × layers × KV heads × head dimension × tokens × conversations × bytes per value. The cache uses the official Qwen3 configurations. Context includes prompt and output, up to 32,768 tokens here.']),node('p',{},['Real quantization includes metadata and mixed precision. Runtime allocations, padding and offload change memory use. An 8-bit cache is an assumption; your runtime must support it. These formulas do not predict tokens per second or model quality.']),node('p',{},[external('Cache explanation','https://huggingface.co/docs/transformers/cache_explanation'),' · ',external('Weight memory estimation','https://huggingface.co/docs/accelerate/usage_guides/model_size_estimator')])]),
   node('article',{class:'insight'},[node('h4',{},['Before you run a model']),node('ol',{},[node('li',{},['Check your exact GPU, OS and driver against the runtime support list.']),node('li',{},['Choose a trusted model file and quantization. Check its real file size and license.']),node('li',{},['Start with one conversation and short context. Measure memory and speed locally.'])]),node('p',{},[external('Ollama GPU / driver requirements','https://docs.ollama.com/gpu'),` · References checked ${REFERENCE_DATE}. This is a reference family, not a live catalog of the newest models.`])]),
  ]);
+ const checks=[
+  [budget,value=>value===''||(Number.isFinite(Number(value))&&Number(value)>0&&Number(value)<=4096),'Enter a memory budget above 0 and at most 4,096 GiB, or leave it blank if unknown.'],
+  [overhead,value=>value!==''&&Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=1024,'Enter a runtime reserve between 0 and 1,024 GiB.'],
+  [sequences,value=>value!==''&&Number.isInteger(Number(value))&&Number(value)>=1&&Number(value)<=16,'Enter a whole number of concurrent conversations from 1 to 16.'],
+ ].map(([input,valid,message])=>{
+  const error=node('p',{class:'field-error',id:input.id+'-error',hidden:''},[message]);input.parentElement.append(error);
+  return {input,valid,error};
+ });
  const update=()=>{
+  let invalid=false;
+  for(const {input,valid,error} of checks){
+   const ok=valid(input.value);input.setAttribute('aria-invalid',String(!ok));error.hidden=ok;
+   if(ok)input.removeAttribute('aria-describedby');else{input.setAttribute('aria-describedby',error.id);invalid=true;}
+  }
+  if(invalid){result.replaceChildren(note('Check the highlighted memory assumptions.'));comparison.replaceChildren(note('Correct the assumptions to compare models.'));return;}
   try{
    const values=compareModels({bits:Number(bits.value),budgetGiB:budget.value===''?null:Number(budget.value),overheadGiB:overhead.value===''?NaN:Number(overhead.value),contextTokens:Number(context.value),sequences:Number(sequences.value),cacheBits:Number(cacheBits.value)});
    const selected=values.find(item=>item.id===model.value);
@@ -111,22 +125,22 @@ function comparison(data,key) {
  const inventory=selectInput(`${key}-compare-inventory`,[['all','All packages'],['explicit','Explicit packages'],['foreign','Foreign packages']]);
  const search=node('input',{id:`${key}-compare-search`,type:'search',placeholder:'Filter by package, config path or system field'});
  const clear=node('button',{type:'button',class:'ghost'},['Clear comparison']);
- const summary=node('div',{class:'comparison-summary',role:'status','aria-live':'polite'}),results=node('div',{class:'comparison-results'});
+ const summary=node('div',{class:'comparison-summary',role:'status','aria-live':'polite'}),results=node('div',{class:'comparison-results'}),count=node('p',{class:'comparison-count',id:`${key}-compare-count`,role:'status','aria-live':'polite'});
  let selected=null,generation=0,limit=50,report=null;
  const pane=node('div',{},[node('h3',{},['See what changed between captures']),node('p',{},['Compare a previous snapshot with this one after an upgrade, a hardware change or a rebuild. The selected JSON stays in this tab.']),
   node('div',{class:'tool-fields'},[field('Choose comparison snapshot JSON',upload),field('Comparison direction',direction),field('Package inventory',inventory)]),clear,summary,
-  field('Filter recorded changes',search),results,
+  field('Filter recorded changes',search),count,results,
   note('Compare captures from the same machine and collection scope. A missing index entry does not prove a file was deleted from disk. Config changes compare redacted file fingerprints, not file bodies. No change is applied and no comparison file is uploaded.'),
  ]);
- const empty=()=>{report=null;summary.replaceChildren(note('Choose another snapshot JSON, up to 8 MiB. This comparison cannot verify its artifact files or prove who captured it.'));results.replaceChildren();search.disabled=true;clear.disabled=true;};
+ const empty=()=>{report=null;summary.replaceChildren(note('Choose another snapshot JSON, up to 8 MiB. This comparison cannot verify its artifact files or prove who captured it.'));results.replaceChildren();count.textContent='';search.disabled=true;clear.disabled=true;};
  const renderRows=()=>{
   if(!report)return;
   const query=search.value.toLowerCase(),rows=report.rows.filter(row=>(row.name+' '+row.kind+' '+row.status).toLowerCase().includes(query));
   const visible=rows.slice(0,limit);
   const labels={added:'New in index',removed:'No longer in index',changed:'Changed', 'not-comparable':'Missing comparable metadata'};
-  results.replaceChildren(node('p',{class:'comparison-count'},[`Showing ${visible.length} of ${rows.length} matching recorded changes.`]),
-   ...visible.map(row=>node('article',{class:'comparison-row'},[node('div',{class:'comparison-heading'},[node('span',{class:'eyebrow'},[row.kind]),node('strong',{},[labels[row.status]])]),node('h4',{},[row.name]),facts([['Before',row.before],['After',row.after]])])));
-  if(rows.length>visible.length){const more=node('button',{type:'button',class:'ghost'},['Show 50 more changes']);more.addEventListener('click',()=>{limit+=50;renderRows();});results.append(more);}
+  count.textContent=`Showing ${visible.length} of ${rows.length} matching recorded changes.`;
+  results.replaceChildren(...visible.map(row=>node('article',{class:'comparison-row'},[node('div',{class:'comparison-heading'},[node('span',{class:'eyebrow'},[row.kind]),node('strong',{},[labels[row.status]])]),node('h4',{},[row.name]),facts([['Before',row.before],['After',row.after]])])));
+  if(rows.length>visible.length){const more=node('button',{type:'button',class:'ghost'},['Show 50 more changes']);more.addEventListener('click',()=>{const next=visible.length;limit+=50;renderRows();const first=results.querySelectorAll('.comparison-row')[next];if(first){first.tabIndex=-1;first.focus();}});results.append(more);}
   if(!rows.length)results.append(note(query?'No changes match this filter.':'No differences found in the comparable recorded fields and indexes. Missing data is not proof that the setup is unchanged.'));
  };
  const update=()=>{
@@ -145,13 +159,13 @@ function comparison(data,key) {
  };
  upload.addEventListener('change',async()=>{
   const turn=++generation,file=upload.files?.[0];upload.value='';if(!file)return;
-  selected=null;report=null;results.replaceChildren();search.disabled=true;clear.disabled=false;summary.replaceChildren(note('Reading comparison locally…'));
+  selected=null;report=null;results.replaceChildren();count.textContent='';search.disabled=true;clear.disabled=false;summary.replaceChildren(note('Reading comparison locally…'));
   try{if(file.size>MAX_COMPARISON_BYTES)throw Error('Comparison JSON is limited to 8 MiB.');const text=await file.text();if(turn!==generation)return;selected=parseComparisonText(text);update();}
   catch(error){if(turn===generation){selected=null;report=null;summary.replaceChildren(note(error.message));}}
  });
  direction.addEventListener('change',update);inventory.addEventListener('change',update);
  search.addEventListener('input',()=>{limit=50;renderRows();});
- clear.addEventListener('click',()=>{generation++;selected=null;search.value='';empty();});
+ clear.addEventListener('click',()=>{generation++;selected=null;search.value='';empty();upload.focus();});
  empty();return pane;
 }
 

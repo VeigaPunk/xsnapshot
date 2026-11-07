@@ -23,7 +23,7 @@ test('native tabs have unique relationships and keyboard selection with retained
 test('model calculator changes precision and rejects an empty allowance',t=>{
  const {dom,panel}=setup(t,{goal:'models'});const inputs=panel('models').querySelectorAll('select');inputs[1].value='16';inputs[1].dispatchEvent(new dom.window.Event('input'));
  assert.match(panel('models').textContent,/Over the chosen memory budget/);
- const number=panel('models').querySelectorAll('input[type=number]');number[1].value='';number[1].dispatchEvent(new dom.window.Event('input'));assert.match(panel('models').textContent,/Enter valid model size/);
+ const number=panel('models').querySelectorAll('input[type=number]');number[1].value='';number[1].dispatchEvent(new dom.window.Event('input'));assert.equal(number[1].getAttribute('aria-invalid'),'true');assert.match(panel('models').querySelector('.field-error:not([hidden])').textContent,/runtime reserve/);
 });
 test('gaming keeps publisher target separate from this rig and labels synthetic frames',t=>{
  const {dom,panel}=setup(t,{goal:'gaming'});const game=panel('gaming').querySelector('select');game.value='cp2077-high';game.dispatchEvent(new dom.window.Event('change'));
@@ -57,7 +57,7 @@ test('model context controls recompute all six references and reject fractional 
  const context=models.querySelector('select[id$="-context"]');context.value='32768';context.dispatchEvent(new dom.window.Event('input'));
  assert.match(models.querySelector('.calculation-result').textContent,/Calculated KV cache4.50 GiB/);
  const concurrency=models.querySelector('input[id$="-sequences"]');concurrency.value='1.5';concurrency.dispatchEvent(new dom.window.Event('input'));
- assert.match(models.textContent,/positive whole-number/);assert.equal(models.querySelectorAll('.model-row').length,0);
+ assert.match(models.querySelector('.field-error:not([hidden])').textContent,/whole number of concurrent/);assert.equal(models.querySelectorAll('.model-row').length,0);
 });
 test('PresentMon UI uses present-rate labels, keeps context live and clears stale results on failure',async t=>{
  const {dom,panel}=setup(t,{goal:'gaming'}),game=panel('gaming'),upload=game.querySelector('input[type=file]');
@@ -100,4 +100,21 @@ test('comparison caps rendered rows, pages on demand and clears invalid replacem
  Object.defineProperty(upload,'files',{value:[{size:10,text:async()=>'broken'}],configurable:true});
  upload.dispatchEvent(new dom.window.Event('change'));await Promise.resolve();await Promise.resolve();
  assert.match(pane.querySelector('.comparison-summary').textContent,/failed validation/);assert.equal(pane.querySelectorAll('.comparison-row').length,0);
+});
+
+test('model invalid fields have specific accessible errors and recover without stealing focus',t=>{
+ const {dom,panel}=setup(t,{goal:'models'}),models=panel('models'),budget=models.querySelector('input[id$="-budget"]');
+ budget.focus();budget.value='0';budget.dispatchEvent(new dom.window.Event('input'));
+ assert.equal(document.activeElement,budget);assert.equal(budget.getAttribute('aria-invalid'),'true');
+ const error=document.getElementById(budget.getAttribute('aria-describedby'));assert.equal(error.hidden,false);assert.match(error.textContent,/above 0/);
+ budget.value='';budget.dispatchEvent(new dom.window.Event('input'));assert.equal(budget.getAttribute('aria-invalid'),'false');assert.equal(budget.hasAttribute('aria-describedby'),false);assert.equal(error.hidden,true);
+ assert.match(models.querySelector('.calculation-result').textContent,/Memory budget needed/);
+ budget.value='7.812345';budget.dispatchEvent(new dom.window.Event('input'));assert.equal(budget.getAttribute('aria-invalid'),'false');assert.equal(budget.step,'any');
+});
+test('comparison pagination moves focus to new content and clear returns to file control',async t=>{
+ const {dom,panel}=setup(t,{goal:'compare'}),pane=panel('compare'),upload=pane.querySelector('input[type=file]'),before=structuredClone(fixture);before.packages.all=Array.from({length:120},(_,i)=>'synthetic-'+i+' 1');
+ Object.defineProperty(upload,'files',{value:[{size:7000,text:async()=>JSON.stringify(before)}],configurable:true});upload.dispatchEvent(new dom.window.Event('change'));await Promise.resolve();await Promise.resolve();
+ const more=pane.querySelector('.comparison-results button');more.focus();more.click();
+ assert.equal(document.activeElement,pane.querySelectorAll('.comparison-row')[50]);assert.match(pane.querySelector('.comparison-count').textContent,/Showing 100/);
+ const clear=pane.querySelector('button');clear.focus();clear.click();assert.equal(document.activeElement,upload);assert.equal(pane.querySelector('.comparison-count').textContent,'');
 });

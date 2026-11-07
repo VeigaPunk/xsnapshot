@@ -1,0 +1,49 @@
+# Accessibility verification scope
+
+The product uses native form controls, labeled tabs, explicit result text and
+system fonts. These checks improve specific interactions; they do not certify
+the whole site as WCAG conformant.
+
+## Changes
+
+- The home skip link now focuses the import section, rather than only scrolling.
+- Model numeric errors are field-specific, linked with aria-describedby, and
+  marked aria-invalid. They clear when corrected without moving keyboard focus.
+  Runtime reserve and concurrency are required; an unknown memory budget may be
+  left blank. Fractional recorded memory budgets do not cause step mismatches.
+- Comparison pagination moves focus to the first newly displayed row. Clearing
+  returns focus to the file control. The result count has a persistent polite
+  status region, including after filtering.
+- In forced-colors mode, the selected tab uses system Highlight/HighlightText
+  with a distinct boundary. Invalid fields use a dashed border plus error text,
+  so state is not communicated only by color. Progress displays use system colors.
+- The existing reduced-motion preference keeps scrolling immediate. Narrow
+  anchor offsets leave room for the wrapped sticky navigation.
+
+## Targeted browser regression checks
+
+The added Chromium scenario runs at desktop, 390 px and 320 px widths:
+
+1. Keyboard skip-link activation and tab Home/End/arrow behavior.
+2. Specific accessible validation state and correction, with focus retained.
+3. Labels, unique IDs and minimum 24 × 24 CSS-pixel targets for visible enabled
+   workbench controls.
+4. Authored control/placeholder text contrast >=4.5:1 and input boundary contrast
+   >=3:1 using computed colors/background composition for these controls.
+5. Comparison pagination/clear focus destinations and count updates.
+6. Reduced-motion and forced-colors state rendering plus screenshots.
+7. No horizontal page overflow in the exercised states.
+
+The tests cover these native-tool controls and interactions, not every text
+node, all browser/OS combinations, assistive-technology announcements, every
+WCAG exception or a complete human usability audit. Real screen-reader testing,
+additional browsers and user testing remain valuable release checks.
+
+## Primary guidance
+
+- https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html
+- https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html
+- https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html
+- https://www.w3.org/WAI/ARIA/apg/patterns/tabs/
+
+No new runtime dependency, remote asset, telemetry or API is introduced.
