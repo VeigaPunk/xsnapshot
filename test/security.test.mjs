@@ -18,6 +18,7 @@ function protectedResponse(response){
 }
 test('static and Function security policies stay identical and contain no unsafe exceptions',()=>{
  const file=readFileSync(new URL('../public/_headers',import.meta.url),'utf8');
+ assert.ok(file.includes('  ! Access-Control-Allow-Origin\n'));
  assert.ok(file.includes('  Content-Security-Policy: '+CONTENT_SECURITY_POLICY+'\n'));
  assert.ok(file.includes('  Permissions-Policy: '+PERMISSIONS_POLICY+'\n'));
  assert.ok(!CONTENT_SECURITY_POLICY.includes('unsafe-'));assert.ok(!CONTENT_SECURITY_POLICY.includes('*'));

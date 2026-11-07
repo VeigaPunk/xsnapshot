@@ -14,7 +14,7 @@ test('security headers protect static and shared pages while native tools remain
       expect(response.headers()['x-frame-options']).toBe('DENY');
       expect(response.headers()['referrer-policy']).toBe('no-referrer');
       expect(response.headers()['x-content-type-options']).toBe('nosniff');
-      expect(response.headers()['access-control-allow-origin']).toBeUndefined();
+      expect(response.headers()['access-control-allow-origin'], path).toBeUndefined();
     }
     await page.addInitScript(() => {
       window.__cspViolations = [];
@@ -47,8 +47,7 @@ test('security headers protect static and shared pages while native tools remain
     const consoleMessages = [];
     page.on('console', msg => consoleMessages.push(msg.text()));
     await page.route('**/synthetic-frame-parent', route => route.fulfill({status:200,contentType:'text/html',body:`<!doctype html><html><body><iframe title="Framing test" src="${receipt.path}"></iframe></body></html>`}));
-    const framedResponse = page.waitForResponse(response => new URL(response.url()).pathname === receipt.path);
-    await page.goto('/synthetic-frame-parent'); await framedResponse;
+    await page.goto('/synthetic-frame-parent');
     await expect.poll(()=>consoleMessages.some(message=>message.includes('frame-ancestors'))).toBe(true);
     expect(await page.locator('iframe').evaluate(frame=>frame.contentDocument?.querySelector('#xsnapshot-app')!==null&&frame.contentDocument!==null)).toBe(false);
   } finally { await request.delete(receipt.delete_path, {headers:{authorization:'Bearer '+receipt.delete_token}}); }
