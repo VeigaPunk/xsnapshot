@@ -2,6 +2,38 @@ import { MAX_BYTES, inspectPublishText, scanSnapshot } from './schema.js';
 
 export const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
 export const MAX_IMPORT_FILES = 4096;
+export const MAX_IMPORT_ENTRIES = 8192;
+export const MAX_IMPORT_DEPTH = 32;
+
+/** Read directory-entry batches without unlimited traversal or stale work. */
+export async function droppedFiles(entries, { signal } = {}) {
+  const files = [];
+  let visited = 0;
+  async function visit(entry, prefix = "", depth = 0) {
+    signal?.throwIfAborted();
+    if (++visited > MAX_IMPORT_ENTRIES || depth > MAX_IMPORT_DEPTH) {
+      throw new Error("The selected directory is too large or too deeply nested (8192 entries / 32 levels maximum).");
+    }
+    const path = prefix + entry.name;
+    if (entry.isFile) {
+      if (files.length >= MAX_IMPORT_FILES) throw new Error("Choose one snapshot folder (at most 4096 files).");
+      const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+      signal?.throwIfAborted();
+      files.push({ name: file.name, size: file.size, webkitRelativePath: prefix ? path : "", arrayBuffer: () => file.arrayBuffer() });
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      for (;;) {
+        signal?.throwIfAborted();
+        const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+        signal?.throwIfAborted();
+        if (!batch.length) break;
+        for (const child of batch) await visit(child, path + "/", depth + 1);
+      }
+    }
+  }
+  for (const entry of entries) await visit(entry);
+  return files;
+}
 const HEX = /^[a-f0-9]{64}$/;
 export function safePath(path) {
   return typeof path === 'string' && path.length > 0 && path.length <= 1024
@@ -14,7 +46,8 @@ async function digest(bytes) {
 function decode(bytes) { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); }
 
 /** Files stay local. Only returned snapshot text may enter the publish request. */
-export async function importSnapshot(files) {
+export async function importSnapshot(files, { signal } = {}) {
+  signal?.throwIfAborted();
   if (!files.length || files.length > MAX_IMPORT_FILES) throw new Error('Choose one snapshot folder (at most 4096 files).');
   if (files.reduce((n, f) => n + f.size, 0) > MAX_IMPORT_BYTES) throw new Error('This folder exceeds the 64 MiB local review limit.');
   const directory = files.some(f => f.webkitRelativePath);
@@ -38,6 +71,7 @@ export async function importSnapshot(files) {
   const jsonFile = entries.get(jsonPath);
   if (!jsonFile || jsonFile.size > MAX_BYTES) throw new Error('Missing data/snapshot.json or JSON exceeds the 8 MiB limit.');
   const jsonBytes = await jsonFile.arrayBuffer();
+  signal?.throwIfAborted();
   const text = decode(jsonBytes);
   const gate = inspectPublishText(text);
   if (!gate.data || !['ok', 'privacy_blocked'].includes(gate.code)) throw new Error('The selected snapshot failed structure validation: ' + gate.code + '.');
@@ -51,8 +85,11 @@ export async function importSnapshot(files) {
   let report = '';
   let sealText = '';
   for (const [path, file] of entries) {
+    signal?.throwIfAborted();
     const bytes = path === jsonPath ? jsonBytes : await file.arrayBuffer();
+    signal?.throwIfAborted();
     hashes.set(path, await digest(bytes)); sizes.set(path, bytes.byteLength);
+    signal?.throwIfAborted();
     if (path === 'REPORT.md') report = decode(bytes);
     if (path === 'ARTIFACTS.sha256') sealText = decode(bytes);
     if (path.startsWith('etc/') || path.startsWith('applied/')) {
@@ -81,6 +118,14 @@ export async function importSnapshot(files) {
   for (const item of configs) {
     if (!item || !safePath(item.path) || configPaths.has(item.path) || !indexed.has(item.path) || hashes.get(item.path) !== item.snapshot_sha256 || sizes.get(item.path) !== item.bytes || !Number.isInteger(item.redactions) || item.redactions < 0 || typeof item.source !== 'string') reasons.push('Config metadata, hash or size mismatch.');
     if (item) configPaths.add(item.path);
+  }
+  // The collector writes this generated, filtered artifact with write(), not
+  // copy_file(): it remains sealed/scanned but is not in config_index.
+  // xsnapshot-pc/lib/xsnapshot.py collect_configs() (schema xsnapshot/v1).
+  const expectedConfigs = [...entries.keys()].filter(path =>
+    (path.startsWith('etc/') || path.startsWith('applied/')) && path !== 'etc/locale.gen.active');
+  if (configPaths.size !== expectedConfigs.length || expectedConfigs.some(path => !configPaths.has(path))) {
+    reasons.push('The config index does not cover exactly the selected copied configs (excluding generated etc/locale.gen.active).');
   }
   if (data.privacy?.config_files_captured !== configs.length) reasons.push('Privacy config count does not match the index.');
   if (!Number.isInteger(data.privacy?.redactions_applied) || data.privacy.redactions_applied < configs.reduce((n, item) => n + (Number.isInteger(item?.redactions) ? item.redactions : 0), 0)) reasons.push('Privacy redaction count does not cover the config index.');

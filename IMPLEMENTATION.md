@@ -31,3 +31,17 @@ Wrangler 4.158.0 compiled the Functions and parsed the local R2 binding, but loc
 2. Publish/select a legitimate collector release, then verify and pin its tag/commit before enabling the installer. Linux collector execution remains to be verified for that exact pin.
 3. João approves merge and separately approves production deployment. Run `DEPLOY.md` with the authorized Cloudflare account and R2 bucket binding, then verify Pages before domain cutover.
 4. João chooses `www` handling and authorizes DNS/custom-domain/TLS steps. No such changes have been made.
+
+
+## Reliability follow-on (2026-11-07)
+
+- Config index membership must now exactly match selected copied `etc/` and `applied/` configs. The collector-generated `etc/locale.gen.active` is deliberately excluded from config membership but remains sealed, hash-verified and privacy-scanned. This matches `xsnapshot-pc/lib/xsnapshot.py` blob `6d14186e55257cfdee77fccebd1b2de0719a0096`, whose `collect_configs()` uses `write()` for that artifact rather than `copy_file()`. A valid seal no longer permits an omitted config or a non-config artifact substituted into the config index.
+- Folder drops are bounded by 4096 files, 8192 total traversal entries and 32 nested levels. Empty directories count toward the traversal budget. All browser directory batches are read.
+- A newer selection aborts pending sample fetches and stops further directory/file reads and hashing by the previous import after its current operation returns. Nothing new is uploaded.
+- A publish remains locked after server/intermediary errors, network failure or a malformed/non-201 receipt. Only explicit pre-write API validation rejections permit a deliberate retry. Success requires the expected id, delete-token and relative URL shapes.
+- Delete is single-flight. Confirmed deletion or a missing object clears the local token and disables repeated submission. An uncertain delete retains the token and explains that a same-token retry is safe.
+- `npm test` now includes committed jsdom lifecycle tests, directory traversal boundaries, cancellation and exact config membership. jsdom is a pinned test-only dependency; there is no new production dependency.
+
+Verification: 83/83 tests passed on Node 24.22.1, including 16 DOM-flow tests. JavaScript syntax checks and `git diff --check` passed. A fresh local `npm run dev` compiled the Worker and parsed the R2 binding, then failed at `uv_interface_addresses` with system error 1. Thus `npm run smoke` against a running Pages runtime remains blocked, and real-browser/mobile visual QA remains unverified. No remote runtime, merge, deployment, DNS, Cloudflare account or collector changes were attempted.
+
+The collector releases API still returned an empty list on 2026-11-07; no legitimate release pin was verified. M4 and the M6 authorization/QA gates above remain open.

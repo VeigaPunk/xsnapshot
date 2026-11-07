@@ -38,6 +38,8 @@ npm run dev
 
 Open http://127.0.0.1:8788. `wrangler pages dev` simulates the `SNAPSHOTS` R2 binding on this machine. It does not need a Cloudflare login and it does not create a remote bucket.
 
+`npm test` includes schema/privacy/in-memory R2 tests and jsdom import/publish/delete lifecycle regressions. DOM simulation does not replace real-browser layout or Cloudflare runtime testing.
+
 With the dev server running:
 
 ```bash
@@ -73,7 +75,7 @@ Objects stay until someone deletes them with the token. There is no list endpoin
 
 Rejected publishes: invalid UTF-8/JSON, a BOM, schema other than `xsnapshot/v1`, missing required keys, duplicate decoded keys, excessive nesting or complexity, identifier/secret matches, or a body over 8 MiB. The 8 MiB cap is a single-request limit, not a quota. The required keys match the collector's JSON check: `schema`, `snapshot_id`, `captured_at`, `host`, `os`, `hardware`, `storage`, `desktop`, `packages`, `config_index`, `artifacts`, `privacy`.
 
-`xsnapshot validate` in the collector repo remains required. The browser checks supplied file hashes without uploading them; the server cannot attest to local files or human review. These checks are not a complete reproduction of the collector CLI. The importer limits local input to 4096 files / 64 MiB; snapshot JSON is capped at 8 MiB / 200,000 JSON tokens / nesting depth 64. See `IMPLEMENTATION.md` for validation scope and runtime verification limits.
+`xsnapshot validate` in the collector repo remains required. The browser checks supplied file hashes without uploading them; the server cannot attest to local files or human review. These checks are not a complete reproduction of the collector CLI. The importer limits local input to 4096 files / 64 MiB; directory drops also stop at 8192 traversal entries / 32 levels; snapshot JSON is capped at 8 MiB / 200,000 JSON tokens / nesting depth 64. See `IMPLEMENTATION.md` for validation scope and runtime verification limits.
 
 ## Handoff
 

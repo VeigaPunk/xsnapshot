@@ -1,5 +1,5 @@
 import { inspectPublishText } from "./schema.js";
-import { importSnapshot, MAX_IMPORT_FILES } from "./import.js";
+import { importSnapshot, droppedFiles } from "./import.js";
 import { renderSnapshot } from "./viewer.js";
 
 const drop = document.querySelector("[data-drop]");
@@ -9,6 +9,12 @@ const stage = document.querySelector("[data-stage]");
 const sample = document.querySelector("[data-sample]");
 let generation = 0;
 let publishing = false;
+let importing;
+function beginImport() {
+  importing?.abort();
+  importing = new AbortController();
+  return { turn: ++generation, signal: importing.signal };
+}
 
 for (const button of document.querySelectorAll("[data-copy]")) {
   button.addEventListener("click", () => copyText(button.dataset.copy || "", button));
@@ -19,58 +25,38 @@ if (drop && input && stage) {
   drop.addEventListener("drop", async event => {
     event.preventDefault(); drop.classList.remove("hot");
     if (publishing) return;
-    const turn = ++generation;
+    const { turn, signal } = beginImport();
     stage.replaceChildren(banner("Reading your selection locally…"));
     try {
       const items = [...(event.dataTransfer?.items || [])];
       const entries = items.map(item => item.webkitGetAsEntry?.()).filter(Boolean);
-      const files = entries.length ? await droppedFiles(entries) : [...event.dataTransfer.files];
-      await load(files, turn);
+      const files = entries.length ? await droppedFiles(entries, { signal }) : [...event.dataTransfer.files];
+      await load(files, turn, signal);
     } catch (error) { if (turn === generation) stage.replaceChildren(banner(error.message)); }
   });
   for (const picker of [input, folder].filter(Boolean)) picker.addEventListener("change", () => {
     if (publishing) return;
     const files = [...picker.files]; picker.value = "";
-    if (files.length) load(files, ++generation);
+    if (files.length) { const { turn, signal } = beginImport(); load(files, turn, signal); }
   });
   sample?.addEventListener("click", async () => {
     if (publishing) return;
-    const turn = ++generation;
+    const { turn, signal } = beginImport();
     stage.replaceChildren(banner("Loading the synthetic example…"));
     try {
-      const response = await fetch("/fixtures/sample-snapshot.json");
+      const response = await fetch("/fixtures/sample-snapshot.json", { signal });
       if (!response.ok) throw new Error("The sample fixture could not be loaded.");
       const text = await response.text();
       const file = new File([text], "sample-snapshot.json", { type: "application/json" });
-      await load([file], turn);
+      await load([file], turn, signal);
     } catch (error) { if (turn === generation) stage.replaceChildren(banner(error.message)); }
   });
 }
-async function droppedFiles(entries) {
-  const files = [];
-  async function visit(entry, prefix = "", depth = 0) {
-    if (depth > 32 || files.length >= MAX_IMPORT_FILES) throw new Error("The selected directory is too large or too deeply nested.");
-    const path = prefix + entry.name;
-    if (entry.isFile) {
-      const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
-      files.push({ name: file.name, size: file.size, webkitRelativePath: prefix ? path : "", arrayBuffer: () => file.arrayBuffer() });
-    } else if (entry.isDirectory) {
-      const reader = entry.createReader();
-      for (;;) {
-        const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
-        if (!batch.length) break;
-        for (const child of batch) await visit(child, path + "/", depth + 1);
-      }
-    }
-  }
-  for (const entry of entries) await visit(entry);
-  return files;
-}
-async function load(files, turn) {
+async function load(files, turn, signal) {
   if (turn !== generation) return;
   stage.replaceChildren(banner("Verifying locally. Your files are not being uploaded…"));
   try {
-    const imported = await importSnapshot(files);
+    const imported = await importSnapshot(files, { signal });
     if (turn !== generation) return;
     stage.replaceChildren();
     const render = el("div", { class: "render" });
@@ -111,8 +97,15 @@ function publishPanel(imported, turn) {
     try {
       const response = await fetch("/api/snapshots", { method: "POST", headers: { "content-type": "application/json" }, body: text });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) { status.textContent = body.message || "Publish rejected. No link was returned."; submitted = false; return; }
-      if (!/^[a-f0-9]{32}$/.test(body.id) || typeof body.delete_token !== "string" || body.path !== `/s/${body.id}` || body.delete_path !== `/api/snapshots/${body.id}`) throw new Error("unexpected response");
+      // Only the API’s pre-write validation responses are safe to retry. A 5xx may follow
+      // a committed write or come from an intermediary after the write.
+      if ([400, 413, 415].includes(response.status) && typeof body?.error === "string") {
+        status.textContent = typeof body?.message === "string" ? body.message : "Publish rejected. No link was returned.";
+        submitted = false;
+        return;
+      }
+      if (response.status !== 201) throw new Error("uncertain publish response");
+      if (typeof body?.id !== "string" || !/^[a-f0-9]{32}$/.test(body.id) || typeof body?.delete_token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(body.delete_token) || body.path !== `/s/${body.id}` || body.delete_path !== `/api/snapshots/${body.id}`) throw new Error("unexpected response");
       status.textContent = "Published. Save your link and delete token below.";
       remember(body.id, body.delete_token); result.append(published(body));
     } catch {

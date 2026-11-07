@@ -9,7 +9,7 @@ const file = (path, text) => ({ name:path.split('/').pop(), webkitRelativePath:`
 function capture(options={}) {
  const report='# Snapshot\n\n## Coverage and limits\n**Not captured:** credentials.\n';
  const config=options.config || 'safe config\n';
- const bodies=new Map([['REPORT.md',report],['etc/example.conf',config]]);
+ const bodies=new Map([['REPORT.md',report],['etc/example.conf',config], ...(options.extraBodies || [])]);
  const data=structuredClone(fixture);
  data.artifacts=[...bodies].map(([path,text])=>({path,bytes:Buffer.byteLength(text),sha256:hash(text)}));
  data.config_index=[{source:'/etc/example.conf',path:'etc/example.conf',bytes:Buffer.byteLength(config),snapshot_sha256:hash(config),redactions:0}];
@@ -64,4 +64,52 @@ test('snapshot bytes are read once, reused for the seal and publish body',async(
 });
 test('excessively deep JSON is rejected before preview rendering',async()=>{
  const text=JSON.stringify(fixture).replace('"notes":','"notes":');const data={...fixture,notes:JSON.parse('['.repeat(70)+'0'+']'.repeat(70))};const f=file('snapshot.json',JSON.stringify(data));f.webkitRelativePath='';await assert.rejects(importSnapshot([f]),/too_deep/);
+});
+
+test('sealed configs cannot be omitted from the config index', async () => {
+ const result = await importSnapshot(capture({modify(data) {
+  data.config_index = []; data.privacy.config_files_captured = 0;
+ }}));
+ assert.equal(result.verified, false);
+ assert.ok(result.reasons.some(reason => reason.includes('config index does not cover exactly')));
+});
+test('non-config artifacts cannot masquerade as config entries', async () => {
+ const result = await importSnapshot(capture({modify(data) {
+  const report = data.artifacts.find(item => item.path === 'REPORT.md');
+  data.config_index = [{...report, source:'/etc/example.conf', snapshot_sha256:report.sha256, redactions:0}];
+ }}));
+ assert.equal(result.verified, false);
+ assert.ok(result.reasons.some(reason => reason.includes('config index does not cover exactly')));
+});
+test('cancelled imports stop before any file read', async () => {
+ const controller = new AbortController(); controller.abort();
+ const files = capture();
+ for (const file of files) file.arrayBuffer = () => { throw Error('must not read'); };
+ await assert.rejects(importSnapshot(files, {signal:controller.signal}), {name:'AbortError'});
+});
+test('cancellation during a read stops remaining file reads and hashing', async () => {
+ const controller = new AbortController(); const files = capture();
+ let reads = 0;
+ for (const file of files) {
+  const read = file.arrayBuffer;
+  file.arrayBuffer = async () => { reads++; const bytes = await read(); controller.abort(); return bytes; };
+ }
+ await assert.rejects(importSnapshot(files, {signal:controller.signal}), {name:'AbortError'});
+ assert.equal(reads, 1);
+});
+
+
+test('collector generated locale artifact need not appear in config_index', async () => {
+ const result = await importSnapshot(capture({extraBodies:[['etc/locale.gen.active','en_US.UTF-8 UTF-8\n']]}));
+ assert.equal(result.verified, true, JSON.stringify(result.reasons));
+});
+test('generated locale artifact still passes privacy, hash and seal checks', async () => {
+ const leaked = await importSnapshot(capture({extraBodies:[['etc/locale.gen.active','password=abcdefghijklmnop\n']]}));
+ assert.equal(leaked.verified, false);
+ assert.ok(leaked.reasons.some(reason => reason.includes('Identifier scan')));
+ const files = capture({extraBodies:[['etc/locale.gen.active','en_US.UTF-8 UTF-8\n']]});
+ files[2] = file('etc/locale.gen.active','changed');
+ const changed = await importSnapshot(files);
+ assert.equal(changed.verified, false);
+ assert.ok(changed.reasons.some(reason => reason.includes('Seal mismatch')));
 });
