@@ -1,3 +1,4 @@
+import { createModelBenchmarkInspector } from './model-benchmark-view.js';
 import { createGGUFInspector } from './gguf-view.js';
 import { compareBenchmarkRuns } from './benchmark-comparison.js';
 import { parseComparisonText, compareSnapshots, MAX_COMPARISON_BYTES } from './comparison.js';
@@ -78,7 +79,7 @@ function models(profile,key) {
    ])));
   }catch(error){result.replaceChildren(note(error.message));comparison.replaceChildren(note('Correct the assumptions to compare models.'));}
  };
- for(const input of [model,bits,budget,overhead,context,sequences,cacheBits])input.addEventListener('input',update);update();pane.append(createGGUFInspector(key));return pane;
+ for(const input of [model,bits,budget,overhead,context,sequences,cacheBits])input.addEventListener('input',update);update();pane.append(createGGUFInspector(key),createModelBenchmarkInspector(key));return pane;
 }
 function gaming(profile,key) {
  const select=selectInput(`${key}-game`,GAME_REFERENCES.map(game=>[game.id,`${game.name} · ${game.tier}`]));
@@ -234,3 +235,4 @@ function note(text){return node('p',{class:'tool-note'},[text]);}
 function gib(value){return Number.isFinite(value)?`${value.toFixed(2)} GiB`:'Not recorded';}
 function external(label,href){return node('a',{href,target:'_blank',rel:'noopener noreferrer'},[label]);}
 function node(tag,attrs={},children=[]){const element=document.createElement(tag);for(const [key,value]of Object.entries(attrs))element.setAttribute(key,String(value));for(const child of children)element.append(child instanceof Node?child:document.createTextNode(String(child)));return element;}
+
