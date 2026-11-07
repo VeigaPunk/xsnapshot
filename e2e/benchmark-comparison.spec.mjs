@@ -16,7 +16,7 @@ test('measured baseline comparison stays local, requires conditions and clears s
  await expect(page.locator('.benchmark-compare-tools')).toContainText('Baseline: Test fixture');await expect(context).toHaveValue('');
  await file.setInputFiles({name:'private-current.csv',mimeType:'text/csv',buffer:csv(20,125)});await expect(matching).toBeDisabled();
  await context.fill('Test fixture, 1080p Low, no RT, same route; after driver change');await expect(download).toBeDisabled();
- await matching.focus();await page.keyboard.press('Space');await expect(matching).toBeChecked();
+ await matching.focus();await page.keyboard.press('Space');await expect(matching).toBeChecked();await expect(page.locator('.benchmark-confirm')).toHaveCSS('display','flex');
  await expect(result).toContainText('Observed differences, not a prediction');await expect(result).toContainText('+10.0 (+25.0%)');await expect(result).toContainText('-5.0 (-20.0%)');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  const reportPromise=page.waitForEvent('download');await download.click();const report=await reportPromise;
@@ -24,7 +24,7 @@ test('measured baseline comparison stays local, requires conditions and clears s
  expect(data.schema).toBe('xsnapshot/benchmark-comparison/v1');expect(data.metrics[0].percentChange).toBe(25);
  expect(data.conditionsConfirmedByUser).toBe(true);expect(data.before.durationSeconds).toBe(2.5);expect(data.after.durationSeconds).toBe(2.5);
  expect(JSON.stringify(data)).not.toContain('private-');expect(data.before).not.toHaveProperty('rows');expect(data.after).not.toHaveProperty('rows');
- await page.locator('.benchmark-compare-tools').screenshot({path:testInfo.outputPath('benchmark-comparison.png')});
+ await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.screenshot({path:testInfo.outputPath('benchmark-comparison.png'),fullPage:true});
  await context.fill('Changed test settings');await expect(matching).not.toBeChecked();await expect(download).toBeDisabled();
  await file.setInputFiles({name:'presentmon.csv',mimeType:'text/csv',buffer:Buffer.from('Application,ProcessID,SwapChainAddress,MsBetweenPresents\n'+Array(100).fill('private-game,1,0xPRIVATE,20').join('\n'))});
  await expect(result).toContainText('Different measurements');await expect(matching).toBeDisabled();
