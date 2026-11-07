@@ -50,7 +50,7 @@ test('folder → privacy review → publish → native workbench → shared view
  assert.ok(token);assert.ok(!JSON.stringify(stored).includes(token));
  const workbench=document.querySelector('.workbench');workbench.querySelector('[data-goal=models]').click();
  assert.match(workbench.querySelector('.calculation-result').textContent,/Within the chosen assumptions/);
- workbench.querySelector('[data-goal=rebuild]').click();workbench.querySelector('.workbench-actions button').click();await Promise.resolve();
+ const rebuildTab=workbench.querySelector('[data-goal=rebuild]');rebuildTab.click();document.getElementById(rebuildTab.getAttribute('aria-controls')).querySelector('.workbench-actions button').click();await Promise.resolve();
  assert.match(copied[0],/REBUILD CHECKLIST/);assert.ok(copied[0].includes('/etc/example.conf'));assert.ok(!copied[0].includes(token));
  assert.equal(calls.length,1); // Local tools did not make another request.
  assert.equal(await (await route(`/api/snapshots/${id}`)).text(),original);

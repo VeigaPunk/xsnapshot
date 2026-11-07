@@ -118,3 +118,44 @@ test('comparison pagination moves focus to new content and clear returns to file
  assert.equal(document.activeElement,pane.querySelectorAll('.comparison-row')[50]);assert.match(pane.querySelector('.comparison-count').textContent,/Showing 100/);
  const clear=pane.querySelector('button');clear.focus();clear.click();assert.equal(document.activeElement,upload);assert.equal(pane.querySelector('.comparison-count').textContent,'');
 });
+
+async function supplyRun(dom,pane,text) {
+ const upload=pane.querySelector('input[type=file]');
+ Object.defineProperty(upload,'files',{value:[{size:text.length,text:async()=>text}],configurable:true});
+ upload.dispatchEvent(new dom.window.Event('change'));await Promise.resolve();await Promise.resolve();
+}
+function benchmarkControls(pane) {
+ const button=text=>[...pane.querySelectorAll('button')].find(el=>el.textContent===text);
+ return {keep:button('Use current run as baseline'),clear:button('Clear benchmark runs'),download:button('Download benchmark comparison'),label:pane.querySelector('input[type=text]'),match:pane.querySelector('input[type=checkbox]'),result:pane.querySelector('.benchmark-comparison')};
+}
+const measuredCSV=ms=>'frametime_ms\n'+Array(100).fill(ms).join('\n');
+test('baseline comparison requires named measured runs and resets confirmation on edits',async t=>{
+ const {dom,panel}=setup(t,{goal:'gaming'}),pane=panel('gaming'),c=benchmarkControls(pane);
+ pane.querySelector('button').click();c.label.value='example';c.label.dispatchEvent(new dom.window.Event('input'));assert.equal(c.keep.disabled,true);
+ await supplyRun(dom,pane,measuredCSV(25));c.keep.click();assert.equal(c.label.value,'');assert.equal(document.activeElement,pane.querySelector('input[type=file]'));
+ await supplyRun(dom,pane,measuredCSV(20));assert.match(c.result.textContent,/Enter the game/);assert.equal(c.match.disabled,true);
+ c.label.value='same route after change';c.label.dispatchEvent(new dom.window.Event('input'));assert.equal(c.match.disabled,false);assert.equal(c.download.disabled,true);
+ c.match.checked=true;c.match.dispatchEvent(new dom.window.Event('change'));assert.match(c.result.textContent,/Observed differences/);assert.match(c.result.textContent,/\+10.0 \(\+25.0%\)/);assert.equal(c.download.disabled,false);
+ c.label.value+=' changed context';c.label.dispatchEvent(new dom.window.Event('input'));assert.equal(c.match.checked,false);assert.equal(c.download.disabled,true);
+});
+test('baseline persists after an invalid next file and rejects a different metric',async t=>{
+ const {dom,panel}=setup(t,{goal:'gaming'}),pane=panel('gaming'),c=benchmarkControls(pane);
+ c.label.value='baseline';await supplyRun(dom,pane,measuredCSV(25));c.keep.click();
+ await supplyRun(dom,pane,'broken');assert.match(pane.textContent,/Baseline: baseline/);assert.equal(c.download.disabled,true);
+ await supplyRun(dom,pane,'Application,ProcessID,SwapChainAddress,MsBetweenPresents\n'+Array(100).fill('game,1,0xA,20').join('\n'));
+ c.label.value='second run';c.label.dispatchEvent(new dom.window.Event('input'));assert.match(c.result.textContent,/Different measurements/);assert.equal(c.match.disabled,true);
+ c.clear.click();assert.match(pane.textContent,/No baseline kept/);assert.equal(c.label.value,'');
+});
+test('clear cancels a pending benchmark import even after context changes',async t=>{
+ const {dom,panel}=setup(t,{goal:'gaming'}),pane=panel('gaming'),c=benchmarkControls(pane),upload=pane.querySelector('input[type=file]');let resolve;
+ Object.defineProperty(upload,'files',{value:[{size:1000,text:()=>new Promise(r=>resolve=r)}],configurable:true});upload.dispatchEvent(new dom.window.Event('change'));
+ c.label.value='new context';c.label.dispatchEvent(new dom.window.Event('input'));assert.equal(c.clear.disabled,false);c.clear.click();
+ resolve(measuredCSV(25));await Promise.resolve();await Promise.resolve();assert.equal(pane.querySelector('.benchmark-result').textContent,'');assert.equal(c.keep.disabled,true);assert.equal(document.activeElement,upload);
+});
+test('benchmark comparison confirmation does not survive replacement or a synthetic sample',async t=>{
+ const {dom,panel}=setup(t,{goal:'gaming'}),pane=panel('gaming'),c=benchmarkControls(pane);
+ c.label.value='baseline';await supplyRun(dom,pane,measuredCSV(25));c.keep.click();
+ c.label.value='second';await supplyRun(dom,pane,measuredCSV(20));c.match.checked=true;c.match.dispatchEvent(new dom.window.Event('change'));assert.equal(c.download.disabled,false);
+ await supplyRun(dom,pane,measuredCSV(22));assert.equal(c.match.checked,false);assert.equal(c.download.disabled,true);
+ pane.querySelector('button').click();assert.match(c.result.textContent,/Synthetic demonstration data/);assert.equal(c.match.disabled,true);
+});
