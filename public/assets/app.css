@@ -318,3 +318,24 @@ input[type="checkbox"] { accent-color: var(--accent); flex-shrink: 0; width: 20p
 .comparison-row dd{overflow-wrap:anywhere;white-space:pre-wrap}
 .comparison-count{font-size:.85rem;color:var(--muted)}
 @media(max-width:600px){.comparison-row .tool-facts{grid-template-columns:1fr}.comparison-heading{align-items:flex-start;flex-direction:column;gap:4px}}
+
+/* Validation and high-contrast states stay visible without color alone. */
+.field-error{margin:.1rem 0 .8rem;font-size:.85rem;color:var(--bad)}
+.field-error::before{content:"Check: ";font-weight:700}
+.workbench [aria-invalid="true"]{border:2px solid var(--bad)}
+.workbench [aria-invalid="true"]:focus-visible{outline-color:var(--bad)}
+.comparison-row:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:600px){section[id],.block[id]{scroll-margin-top:10rem}}
+@media(forced-colors:active){
+ .workbench-tabs [role="tab"]{border:1px solid ButtonText}
+ .workbench-tabs [aria-selected="true"],.workbench-tabs [aria-selected="true"]:hover{
+  forced-color-adjust:none;background:Highlight;color:HighlightText;border:2px solid Highlight;
+ }
+ .workbench [aria-invalid="true"]{border:2px dashed CanvasText}
+ .field-error{color:CanvasText}
+ .workbench progress{forced-color-adjust:none;background:Canvas;color:Highlight;accent-color:Highlight}
+ .workbench progress::-webkit-progress-bar{background:Canvas;border:1px solid CanvasText}
+ .workbench progress::-webkit-progress-value{background:Highlight}
+ .workbench progress::-moz-progress-bar{background:Highlight}
+ :focus-visible,.comparison-row:focus-visible{outline:2px solid Highlight}
+}
