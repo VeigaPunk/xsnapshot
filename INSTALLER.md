@@ -67,3 +67,48 @@ are not a real machine capture. Before any release, record the authorized source
 commit, code-only package contents, checksum/provenance, distribution permission,
 and a reviewed Linux capture/import result. Never bundle the repository's
 existing workstation captures or personal inventory README into a generic release.
+
+
+## Verify executable bytes, not index hints
+
+A clean Git status alone is not proof that files match a commit: assume-unchanged
+and skip-worktree flags can hide modifications, and ignored files can shadow
+Python imports. Before any collection, the installer now independently compares
+both `bin/xsnapshot` and `lib/xsnapshot.py` with the regular Git blobs in the
+pinned commit. It bounds each source file to 1 MiB, opens paths through held
+non-symlink directory descriptors, rejects non-regular files, and executes the
+already-verified Python bytes rather than reopening a mutable worktree path.
+
+Python 3.10 or newer is checked before cloning. The bootstrap and collector entry
+point use `python3 -I -S`: no current-directory/PYTHONPATH/user-site injection and
+no automatic site initialization. The Bash wrapper is verified but not executed;
+the pinned standalone Python entry point receives the same `--root ... collect`
+arguments. Each future release must be reviewed for compatibility with this
+stdlib-only entry point. Existing manual wrapper invocations are outside this
+installer protection.
+
+Git verification disables hooks and fsmonitor, ignores caller Git routing/config
+overrides and replacement objects, and does not use user/system clone filters or
+templates. Clone transport is restricted to HTTPS at the fixed official URL.
+Subsequent object reads disable all Git transport protocols, including lazy
+fetch. These are process-local controls, not changes to saved Git configuration.
+The source checkout and ignored files are not cleaned, reset or repaired.
+
+Offline tests cover hidden modifications to both source files, ignored shadow
+modules, Python environment overrides, fsmonitor hooks, Git replacements/routing,
+symlink files/directories and FIFO replacement. They execute only an inert fixture
+collector and disable external Git transports. The actual collector source blob
+`158a4202225756183a9ff21e14c91446aaf206ef` from readiness commit
+`a89c52a3c47b074cfb568340206e614823fb3c26` was also checked with isolated `--help`:
+startup and argument parsing worked without creating a capture. That is not a
+real Linux capture or full isolated execution of its inventory commands.
+
+This is not a sandbox for a compromised host: Bash, Git, Python and installed
+standard-library code must be trusted. Inventory subprocesses still inherit the
+machine's configuration and need review. A real capture/import of the approved
+release remains mandatory before enabling the still-empty release pins.
+
+Primary references reviewed 2026-11-07:
+- https://git-scm.com/docs/git-update-index
+- https://docs.python.org/3/using/cmdline.html#cmdoption-I
+- https://docs.python.org/3/using/cmdline.html#cmdoption-S

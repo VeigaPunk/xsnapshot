@@ -32,8 +32,20 @@ fail() {
   exit 1
 }
 
+python3 -I -S -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' ||
+  fail "Python 3.10 or newer with isolated startup is required. Nothing was downloaded or collected."
+
+# Verification must not run local hooks, fsmonitor commands, replacement objects,
+# user-configured clone filters/templates, or environment-routed object stores.
+for key in ${!GIT_@}; do unset "$key"; done
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_NO_REPLACE_OBJECTS=1
+export GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=https GIT_NO_LAZY_FETCH=1
+safe_git() {
+  git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c init.templateDir= -c core.attributesFile=/dev/null "$@"
+}
+
 # Require a valid tag name, not an option, branch fallback or revision expression.
-git check-ref-format "refs/tags/${COLLECTOR_TAG}" >/dev/null 2>&1 ||
+safe_git check-ref-format "refs/tags/${COLLECTOR_TAG}" >/dev/null 2>&1 ||
   fail "Invalid collector release tag. Nothing was downloaded or executed."
 
 if [[ -L "${DEST}" ]]; then
@@ -43,72 +55,118 @@ elif [[ -d "${DEST}/.git" ]]; then
 elif [[ -e "${DEST}" ]]; then
   fail "Refusing to use ${DEST}: it exists and is not a git checkout. Set XSNAPSHOT_DIR to a new, nonexistent path."
 else
-  git clone --depth 1 --branch "${COLLECTOR_TAG}" -- "${REPO_URL}" "${DEST}"
+  safe_git clone --depth 1 --branch "${COLLECTOR_TAG}" -- "${REPO_URL}" "${DEST}"
 fi
 
 # Check command success separately: a failed status command must never mean clean.
-origin="$(git -C "${DEST}" remote get-url origin)" || fail "Cannot verify collector origin."
+origin="$(safe_git -C "${DEST}" remote get-url origin)" || fail "Cannot verify collector origin."
 [[ "${origin}" == "${REPO_URL}" ]] || fail "Collector origin differs from the official repository."
-head="$(git -C "${DEST}" rev-parse --verify HEAD)" || fail "Cannot verify collector commit."
+head="$(safe_git -C "${DEST}" rev-parse --verify HEAD)" || fail "Cannot verify collector commit."
 [[ "${head}" == "${COLLECTOR_COMMIT}" ]] || fail "Collector checkout does not match the pinned commit. Nothing was executed."
-tag_commit="$(git -C "${DEST}" rev-parse --verify "refs/tags/${COLLECTOR_TAG}^{commit}")" ||
+tag_commit="$(safe_git -C "${DEST}" rev-parse --verify "refs/tags/${COLLECTOR_TAG}^{commit}")" ||
   fail "Cannot verify collector release tag. Nothing was executed."
 [[ "${tag_commit}" == "${COLLECTOR_COMMIT}" ]] || fail "Collector tag does not match the pinned commit. Nothing was executed."
-status="$(git -C "${DEST}" status --porcelain --untracked-files=all)" || fail "Cannot verify collector worktree status. Nothing was executed."
+status="$(safe_git -C "${DEST}" status --porcelain --untracked-files=all)" || fail "Cannot verify collector worktree status. Nothing was executed."
 [[ -z "${status}" ]] || fail "Refusing to execute a dirty collector checkout. Preserve your changes and use a new XSNAPSHOT_DIR."
 
-# Keep generated captures outside verified source. Never modify .gitignore.
-# Resolve paths without creating or reading capture contents.
-STATE_DIR="$(python3 - "${DEST}" "${STATE_DIR}" "${SNAP_ID}" <<'PY'
-import sys
+# Verify actual bytes, not just Git's index flags. Run the stdlib collector from
+# those already-verified bytes in isolated Python without cwd/user/site imports.
+python3 -I -S - "${DEST}" "${COLLECTOR_COMMIT}" "${STATE_DIR}" "${SNAP_ID}" "${XSNAPSHOT_FORCE:-}" <<'PY'
+import os
 from pathlib import Path
+import stat
+import subprocess
+import sys
+
 source = Path(sys.argv[1]).expanduser().resolve()
-requested = Path(sys.argv[2]).expanduser()
+commit, requested, snapshot_id, force = sys.argv[2], Path(sys.argv[3]).expanduser(), sys.argv[4], sys.argv[5] == "1"
+MAX_SOURCE_BYTES = 1024 * 1024
+
+def fail(message):
+    raise SystemExit(message + " Nothing was collected or uploaded.")
+
+def git(*args):
+    env = {**os.environ, "GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1"}
+    result = subprocess.run(["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", str(source), *args], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if result.returncode:
+        fail("Cannot read pinned collector source objects.")
+    return result.stdout
+
+verified = {}
+for relative in ("bin/xsnapshot", "lib/xsnapshot.py"):
+    record = git("ls-tree", "-z", commit, "--", relative).rstrip(b"\0")
+    try:
+        metadata, path = record.split(b"\t", 1)
+        mode, kind, oid = metadata.decode("ascii").split(" ")
+        if path.decode() != relative or mode not in ("100644", "100755") or kind != "blob":
+            fail("Pinned collector entry is not a regular source file.")
+        size = int(git("cat-file", "-s", oid))
+    except (ValueError, UnicodeError):
+        fail("Pinned collector source entry is missing or malformed.")
+    if not 0 < size <= MAX_SOURCE_BYTES:
+        fail("Pinned collector source exceeds the supported size.")
+    expected = git("cat-file", "blob", oid)
+    parent = None
+    try:
+        # Resolve each path through held, non-symlink directory descriptors.
+        # O_NONBLOCK prevents a raced-in FIFO from hanging before fstat rejects it.
+        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        parent = os.open(source, flags)
+        parts = Path(relative).parts
+        for part in parts[:-1]:
+            child = os.open(part, flags, dir_fd=parent)
+            os.close(parent)
+            parent = child
+        fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+        with os.fdopen(fd, "rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if not stat.S_ISREG(opened.st_mode) or opened.st_size != size:
+                fail("Collector source bytes differ from the pinned commit.")
+            actual = stream.read(MAX_SOURCE_BYTES + 1)
+    except OSError:
+        fail("Refusing missing, unreadable or symlink collector source.")
+    finally:
+        if parent is not None:
+            os.close(parent)
+    if actual != expected:
+        fail("Collector source bytes differ from the pinned commit, even if Git reports clean.")
+    verified[relative] = actual
+
 state = requested.resolve()
 if state == source or state.is_relative_to(source) or source.is_relative_to(state):
-    raise SystemExit("Collector source and capture state must be separate directories.")
-for path in (requested, requested / "snapshots", requested / "snapshots" / sys.argv[3]):
+    fail("Collector source and capture state must be separate directories.")
+for path in (requested, requested / "snapshots", requested / "snapshots" / snapshot_id):
     if path.is_symlink():
-        raise SystemExit("Refusing a symlink capture-state destination.")
+        fail("Refusing a symlink capture-state destination.")
     if path.exists() and not path.is_dir():
-        raise SystemExit("Capture state must use directories, not files.")
-print(state)
+        fail("Capture state must use directories, not files.")
+snapshot = state / "snapshots" / snapshot_id
+
+def complete():
+    return all((snapshot / name).is_file() for name in ("data/snapshot.json", "REPORT.md", "ARTIFACTS.sha256"))
+
+if snapshot.exists() and not force:
+    if not complete():
+        fail("Today's snapshot is incomplete: " + str(snapshot) + ". Preserve it before deliberately recapturing with XSNAPSHOT_FORCE=1.")
+    print("Snapshot already exists:", snapshot)
+    print("Nothing was uploaded. Set XSNAPSHOT_FORCE=1 to recapture today.")
+    raise SystemExit(0)
+
+script = str(source / "lib/xsnapshot.py")
+sys.argv = [script, "--root", str(state), "collect"] + (["--force"] if force else [])
+os.chdir(source)
+os.umask(0o077)
+try:
+    exec(compile(verified["lib/xsnapshot.py"], script, "exec"), {"__name__": "__main__", "__file__": script, "__package__": None})
+except SystemExit as result:
+    if result.code not in (None, 0):
+        raise
+if not complete():
+    raise SystemExit("Collector did not produce a complete snapshot at " + str(snapshot) + ". Nothing was uploaded.")
+print("\nLocal snapshot:", snapshot)
+print("  data/snapshot.json   schema xsnapshot/v1\n  REPORT.md            capture manifest")
+print("Nothing was uploaded.")
+print("To preview for sharing, select the complete snapshot folder on https://xsnapshot.app.")
+print("Review REPORT.md, excluded material, and the privacy findings before explicitly publishing.")
+print("JSON-only imports are local previews and cannot be published.")
 PY
-)" || fail "Cannot verify capture-state location. Nothing was collected."
-snap_dir="${STATE_DIR}/snapshots/${SNAP_ID}"
-snapshot_complete() {
-  [[ -f "${snap_dir}/data/snapshot.json" && -f "${snap_dir}/REPORT.md" && -f "${snap_dir}/ARTIFACTS.sha256" ]]
-}
-if [[ -e "${snap_dir}" && "${XSNAPSHOT_FORCE:-}" != "1" ]]; then
-  if ! snapshot_complete; then
-    fail "Today's snapshot is incomplete: ${snap_dir}. Preserve it before deliberately recapturing with XSNAPSHOT_FORCE=1."
-  fi
-  echo "Snapshot already exists: ${snap_dir}"
-  echo "  ${snap_dir}/data/snapshot.json"
-  echo "  ${snap_dir}/REPORT.md"
-  echo "Nothing was uploaded. Set XSNAPSHOT_FORCE=1 to recapture today."
-  exit 0
-fi
-
-args=(--root "${STATE_DIR}" collect)
-if [[ "${XSNAPSHOT_FORCE:-}" == "1" ]]; then
-  args+=(--force)
-fi
-
-(
-  cd "${DEST}"
-  umask 077
-  bash ./bin/xsnapshot "${args[@]}"
-)
-
-snapshot_complete || fail "Collector did not produce a complete snapshot at ${snap_dir}. Nothing was uploaded."
-
-echo
-echo "Local snapshot: ${snap_dir}"
-echo "  data/snapshot.json   schema xsnapshot/v1"
-echo "  REPORT.md            capture manifest"
-echo "Nothing was uploaded."
-echo "To preview for sharing, select the complete snapshot folder on https://xsnapshot.app."
-echo "Review REPORT.md, excluded material, and the privacy findings before explicitly publishing."
-echo "JSON-only imports are local previews and cannot be published."
-

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, symlinkSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -18,6 +18,7 @@ function fixture(t, { annotated = false } = {}) {
   const repo = join(base, 'collector');
   const bin = join(base, 'tools');
   mkdirSync(join(repo, 'bin'), { recursive: true });
+  mkdirSync(join(repo, 'lib'));
   mkdirSync(bin);
   const env = { ...process.env, HOME: base, XDG_CONFIG_HOME: base,
     GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
@@ -33,16 +34,23 @@ function fixture(t, { annotated = false } = {}) {
   const git = (...args) => execFileSync(realGit, ['-C', repo, ...args], { env, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
   // Real collector tracks capture output. Do not hide generated files in this fixture.
   writeFileSync(join(repo, '.gitignore'), '# Synthetic source has no ignored capture path.\n');
-  writeFileSync(join(repo, 'bin/xsnapshot'), `#!/usr/bin/env bash
-set -eu
-[[ "$1" == --root ]] || exit 90
-state="$2"
-shift 2
-printf '%s\\n' "$*" >> "$TEST_LOG"
-mkdir -p "$state/snapshots/2020-01-02/data"
-printf '{}' > "$state/snapshots/2020-01-02/data/snapshot.json"
-printf 'Synthetic report' > "$state/snapshots/2020-01-02/REPORT.md"
-printf 'Synthetic seal' > "$state/snapshots/2020-01-02/ARTIFACTS.sha256"
+  writeFileSync(join(repo, 'bin/xsnapshot'), '#!/usr/bin/env bash\nexec python3 "$(dirname "$0")/../lib/xsnapshot.py" "$@"\n');
+  writeFileSync(join(repo, 'lib/xsnapshot.py'), `# Inert fixture. No machine inventory or network access.
+import json
+import os
+from pathlib import Path
+import sys
+if not sys.flags.isolated or not sys.flags.no_site:
+    raise SystemExit("Collector was not isolated")
+assert sys.argv[1] == "--root"
+state = Path(sys.argv[2])
+with open(os.environ["TEST_LOG"], "a") as log:
+    log.write(" ".join(sys.argv[3:]) + "\\n")
+snapshot = state / "snapshots" / "2020-01-02"
+(snapshot / "data").mkdir(parents=True, exist_ok=True)
+(snapshot / "data/snapshot.json").write_text(json.dumps({}))
+(snapshot / "REPORT.md").write_text("Synthetic report")
+(snapshot / "ARTIFACTS.sha256").write_text("Synthetic seal")
 `);
 
   git('init'); git('add', '.'); git('commit', '-m', 'Synthetic collector');
@@ -52,17 +60,21 @@ printf 'Synthetic seal' > "$state/snapshots/2020-01-02/ARTIFACTS.sha256"
   writeFileSync(join(bin, 'date'), '#!/bin/sh\nprintf "2020-01-02\\n"\n', { mode: 0o755 });
   writeFileSync(join(bin, 'git'), `#!/usr/bin/env bash
 set -eu
-if [[ "$1" == clone ]]; then
+command=""
+for arg in "$@"; do
+  if [[ "$arg" == clone || "$arg" == status ]]; then command="$arg"; fi
+done
+if [[ "$command" == clone ]]; then
   dest="\${@: -1}"
-  ${quote(realGit)} clone --quiet -- "$TEST_SOURCE" "$dest"
+  GIT_ALLOW_PROTOCOL=file ${quote(realGit)} -c core.hooksPath=/dev/null -c init.templateDir= clone --quiet -- "$TEST_SOURCE" "$dest"
   ${quote(realGit)} -C "$dest" remote set-url origin ${quote(official)}
 else
-  if [[ "\${TEST_FAIL_STATUS:-}" == 1 && "\${3:-}" == status ]]; then exit 73; fi
+  if [[ "\${TEST_FAIL_STATUS:-}" == 1 && "$command" == status ]]; then exit 73; fi
   exec ${quote(realGit)} "$@"
 fi
 `, { mode: 0o755 });
   const run = (extra = {}, script = source.replace('COLLECTOR_TAG=""', 'COLLECTOR_TAG="v-test"').replace('COLLECTOR_COMMIT=""', `COLLECTOR_COMMIT="${commit}"`)) =>
-    spawnSync('bash', [], { input: script, env: { ...env, ...extra }, cwd: base, encoding: 'utf8' });
+    spawnSync('bash', [], { input: script, env: { ...env, ...extra }, cwd: base, encoding: 'utf8', timeout: 5000 });
   const log = () => existsSync(env.TEST_LOG) ? readFileSync(env.TEST_LOG, 'utf8') : '';
   return { repo, base, git, run, log, env };
 }
@@ -168,4 +180,51 @@ test('state path may contain spaces and existing files are never replaced',t=>{
  assert.equal(existsSync(join(state,'snapshots/2020-01-02/REPORT.md')),true);
  const file=join(f.base,'state-file');writeFileSync(file,'keep');
  const result=f.run({XSNAPSHOT_STATE_DIR:file});assert.notEqual(result.status,0);assert.match(result.stderr,/directories, not files/);assert.equal(readFileSync(file,'utf8'),'keep');
+});
+
+
+for (const flag of ['--assume-unchanged','--skip-worktree']) for (const path of ['bin/xsnapshot','lib/xsnapshot.py']) test(`hidden ${flag} change to ${path} cannot pass source verification`,t=>{
+ const f=fixture(t);f.git('update-index',flag,path);writeFileSync(join(f.repo,path),readFileSync(join(f.repo,path),'utf8')+'\n# Hidden modification\n');
+ assert.equal(f.git('status','--porcelain','--untracked-files=all'),'');
+ refused(f,f.run(),/source bytes differ from the pinned commit/);
+});
+test('ignored Python shadow modules cannot execute through the collector import path',t=>{
+ const f=fixture(t),marker=join(f.base,'shadow-ran');
+ writeFileSync(join(f.repo,'.git/info/exclude'),'lib/json.py\nlib/sitecustomize.py\n');
+ const shadow=`import os\nfrom pathlib import Path\nPath(os.environ['TEST_SHADOW_MARKER']).write_text('unexpected execution')\nraise RuntimeError('shadow loaded')\n`;
+ for(const file of ['json.py','sitecustomize.py'])writeFileSync(join(f.repo,'lib',file),shadow);
+ assert.equal(f.git('status','--porcelain','--untracked-files=all'),'');
+ const result=f.run({TEST_SHADOW_MARKER:marker});assert.equal(result.status,0,result.stderr);assert.equal(f.log(),'collect\n');assert.equal(existsSync(marker),false);
+});
+test('Python path/home overrides do not affect verification or collector startup',t=>{
+ const f=fixture(t),extra=join(f.base,'python-shadow'),marker=join(f.base,'python-env-ran');mkdirSync(extra);
+ writeFileSync(join(extra,'sitecustomize.py'),`from pathlib import Path\nPath(${JSON.stringify(marker)}).write_text('unexpected startup')\n`);
+ const result=f.run({PYTHONPATH:extra,PYTHONHOME:join(f.base,'not-a-python-home')});assert.equal(result.status,0,result.stderr);assert.equal(f.log(),'collect\n');assert.equal(existsSync(marker),false);
+});
+test('repository fsmonitor commands are not run during source verification',t=>{
+ const f=fixture(t),hook=join(f.base,'fsmonitor'),marker=join(f.base,'fsmonitor-ran');
+ writeFileSync(hook,`#!/bin/sh\nprintf unexpected > ${quote(marker)}\nexit 1\n`,{mode:0o755});f.git('config','core.fsmonitor',hook);
+ const result=f.run();assert.equal(result.status,0,result.stderr);assert.equal(f.log(),'collect\n');assert.equal(existsSync(marker),false);
+});
+test('Git replacement objects cannot substitute another collector for the pinned source',t=>{
+ const f=fixture(t),original=f.git('rev-parse','HEAD');writeFileSync(join(f.repo,'lib/xsnapshot.py'),"raise SystemExit('replacement source ran')\n");f.git('add','.');f.git('commit','-m','Synthetic replacement');const replacement=f.git('rev-parse','HEAD');f.git('checkout',original);f.git('replace',original,replacement);
+ const result=f.run();assert.equal(result.status,0,result.stderr);assert.equal(f.log(),'collect\n');
+});
+test('caller Git routing/config overrides cannot select another object database',t=>{
+ const f=fixture(t),result=f.run({GIT_DIR:join(f.base,'wrong-git'),GIT_WORK_TREE:join(f.base,'wrong-tree'),GIT_CONFIG_PARAMETERS:'invalid config syntax',GIT_CONFIG_COUNT:'1',GIT_CONFIG_KEY_0:'core.bare',GIT_CONFIG_VALUE_0:'true'});
+ assert.equal(result.status,0,result.stderr);assert.equal(f.log(),'collect\n');
+});
+for (const directory of [false,true]) test(`hidden source ${directory?'directory':'file'} symlink is refused`,t=>{
+ const f=fixture(t);f.git('update-index','--skip-worktree','lib/xsnapshot.py');
+ const original=join(f.repo,directory?'lib':'lib/xsnapshot.py'),outside=join(f.base,'outside-source');renameSync(original,outside);symlinkSync(outside,original);
+ if(directory)writeFileSync(join(f.repo,'.git/info/exclude'),'lib\n');
+ assert.equal(f.git('status','--porcelain','--untracked-files=all'),'');refused(f,f.run(),/symlink collector source/);
+});
+test('a hidden FIFO source fails without waiting for a writer',t=>{
+ const f=fixture(t),path=join(f.repo,'lib/xsnapshot.py');f.git('update-index','--skip-worktree','lib/xsnapshot.py');rmSync(path);execFileSync('mkfifo',[path]);
+ const result=f.run();assert.equal(result.error,undefined);refused(f,result,/source bytes differ/);
+});
+test('unsupported isolated Python stops before cloning or source execution',t=>{
+ const f=fixture(t),destination=join(f.base,'not-cloned');writeFileSync(join(f.base,'tools/python3'),'#!/bin/sh\nexit 1\n',{mode:0o755});
+ refused(f,f.run({XSNAPSHOT_DIR:destination}),/Python 3.10 or newer/);assert.equal(existsSync(destination),false);
 });
