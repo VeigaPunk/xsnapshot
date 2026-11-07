@@ -36,3 +36,8 @@ test('model JSON size and sample bounds are enforced before reporting',()=>{
 test('model labels are bounded and control or bidi characters do not spoof display',()=>{
  const result=parse([benchmarkRow({model_type:'<img src=x>\n\u202etest'+ 'a'.repeat(400)})]).results[0];assert.ok(result.model.startsWith('<img src=x>  test'));assert.equal(result.model.length,256);
 });
+test('embedding workloads cannot be mislabeled as text-generation benchmarks',()=>{
+ assert.throws(()=>parse([benchmarkRow({embeddings:true})]),/Embedding-mode/);
+ assert.throws(()=>parse([benchmarkRow({embeddings:'false'})]),/Invalid embeddings/);
+ assert.equal(parse([benchmarkRow({embeddings:false})]).results[0].phase,'generation');
+});

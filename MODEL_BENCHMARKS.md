@@ -14,6 +14,7 @@ The imported labels and timings are unverified. The site cannot prove a benchmar
 
 - JSON array only, not JSONL, CSV or mixed console output. Maximum 2 MiB UTF-8, 256 test records, 1–1,000 timing repetitions per record, 200,000 JSON tokens and 12 nesting levels.
 - Positive safe-integer nanosecond timings and bounded token counts are required. Duplicate keys (including escaped equivalents), overflowing JSON numbers and malformed selected fields are rejected.
+- Declared embedding-mode tests are rejected rather than presented as text-generation results. Absent optional settings remain unknown.
 - If avg_ts or samples_ts exists, it must agree with timing-derived rates within max(0.00001, rate × 0.00003), allowing upstream text rounding without accepting meaningfully inconsistent results.
 - Retains only selected model/hardware labels, settings and aggregate timing statistics. Model paths, input filename, arbitrary fields and raw samples are not included in downloads. Labels are still user-supplied text; review them before sharing a report.
 - State stays in the tab. Clear or a newer selection invalidates pending reads; invalid replacements remove stale results. Download is an explicit local action.

@@ -38,6 +38,8 @@ export function parseModelBenchmark(text) {
  const results=data.map((row,index)=>{
   try{
    if(!object(row))throw Error('Each result must be an object.');
+   if(row.embeddings!==undefined&&typeof row.embeddings!=='boolean')throw Error('Invalid embeddings setting.');
+   if(row.embeddings===true)throw Error('Embedding-mode tests are not supported by the prompt/generation inspector.');
    const model=optionalText(row,'model_type');if(!model)throw Error('Missing model_type.');
    const promptTokens=integer(row,'n_prompt',{required:true}),generationTokens=integer(row,'n_gen',{required:true}),tokens=promptTokens+generationTokens;
    if(!tokens)throw Error('The test must process or generate tokens.');
