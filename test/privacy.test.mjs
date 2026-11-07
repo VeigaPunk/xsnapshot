@@ -14,6 +14,10 @@ const bad = [
   {notes:['x'.repeat(500001)+' Bearer exampletokenvalue123']},
   {notes:['\u0074oken=abcdefghijklmnop']},
   {'192.0.2.53':'value'}, {os:{version:'192.0.2.53'}},
+  {notes:['2001:db8:abcd:12::7']}, {notes:['2001:DB8:0:0:8:800:200C:417A']},
+  {network:{address:'fe80::abcd%enp4s0'}}, {notes:['https://[2001:db8::1]:8443/']},
+  {'2001:db8::1':'label'}, {artifacts:[{sha256:'2001:db8::1'}]},
+  {notes:['fd00:1234:5678:9abc::1/64']}, {notes:['::ffff:192.0.2.1']},
 ];
 for (const [i, patch] of bad.entries()) test(`privacy bypass ${i + 1} is blocked`, () => assert.equal(inspectPublishText(raw(patch)).ok,false));
 test('JSON duplicate and escaped duplicate keys fail closed', () => {
@@ -30,6 +34,7 @@ test('server privacy denial never touches R2 or echoes values',async()=>{
     const response=await onRequestPost({env,request:new Request('https://example.test/api/snapshots',{method:'POST',headers:{'content-type':'application/json'},body:raw(patch)})});
     assert.equal(response.status,400);
     const body=await response.text(); assert.ok(!body.includes('192.0.2.53')); assert.ok(!body.includes('abcdefghijklmnop'));
+    assert.ok(!body.includes('2001:')); assert.ok(!body.includes('fe80:')); assert.ok(!body.includes('fd00:'));
   }
   assert.equal(puts,0);
 });
@@ -52,3 +57,9 @@ test('server cancels streaming oversized body',async()=>{
 });
 for (const patch of [{notes:['{"api_key":"abcdefghijklmnop"}']},{notes:['"password": "abcd"']},{'machine-id':'1234567890123456'},{API_TOKEN:123456789012},{token:'<actual-secret-here>'}]) test(`short/quoted/structured secret ${JSON.stringify(patch).slice(0,45)}`,()=>assert.equal(inspectPublishText(raw(patch)).ok,false));
 test('numeric-heavy payload is bounded by token count',()=>assert.equal(inspectPublishText(raw({notes:Array(100000).fill(0)})).code,'too_complex'));
+
+test('JSON-escaped IPv6 separators cannot bypass the privacy gate',()=>{
+ const text=raw({notes:['2001:db8::1']}).replace('2001:db8::1','2001\\u003adb8\\u003a\\u003a1');
+ assert.equal(inspectPublishText(text).code,'privacy_blocked');
+});
+

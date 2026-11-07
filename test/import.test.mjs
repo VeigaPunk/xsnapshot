@@ -37,6 +37,12 @@ test('unsealed extra file blocks directory publish',async()=>{
 test('raw config identifiers block even with valid hashes',async()=>{
  const result=await importSnapshot(capture({config:'password=abcdefghijklmnop\naddress=192.0.2.53\n'})); assert.equal(result.verified,false); assert.ok(result.reasons.some(x=>x.includes('Identifier')));
 });
+test('raw IPv6 in a sealed local config also blocks publication',async()=>{
+ const result=await importSnapshot(capture({config:'listen=[fe80::abcd%enp4s0]:443\n'}));
+ assert.equal(result.verified,false);assert.ok(result.reasons.some(x=>x.includes('Identifier')));
+ // The local config body is scanned but remains absent from snapshot.json.
+ assert.ok(!result.text.includes('fe80::abcd'));
+});
 test('bad config metadata blocks',async()=>{
  const result=await importSnapshot(capture({modify:data=>{data.config_index[0].bytes=9;}})); assert.equal(result.verified,false);
 });
@@ -113,3 +119,4 @@ test('generated locale artifact still passes privacy, hash and seal checks', asy
  assert.equal(changed.verified, false);
  assert.ok(changed.reasons.some(reason => reason.includes('Seal mismatch')));
 });
+

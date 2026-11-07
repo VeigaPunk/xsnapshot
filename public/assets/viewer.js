@@ -14,6 +14,7 @@ const SCAN_LABELS = {
   uuid: "UUID",
   mac: "MAC address",
   ipv4: "IPv4 shape",
+  ipv6: "IPv6 address",
   "machine-id": "machine-id or boot-id",
   "machine-id-shape": "32-hex token",
   email: "email",
@@ -152,7 +153,7 @@ function summaryBlock(data, host, hw) {
 function scanBlock(scan) {
   const clean = scan.reviewCount === 0;
   const intro = clean
-    ? "No UUID, MAC, machine-id, email, bearer, private-key, or secret-assignment patterns in this JSON. Addresses should already be placeholders such as <ip>, <mac>, <uuid>, <email>, and <redacted>."
+    ? "No UUID, MAC, IP address, machine-id, email, bearer, private-key, or secret-assignment patterns in this JSON. Addresses should already be placeholders such as <ip>, <ipv6>, <mac>, <uuid>, <email>, and <redacted>."
     : "These matches block publishing. Correct the source capture, then import it again. There is no publish-anyway override.";
   const bits = [el("p", {}, [intro])];
   if (scan.infoCount) {
