@@ -172,3 +172,29 @@ test('missing delete token never sends a request', async t => {
  document.querySelector('.delete input[type="password"]').value=' ';ui.consent();ui.submit();assert.equal(calls,0);assert.match(document.querySelector('.delete .status').textContent,/Enter the delete token/);
 });
 
+
+
+test('file pickers reset before choosing, never during change or while publishing', async t => {
+ const ui = await browser(t, {fetch:()=>new Promise(()=>{})});
+ const picker = document.querySelector('[data-folder]');
+ let value = 'previous selection', writes = 0;
+ Object.defineProperty(picker, 'value', {configurable:true, get:()=>value, set:next=>{value=next;writes++;}});
+ picker.dispatchEvent(new ui.dom.window.Event('click'));
+ assert.equal(value, ''); assert.equal(writes, 1);
+ value = 'new selection'; ui.select('[data-folder]', capture());
+ await until(()=>document.querySelector('.publish'));
+ assert.equal(value, 'new selection'); assert.equal(writes, 1);
+ // Cancelling another chooser does not replace the reviewed capture. A later
+ // actual change creates a new review and does not reuse its consent.
+ ui.review(); picker.dispatchEvent(new ui.dom.window.Event('click'));
+ assert.equal(value, ''); assert.equal(writes, 2);
+ assert.equal(document.querySelector('.publish input').checked, true);
+ value = 'same selection'; ui.select('[data-folder]', capture());
+ await until(()=>document.querySelector('.publish'));
+ assert.equal(value, 'same selection'); assert.equal(writes, 2);
+ assert.equal(document.querySelector('.publish input').checked, false);
+ ui.review(); document.querySelector('.publish button').click();
+ await until(()=>picker.disabled);
+ picker.dispatchEvent(new ui.dom.window.Event('click'));
+ assert.equal(writes, 2);
+});

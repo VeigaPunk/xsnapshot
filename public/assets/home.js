@@ -36,11 +36,17 @@ if (drop && input && stage) {
       await load(files, turn, signal);
     } catch (error) { if (turn === generation) stage.replaceChildren(banner(error.message)); }
   });
-  for (const picker of [input, folder].filter(Boolean)) picker.addEventListener("change", () => {
-    if (publishing) return;
-    const files = [...picker.files]; picker.value = "";
-    if (files.length) { const { turn, signal } = beginImport(); load(files, turn, signal); }
-  });
+  for (const picker of [input, folder].filter(Boolean)) {
+    // Clear before opening the chooser so reselecting the same file still emits
+    // change. Clearing during change can interrupt WebKit's directory-input
+    // event completion. Keep the selected FileList intact until the next choice.
+    picker.addEventListener("click", () => { if (!publishing) picker.value = ""; });
+    picker.addEventListener("change", () => {
+      if (publishing) return;
+      const files = [...picker.files];
+      if (files.length) { const { turn, signal } = beginImport(); load(files, turn, signal); }
+    });
+  }
   sample?.addEventListener("click", async () => {
     if (publishing) return;
     const { turn, signal } = beginImport();
