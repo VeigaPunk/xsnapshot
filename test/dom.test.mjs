@@ -62,10 +62,14 @@ test('folder review stays local, inert, consent-gated, exact-byte and single-sub
  assert.equal(document.querySelector('.report-review b'),null);
  const publish=document.querySelector('.publish button');assert.equal(publish.disabled,true);
  ui.review();assert.equal(publish.disabled,false);publish.click();publish.click();
+ await until(()=>calls.length===1);
  assert.equal(calls.length,1);assert.equal(calls[0].url,'/api/snapshots');assert.equal(calls[0].options.body,expected);
  assert.equal(document.querySelector('[data-folder]').disabled,true);
- finish(response(receipt)); await until(()=>document.querySelector('.result-card'));
- assert.equal(sessionStorage.getItem(`xsnapshot:delete:${id}`),token);assert.equal(publish.disabled,true);
+ const prepared={id:calls[0].options.headers['x-snapshot-id'],delete_token:calls[0].options.headers['x-delete-token']};prepared.path='/s/'+prepared.id;prepared.delete_path='/api/snapshots/'+prepared.id;
+ assert.match(document.querySelector('.recovery-card').textContent,/not confirmation/);
+ assert.equal(sessionStorage.getItem(`xsnapshot:delete:${prepared.id}`),prepared.delete_token);
+ finish(response(prepared)); await until(()=>document.querySelector('.result-card'));
+ assert.equal(sessionStorage.getItem(`xsnapshot:delete:${prepared.id}`),prepared.delete_token);assert.equal(publish.disabled,true);
  assert.equal(document.querySelector('[data-folder]').disabled,false);
  ui.select('[data-file]',[new File([JSON.stringify(fixture)],'snapshot.json')]);
  await until(()=>document.querySelector('.publish h2')?.textContent==='Preview only');
@@ -87,13 +91,26 @@ for (const [name,reply] of [
  await ui.load();ui.review();const publish=document.querySelector('.publish button');publish.click();
  await until(()=>document.querySelector('.status').textContent.includes('uncertain'));
  publish.click();ui.review();publish.click();assert.equal(calls,1);assert.equal(publish.disabled,true);
- assert.equal(document.querySelector('.result-card'),null);assert.equal(sessionStorage.length,0);
+ assert.equal(document.querySelector('.result-card'),null);assert.equal(sessionStorage.length,1);assert.ok(document.querySelector('.recovery-card a'));assert.match(document.querySelector('.recovery-card code').textContent,/^[A-Za-z0-9_-]{43}$/);
 });
 
 test('explicit pre-write validation rejection allows a deliberate retry', async t => {
  let calls=0;const ui=await browser(t,{fetch:async()=>{calls++;return response({error:'privacy_blocked',message:'Correct the source capture.'},400);}});
  await ui.load();ui.review();const publish=document.querySelector('.publish button');publish.click();
  await until(()=>!publish.disabled);assert.equal(calls,1);assert.match(document.querySelector('.status').textContent,/Correct/);
+});
+
+test('a matching replay response confirms publication while a forged receipt does not',async t=>{
+ const ui=await browser(t,{fetch:async(url,options)=>{const id=options.headers['x-snapshot-id'],delete_token=options.headers['x-delete-token'];return response({id,delete_token,path:'/s/'+id,delete_path:'/api/snapshots/'+id,replayed:true},200);}});
+ await ui.load();ui.review();document.querySelector('.publish button').click();await until(()=>document.querySelector('.result-card'));assert.match(document.querySelector('.publish > .status').textContent,/Published/);
+});
+
+test('recovery download remains available after network loss even without session storage',async t=>{
+ const ui=await browser(t,{fetch:async()=>{throw Error('response lost');}});Object.defineProperty(globalThis,'sessionStorage',{value:{setItem(){throw Error('unavailable');}},configurable:true});
+ const blobs=[],names=[],oldCreate=URL.createObjectURL,oldRevoke=URL.revokeObjectURL;
+ URL.createObjectURL=blob=>{blobs.push(blob);return 'blob:synthetic';};URL.revokeObjectURL=()=>{};ui.dom.window.HTMLAnchorElement.prototype.click=function(){names.push(this.download);};t.after(()=>{URL.createObjectURL=oldCreate;URL.revokeObjectURL=oldRevoke;});
+ await ui.load();ui.review();document.querySelector('.publish button').click();await until(()=>document.querySelector('.publish > .status').textContent.includes('uncertain'));
+ const card=document.querySelector('.recovery-card');assert.match(card.textContent,/could not keep/);card.querySelector('button').click();const text=await blobs[0].text(),receipt=JSON.parse(text);assert.match(receipt.delete_token,/^[A-Za-z0-9_-]{43}$/);assert.equal(receipt.path,card.querySelector('a').getAttribute('href'));assert.match(names[0],/^xsnapshot-private-recovery-/);assert.ok(!text.includes('hardware'));assert.equal(document.querySelector('.result-card'),null);
 });
 
 test('new selection cancels an older import and stops remaining reads', async t => {
@@ -136,3 +153,4 @@ test('missing delete token never sends a request', async t => {
  let calls=0;const ui=await browser(t,{viewer:true,fetch:async()=>{calls++;}});
  document.querySelector('.delete input').value=' ';ui.submit();assert.equal(calls,0);assert.match(document.querySelector('.delete .status').textContent,/Enter the delete token/);
 });
+

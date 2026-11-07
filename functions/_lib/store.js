@@ -17,12 +17,14 @@ export function createToken() {
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/g, "");
 }
 
-export async function putSnapshot(bucket, id, text, data, token) {
+export async function putSnapshot(bucket, id, text, data, token, conditional = false) {
   const tokenSha = await sha256Hex(token);
-  await bucket.put(objectKey(id), text, {
+  return bucket.put(objectKey(id), text, {
+    ...(conditional ? { onlyIf: new Headers({ 'if-none-match': '*' }) } : {}),
     httpMetadata: { contentType: "application/json; charset=utf-8" },
     customMetadata: {
       token_sha256: tokenSha,
+      payload_sha256: await sha256Hex(text),
       schema: "xsnapshot/v1",
       snapshot_id: String(data.snapshot_id).slice(0, 128),
       created_at: new Date().toISOString(),
@@ -48,3 +50,4 @@ function timingSafeEqual(left, right) {
   for (let i = 0; i < left.length; i += 1) diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
   return diff === 0;
 }
+

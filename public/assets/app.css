@@ -395,3 +395,8 @@ input[type="checkbox"] { accent-color: var(--accent); flex-shrink: 0; width: 20p
 .model-benchmark-result:not(:empty) { padding: 1rem 1.2rem; border: 1px solid #40594f; border-radius: 8px; background: var(--bg-3); }
 .model-benchmark-result h5 { font-size: 1.05rem; margin: .5rem 0 1rem; overflow-wrap: anywhere; }
 
+.recovery-card { border: 1px solid #8c8060; border-radius: 8px; padding: 1rem; margin: 1rem 0; background: var(--bg-3); }
+.recovery-card summary { cursor: pointer; font-weight: 600; }
+.recovery-card code { overflow-wrap: anywhere; }
+.recovery-card > button { margin: .4rem .5rem .4rem 0; }
+
