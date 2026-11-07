@@ -2,6 +2,7 @@ import { inspectPublishText } from "./schema.js";
 import { importSnapshot, droppedFiles } from "./import.js";
 import { renderSnapshot } from "./viewer.js";
 import { createWorkbench } from "./workbench.js";
+import { createPublication, matchingPublication, publicationHeaders, recoveryText } from "./publication.js";
 
 const drop = document.querySelector("[data-drop]");
 const input = document.querySelector("[data-file]");
@@ -90,6 +91,7 @@ function publishPanel(imported, turn) {
   panel.append(reviewed.label, button, status, result);
   if (workbench) panel.append(workbench);
   let submitted = false;
+  let receipt;
   const sync = () => { button.disabled = submitted || publishing || turn !== generation || !verified || !gate.ok || !reviewed.input.checked; };
   reviewed.input.addEventListener("change", sync); sync();
   button.addEventListener("click", async () => {
@@ -98,7 +100,12 @@ function publishPanel(imported, turn) {
     for (const control of [input, folder, sample].filter(Boolean)) control.disabled = true;
     status.textContent = "Publishing your reviewed snapshot…";
     try {
-      const response = await fetch("/api/snapshots", { method: "POST", headers: { "content-type": "application/json" }, body: text });
+      if (!receipt) {
+        receipt = await createPublication();
+        const saved = remember(receipt.id,receipt.delete_token);
+        result.append(recoveryCard(receipt,saved));
+      }
+      const response = await fetch("/api/snapshots", { method: "POST", headers: publicationHeaders(receipt), body: text });
       const body = await response.json().catch(() => ({}));
       // Only the API’s pre-write validation responses are safe to retry. A 5xx may follow
       // a committed write or come from an intermediary after the write.
@@ -107,13 +114,21 @@ function publishPanel(imported, turn) {
         submitted = false;
         return;
       }
-      if (response.status !== 201) throw new Error("uncertain publish response");
-      if (typeof body?.id !== "string" || !/^[a-f0-9]{32}$/.test(body.id) || typeof body?.delete_token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(body.delete_token) || body.path !== `/s/${body.id}` || body.delete_path !== `/api/snapshots/${body.id}`) throw new Error("unexpected response");
+      if (response.status === 409 && body?.error === 'publication_conflict') {
+        status.textContent = 'Publication conflict. No existing snapshot was replaced. Keep this receipt and contact the site operator; do not reuse it for different bytes.';
+        return;
+      }
+      if (response.status !== 201 && !(response.status === 200 && body?.replayed === true)) throw new Error("uncertain publish response");
+      if (!matchingPublication(body,receipt)) throw new Error("unexpected response");
       status.textContent = "Published. Save your link and delete token below.";
-      remember(body.id, body.delete_token); result.append(published(body));
+      const recovery = result.querySelector('.recovery-card');
+      if (recovery) recovery.open = false;
+      result.append(published(body));
       workbench?.replaceWith(createWorkbench({data:gate.data,mode:"shared",id:body.id}));
     } catch {
-      status.textContent = "The publish outcome is uncertain. Do not retry automatically: the server may have stored it. No valid link or token was received.";
+      status.textContent = receipt
+        ? "The publish outcome is uncertain. Do not retry automatically. Your private recovery receipt below contains the prepared link and delete token, even if the response was lost. Open the link to check; a missing page does not prove a delayed request cannot finish."
+        : "Publication could not be prepared securely. Nothing was uploaded. Reload the page before trying again.";
       // No blind retries after a network failure: they may create orphaned objects.
     } finally {
       publishing = false;
@@ -122,6 +137,27 @@ function publishPanel(imported, turn) {
     }
   });
   return panel;
+}
+
+function recoveryCard(receipt,saved) {
+  const download=el('button',{type:'button',class:'ghost'},['Save private recovery receipt']);
+  const status=el('p',{class:'recovery-status',role:'status'});
+  const link=el('a',{href:receipt.path},[new URL(receipt.path,location.origin).href]);
+  const card=el('details',{class:'recovery-card',open:''},[
+    el('summary',{},['Private recovery receipt · prepared before upload']),
+    el('p',{},['Prepared destination, not confirmation of publication. Keep this receipt if the response is interrupted. Anyone with the delete token can remove the published copy. Do not share the receipt.']),
+    el('p',{class:'command-line'},[link]),
+    el('p',{},['Delete token: ',el('code',{},[receipt.delete_token])]),
+    el('p',{class:'muted'},[saved?'Delete token is also available in this tab until it closes.':'This browser could not keep the token in session storage. Save or copy this receipt before leaving.']),
+    download,smallButton('Copy recovery token',receipt.delete_token),status,
+  ]);
+  download.addEventListener('click',()=>{
+    let url;
+    try{url=URL.createObjectURL(new Blob([recoveryText(receipt,location.origin)],{type:'application/json'}));const a=el('a',{href:url,download:'xsnapshot-private-recovery-'+receipt.id+'.json'});card.append(a);a.click();a.remove();status.textContent='Private recovery download requested. Keep it somewhere safe, separate from the public snapshot JSON.';}
+    catch{status.textContent='Download could not start. Copy the prepared link and delete token instead.';}
+    finally{if(url)setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  });
+  return card;
 }
 
 function published(body) {
@@ -152,8 +188,10 @@ function published(body) {
 function remember(id, token) {
   try {
     sessionStorage.setItem(`xsnapshot:delete:${id}`, token);
+    return true;
   } catch {
     // The on-page token is the copy of record.
+    return false;
   }
 }
 
@@ -205,4 +243,5 @@ function el(tag, attrs, children) {
   }
   return node;
 }
+
 
