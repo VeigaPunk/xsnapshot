@@ -25,14 +25,26 @@ function fixture(t, { annotated = false } = {}) {
     GIT_AUTHOR_NAME: 'Fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
     GIT_COMMITTER_NAME: 'Fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
     GIT_AUTHOR_DATE: '2020-01-01T00:00:00Z', GIT_COMMITTER_DATE: '2020-01-01T00:00:00Z',
-    PATH: `${bin}:${process.env.PATH}`, XSNAPSHOT_DIR: repo, XSNAPSHOT_FORCE: '',
+    PATH: `${bin}:${process.env.PATH}`, XSNAPSHOT_DIR: repo, XSNAPSHOT_FORCE: '', XSNAPSHOT_STATE_DIR: join(base, 'state'),
     TEST_LOG: join(base, 'executions'), TEST_SOURCE: repo };
   for (const key of Object.keys(env)) {
     if (/^GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|CONFIG_COUNT|CONFIG_KEY_|CONFIG_VALUE_)/.test(key)) delete env[key];
   }
   const git = (...args) => execFileSync(realGit, ['-C', repo, ...args], { env, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
-  writeFileSync(join(repo, '.gitignore'), 'snapshots/\n');
-  writeFileSync(join(repo, 'bin/xsnapshot'), `#!/usr/bin/env bash\nset -eu\nprintf '%s\\n' "$*" >> "$TEST_LOG"\nmkdir -p snapshots/2020-01-02/data\nprintf '{}' > snapshots/2020-01-02/data/snapshot.json\nprintf 'Synthetic report' > snapshots/2020-01-02/REPORT.md\nprintf 'Synthetic seal' > snapshots/2020-01-02/ARTIFACTS.sha256\n`);
+  // Real collector tracks capture output. Do not hide generated files in this fixture.
+  writeFileSync(join(repo, '.gitignore'), '# Synthetic source has no ignored capture path.\n');
+  writeFileSync(join(repo, 'bin/xsnapshot'), `#!/usr/bin/env bash
+set -eu
+[[ "$1" == --root ]] || exit 90
+state="$2"
+shift 2
+printf '%s\\n' "$*" >> "$TEST_LOG"
+mkdir -p "$state/snapshots/2020-01-02/data"
+printf '{}' > "$state/snapshots/2020-01-02/data/snapshot.json"
+printf 'Synthetic report' > "$state/snapshots/2020-01-02/REPORT.md"
+printf 'Synthetic seal' > "$state/snapshots/2020-01-02/ARTIFACTS.sha256"
+`);
+
   git('init'); git('add', '.'); git('commit', '-m', 'Synthetic collector');
   git('remote', 'add', 'origin', official);
   git('tag', ...(annotated ? ['-a', '-m', 'Synthetic release'] : []), 'v-test');
@@ -112,7 +124,7 @@ test('git status failure cannot be mistaken for a clean worktree', t => {
   const f = fixture(t); refused(f, f.run({ TEST_FAIL_STATUS: '1' }), /Cannot verify collector worktree status/);
 });
 test('partial capture is not reported as a completed snapshot', t => {
-  const f = fixture(t); const data = join(f.repo, 'snapshots/2020-01-02/data');
+  const f = fixture(t); const data = join(f.env.XSNAPSHOT_STATE_DIR, 'snapshots/2020-01-02/data');
   mkdirSync(data, { recursive: true }); writeFileSync(join(data, 'snapshot.json'), '{}');
   refused(f, f.run(), /snapshot is incomplete/);
 });
@@ -130,4 +142,30 @@ test('new clone at a different commit is never executed', t => {
   const f = fixture(t);
   const script = source.replace('COLLECTOR_TAG=""', 'COLLECTOR_TAG="v-test"').replace('COLLECTOR_COMMIT=""', 'COLLECTOR_COMMIT="' + 'a'.repeat(40) + '"');
   refused(f, f.run({ XSNAPSHOT_DIR: join(f.base, 'wrong clone') }, script), /pinned commit/);
+});
+
+test('capture state leaves tracked source clean across first capture and recapture',t=>{
+ const f=fixture(t);assert.equal(f.run().status,0);assert.equal(f.git('status','--porcelain','--untracked-files=all'),'');
+ assert.equal(existsSync(join(f.repo,'snapshots')),false);
+ assert.equal(existsSync(join(f.env.XSNAPSHOT_STATE_DIR,'snapshots/2020-01-02/REPORT.md')),true);
+ assert.equal(f.run({XSNAPSHOT_FORCE:'1'}).status,0);
+ assert.equal(f.git('status','--porcelain','--untracked-files=all'),'');
+});
+test('source and state cannot overlap in either direction',t=>{
+ const f=fixture(t);
+ for(const state of [f.repo,join(f.repo,'state'),f.base])refused(f,f.run({XSNAPSHOT_STATE_DIR:state}),/separate directories/);
+});
+test('symlink state, snapshot container and dated capture are preserved',t=>{
+ const f=fixture(t),outside=join(f.base,'outside');mkdirSync(outside);
+ const state=f.env.XSNAPSHOT_STATE_DIR;
+ symlinkSync(outside,state);refused(f,f.run(),/symlink capture-state/);rmSync(state);
+ mkdirSync(state);symlinkSync(outside,join(state,'snapshots'));refused(f,f.run(),/symlink capture-state/);rmSync(join(state,'snapshots'));
+ mkdirSync(join(state,'snapshots'));symlinkSync(outside,join(state,'snapshots/2020-01-02'));
+ refused(f,f.run({XSNAPSHOT_FORCE:'1'}),/symlink capture-state/);assert.equal(existsSync(outside),true);
+});
+test('state path may contain spaces and existing files are never replaced',t=>{
+ const f=fixture(t),state=join(f.base,'state with spaces');assert.equal(f.run({XSNAPSHOT_STATE_DIR:state}).status,0);
+ assert.equal(existsSync(join(state,'snapshots/2020-01-02/REPORT.md')),true);
+ const file=join(f.base,'state-file');writeFileSync(file,'keep');
+ const result=f.run({XSNAPSHOT_STATE_DIR:file});assert.notEqual(result.status,0);assert.match(result.stderr,/directories, not files/);assert.equal(readFileSync(file,'utf8'),'keep');
 });
