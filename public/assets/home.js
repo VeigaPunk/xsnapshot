@@ -1,6 +1,7 @@
 import { inspectPublishText } from "./schema.js";
 import { importSnapshot, droppedFiles } from "./import.js";
 import { renderSnapshot } from "./viewer.js";
+import { createWorkbench } from "./workbench.js";
 
 const drop = document.querySelector("[data-drop]");
 const input = document.querySelector("[data-file]");
@@ -73,6 +74,7 @@ function publishPanel(imported, turn) {
   const button = el("button", { type: "button" }, ["Publish unlisted link"]);
   const status = el("p", { class: "status", role: "status" });
   const result = el("div", { class: "publish-result" });
+  const workbench = gate.ok ? createWorkbench({data:gate.data,mode:"local"}) : null;
   const panel = el("section", { class: "publish" }, [
     el("p", { class: "eyebrow" }, ["Local review → optional publish"]),
     el("h2", {}, [verified && gate.ok ? "Ready for your review" : "Preview only"]),
@@ -86,6 +88,7 @@ function publishPanel(imported, turn) {
   for (const reason of reasons) panel.append(banner(reason));
   if (verified) panel.append(el("p", { class: "verified-note" }, ["Selected file hashes, seal coverage, config metadata and package counts verified locally. This is not a substitute for running the collector’s own validate command or reviewing the capture."]));
   panel.append(reviewed.label, button, status, result);
+  if (workbench) panel.append(workbench);
   let submitted = false;
   const sync = () => { button.disabled = submitted || publishing || turn !== generation || !verified || !gate.ok || !reviewed.input.checked; };
   reviewed.input.addEventListener("change", sync); sync();
@@ -108,6 +111,7 @@ function publishPanel(imported, turn) {
       if (typeof body?.id !== "string" || !/^[a-f0-9]{32}$/.test(body.id) || typeof body?.delete_token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(body.delete_token) || body.path !== `/s/${body.id}` || body.delete_path !== `/api/snapshots/${body.id}`) throw new Error("unexpected response");
       status.textContent = "Published. Save your link and delete token below.";
       remember(body.id, body.delete_token); result.append(published(body));
+      workbench?.replaceWith(createWorkbench({data:gate.data,mode:"shared",id:body.id}));
     } catch {
       status.textContent = "The publish outcome is uncertain. Do not retry automatically: the server may have stored it. No valid link or token was received.";
       // No blind retries after a network failure: they may create orphaned objects.

@@ -120,19 +120,19 @@ test('delete is single-flight, clears its token and cannot replace a success', a
  const input=document.querySelector('.delete input'),button=document.querySelector('.delete button');
  assert.equal(input.value,token);ui.submit();ui.submit();assert.equal(calls.length,1);assert.equal(button.disabled,true);assert.equal(input.disabled,true);
  assert.equal(calls[0].options.headers.authorization,`Bearer ${token}`);
- finish(response({deleted:true},200));await until(()=>document.querySelector('.status').textContent.startsWith('Deleted.'));
+ finish(response({deleted:true},200));await until(()=>document.querySelector('.delete .status').textContent.startsWith('Deleted.'));
  ui.submit();assert.equal(calls.length,1);assert.equal(input.value,'');assert.equal(sessionStorage.length,0);assert.equal(button.disabled,true);
 });
 
 test('uncertain delete retains token for a safe retry; 404 confirms it is gone', async t => {
  let calls=0;const ui=await browser(t,{viewer:true,fetch:async()=>{if(++calls===1)throw Error('response lost');return response({error:'not_found'},404);}});
- ui.submit();await until(()=>document.querySelector('.status').textContent.includes('could not be confirmed'));
+ ui.submit();await until(()=>document.querySelector('.delete .status').textContent.includes('could not be confirmed'));
  assert.equal(document.querySelector('.delete input').value,token);assert.equal(document.querySelector('.delete button').disabled,false);
- ui.submit();await until(()=>document.querySelector('.status').textContent.includes('already unavailable'));
+ ui.submit();await until(()=>document.querySelector('.delete .status').textContent.includes('already unavailable'));
  assert.equal(calls,2);assert.equal(sessionStorage.length,0);assert.equal(document.querySelector('.delete button').disabled,true);
 });
 
 test('missing delete token never sends a request', async t => {
  let calls=0;const ui=await browser(t,{viewer:true,fetch:async()=>{calls++;}});
- document.querySelector('.delete input').value=' ';ui.submit();assert.equal(calls,0);assert.match(document.querySelector('.status').textContent,/Enter the delete token/);
+ document.querySelector('.delete input').value=' ';ui.submit();assert.equal(calls,0);assert.match(document.querySelector('.delete .status').textContent,/Enter the delete token/);
 });

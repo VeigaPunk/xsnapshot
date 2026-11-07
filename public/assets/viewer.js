@@ -1,4 +1,5 @@
 import { SCHEMA, scanSnapshot, validateSnapshot } from "./schema.js";
+import { createWorkbench } from "./workbench.js";
 
 const KNOWN_KEYS = new Set([
   "schema", "snapshot_id", "captured_at", "collector", "host", "os", "omarchy",
@@ -91,7 +92,9 @@ export async function boot(root) {
       root.append(note("The stored snapshot JSON could not be parsed."));
       return;
     }
-    renderSnapshot(root, data);
+    const rendered = renderSnapshot(root, data);
+    const shareId = location.pathname.match(/^\/s\/([0-9a-f]{32})$/)?.[1];
+    if (rendered.ok && shareId) root.prepend(createWorkbench({data,mode:"shared",id:shareId}));
     root.append(deletePanel());
     return;
   }
@@ -104,7 +107,9 @@ export async function boot(root) {
   try {
     const response = await fetch("/fixtures/sample-snapshot.json");
     if (!response.ok) throw new Error(String(response.status));
-    renderSnapshot(root, await response.json());
+    const data = await response.json();
+    renderSnapshot(root, data);
+    root.prepend(createWorkbench({data,mode:"sample"}));
   } catch {
     root.append(note("The sample fixture could not be loaded."));
   }

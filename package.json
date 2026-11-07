@@ -6,12 +6,15 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "wrangler pages dev --ip 127.0.0.1 --port 8788",
+    "dev": "node scripts/wrangler-local.mjs dev",
     "deploy": "wrangler pages deploy --project-name xsnapshot",
     "test": "node --test",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "build:functions": "node scripts/wrangler-local.mjs build",
+    "test:browser": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "1.56.1",
     "jsdom": "26.1.0",
     "wrangler": "^4.45.0"
   }

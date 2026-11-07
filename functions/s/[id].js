@@ -2,6 +2,7 @@ import { escapeForScriptJson, isSnapshotId } from "../../public/assets/schema.js
 import { deleteSnapshot } from "../_lib/snapshot-delete.js";
 import { json, requireBucket, routeId } from "../_lib/http.js";
 import { objectKey } from "../_lib/store.js";
+import { shareSummary } from "../_lib/share-summary.js";
 
 export async function onRequestGet(context) {
   const missing = requireBucket(context.env);
@@ -21,7 +22,7 @@ export async function onRequestGet(context) {
       message: "view.html is missing the snapshot marker.",
     }, 500);
   }
-  const html = shell.replace("<!--SNAPSHOT-->", embedded);
+  const html = shell.replace("<!--SNAPSHOT-->", () => shareSummary(raw, id) + embedded);
   return new Response(html, {
     status: 200,
     headers: {
@@ -30,6 +31,7 @@ export async function onRequestGet(context) {
       "x-content-type-options": "nosniff",
       "x-robots-tag": "noindex, nofollow",
       "referrer-policy": "no-referrer",
+      "link": `</api/snapshots/${id}>; rel="alternate"; type="application/json"`,
     },
   });
 }

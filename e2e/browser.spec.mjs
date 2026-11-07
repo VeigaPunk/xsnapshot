@@ -1,0 +1,49 @@
+import { test, expect } from '@playwright/test';
+import { readFile, mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+const hash=value=>createHash('sha256').update(value).digest('hex');
+async function capture() {
+ const folder=await mkdtemp(join(tmpdir(),'xsnapshot-browser-'));
+ const data=JSON.parse(await readFile('public/fixtures/sample-snapshot.json','utf8'));
+ const bodies=new Map([['REPORT.md','# Synthetic test report\nPrivacy: no personal machine was captured.'],['etc/example.conf','synthetic local file body']]);
+ data.artifacts=[...bodies].map(([path,text])=>({path,bytes:Buffer.byteLength(text),sha256:hash(text)}));
+ data.config_index=[{...data.artifacts[1],source:'/etc/example.conf',snapshot_sha256:data.artifacts[1].sha256,redactions:0}];data.privacy.config_files_captured=1;
+ const json=JSON.stringify(data,null,2)+'\n';bodies.set('data/snapshot.json',json);bodies.set('ARTIFACTS.sha256',[...bodies].map(([path,text])=>`${hash(text)}  ${path}`).join('\n')+'\n');
+ for(const [path,text]of bodies){await mkdir(join(folder,path,'..'),{recursive:true});await writeFile(join(folder,path),text);}
+ return {folder,json};
+}
+async function noOverflow(page) {expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);}
+
+test('landing and native tools render responsively without external requests',async({page},testInfo)=>{
+ const errors=[],external=[];page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:8788'))external.push(request.url());});
+ await page.goto('/');await expect(page.locator('h1')).toHaveText('Your setup, saved.Your next move, clearer.');await noOverflow(page);await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:testInfo.outputPath('landing.png'),fullPage:true});
+ await page.goto('/view.html?demo=1&goal=models');await expect(page.getByRole('tab',{name:'Local AI'})).toHaveAttribute('aria-selected','true');await expect(page.locator('.calculation-result')).toContainText('Within the chosen assumptions');
+ await page.getByLabel('Memory budget (GiB)').fill('2');await expect(page.locator('.calculation-result')).toContainText('Over the chosen memory budget');
+ await page.getByRole('tab',{name:'Local AI'}).focus();await page.keyboard.press('ArrowRight');await expect(page.getByRole('tab',{name:'Gaming'})).toBeFocused();
+ await page.getByLabel('Published game profile').selectOption('cp2077-high');await expect(page.locator('.game-reference')).toContainText('not your FPS');
+ await page.getByRole('button',{name:'Try synthetic frame-time sample'}).click();await expect(page.locator('.benchmark-result')).toContainText('Synthetic demonstration');await expect(page.locator('.benchmark-result')).toContainText('60.0');
+ await noOverflow(page);await page.screenshot({path:testInfo.outputPath('gaming.png'),fullPage:true});
+ await page.getByLabel('Choose frame-time CSV').setInputFiles({name:'frames.csv',mimeType:'text/csv',buffer:Buffer.from('frametime_ms\n'+Array(100).fill(25).join('\n'))});await expect(page.locator('.benchmark-result')).toContainText('Average FPS40.0');
+ await page.getByRole('tab',{name:'Rebuild',exact:true}).click();await expect(page.getByLabel('Rebuild checklist')).toHaveValue(/REBUILD CHECKLIST/);
+ const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Download checklist'}).click();const download=await downloadPromise;expect(download.suggestedFilename()).toBe('xsnapshot-rebuild-checklist.txt');
+ await noOverflow(page);expect(errors).toEqual([]);expect(external).toEqual([]);
+});
+
+test('folder review → publish → shared HTML/raw JSON → delete',async({page,request},testInfo)=>{
+ const {folder,json}=await capture();let id,token;
+ try {
+  await page.goto('/');await page.locator('[data-folder]').setInputFiles(folder);const publish=page.getByRole('button',{name:'Publish unlisted link'});await expect(publish).toBeDisabled();
+  await page.getByText('Read REPORT.md · local only',{exact:true}).click();await expect(page.locator('.report-review pre')).toContainText('no personal machine');
+  await page.getByRole('checkbox').check();await expect(publish).toBeEnabled();await publish.click();await expect(page.locator('.result-card')).toBeVisible();await expect(publish).toBeDisabled();
+  const path=await page.locator('.result-card a').getAttribute('href');id=path.split('/').pop();token=await page.locator('.result-card p.command-line code').textContent();
+  const raw=await request.get(`/api/snapshots/${id}`);expect(raw.status()).toBe(200);expect(await raw.text()).toBe(json);expect(await raw.text()).not.toContain('synthetic local file body');
+  const html=await request.get(path);expect(await html.text()).toContain('Machine-readable snapshot');expect(await html.text()).not.toContain(token);
+  await page.locator('.result-card a').click();await expect(page.locator('#specs')).toContainText('Example Eight-Core Processor');await expect(page.locator('.delete input')).toHaveValue(token);await noOverflow(page);await page.screenshot({path:testInfo.outputPath('shared.png'),fullPage:true});
+  await page.locator('.delete button').click();await expect(page.locator('.delete .status')).toContainText('Deleted.');expect((await request.get(path)).status()).toBe(404);expect((await request.get(`/api/snapshots/${id}`)).status()).toBe(404);
+  if(testInfo.project.name==='desktop'){const smoke=await promisify(execFile)(process.execPath,['scripts/smoke.mjs']);expect(smoke.stdout).toContain('smoke ok');console.log(smoke.stdout);}
+ } finally {if(id&&token)await request.delete(`/api/snapshots/${id}`,{headers:{authorization:`Bearer ${token}`}});await rm(folder,{recursive:true,force:true});}
+});

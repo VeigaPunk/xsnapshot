@@ -1,0 +1,95 @@
+import { REFERENCE_DATE, MODEL_REFERENCES, GAME_REFERENCES, hardwareProfile, estimateModel, gameMemoryChecks, snapshotChecks, rebuildPlan, parseFrameTimes, MAX_BENCHMARK_BYTES } from './insights.js';
+
+const TABS=[['optimize','Overview'],['models','Local AI'],['gaming','Gaming'],['troubleshoot','Troubleshoot'],['rebuild','Rebuild']];
+let sequence=0;
+export function createWorkbench({data,mode='local',id,goal=new URLSearchParams(location.search).get('goal')}={}) {
+ const key=`workbench-${++sequence}`,profile=hardwareProfile(data);
+ const card=node('section',{class:'workbench','aria-labelledby':`${key}-title`},[
+  node('p',{class:'eyebrow'},['THE SNAPSHOT WORKBENCH']),node('h2',{id:`${key}-title`},['Understand what this setup can do.']),
+  node('p',{},[mode==='sample'?'Synthetic example. Explore the tools without sharing personal files.':'Built-in tools run in your browser. Calculations and benchmark files stay in this tab.']),
+ ]);
+ const tabs=node('div',{class:'workbench-tabs',role:'tablist','aria-label':'Snapshot tools'}),body=node('div');
+ const panels=new Map([
+  ['optimize',overview(data,profile)],['models',models(profile,key)],['gaming',gaming(profile,key)],['troubleshoot',troubleshoot(data,key)],['rebuild',rebuild(data,key)],
+ ]);
+ TABS.forEach(([name,label],index)=>{
+  const button=node('button',{type:'button',role:'tab',id:`${key}-${name}`,'data-goal':name,'aria-controls':`${key}-${name}-panel`},[label]);
+  const pane=panels.get(name);pane.id=`${key}-${name}-panel`;pane.setAttribute('role','tabpanel');pane.setAttribute('aria-labelledby',button.id);pane.tabIndex=0;
+  button.addEventListener('click',()=>select(name));
+  button.addEventListener('keydown',event=>{let next;if(event.key==='ArrowRight')next=(index+1)%TABS.length;if(event.key==='ArrowLeft')next=(index+TABS.length-1)%TABS.length;if(event.key==='Home')next=0;if(event.key==='End')next=TABS.length-1;if(next!==undefined){event.preventDefault();select(TABS[next][0],true);}});
+  tabs.append(button);body.append(pane);
+ });
+ function select(name,focus=false){for(const tab of tabs.children){const active=tab.dataset.goal===name;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;if(active&&focus)tab.focus();panels.get(tab.dataset.goal).hidden=!active;}}
+ select(TABS.some(([name])=>name===goal)?goal:'optimize');
+ card.append(tabs,body);
+ if(mode==='shared'&&typeof id==='string'&&/^[a-f0-9]{32}$/.test(id))card.append(node('div',{class:'workbench-actions'},[node('a',{class:'button ghost',href:`/api/snapshots/${id}`,download:`xsnapshot-${id}.json`},['Download snapshot JSON']),node('a',{class:'text-link',href:`/api/snapshots/${id}`,target:'_blank',rel:'noopener noreferrer'},['Open raw JSON'])]));
+ if(mode==='sample')card.append(node('a',{class:'text-link',href:'/fixtures/sample-snapshot.json',download:'sample-snapshot.json'},['Download synthetic sample JSON']));
+ return card;
+}
+function overview(data,profile) {
+ const pane=node('div',{},[node('h3',{},['A record you can act on']),facts([['CPU',profile.cpu],['GPU',profile.gpu],['RAM',gib(profile.ramGiB)],['VRAM',gib(profile.vramGiB)],['OS',profile.os]])]);
+ for(const check of snapshotChecks(data))pane.append(node('article',{class:'insight'},[node('h4',{},[check.title]),node('p',{},[check.detail])]));
+ pane.append(note('These are transparent checks on recorded fields, not a live diagnosis or a performance score.'));
+ return pane;
+}
+function models(profile,key) {
+ const model=selectInput(`${key}-model`,MODEL_REFERENCES.map(item=>[item.id,item.name]));
+ const bits=selectInput(`${key}-bits`,[['4','4-bit'],['8','8-bit'],['16','16-bit']]);
+ const budget=numberInput(`${key}-budget`,profile.vramGiB??profile.ramGiB??'',.1,4096,.1);
+ const overhead=numberInput(`${key}-overhead`,2,0,1024,.25),kv=numberInput(`${key}-kv`,1,0,1024,.25);
+ const result=node('div',{class:'calculation-result',role:'status','aria-live':'polite'});
+ const pane=node('div',{},[node('h3',{},['Estimate model memory, here in the browser']),node('p',{},['Start with a documented model, then change the assumptions. This estimates memory only, not speed, quality or runtime compatibility.']),
+  node('div',{class:'tool-fields'},[field('Model reference',model),field('Weight precision',bits),field('Memory budget (GiB)',budget),field('Runtime / system reserve (GiB)',overhead),field('KV cache allowance (GiB)',kv)]),
+  note(`Budget starts from ${profile.vramGiB!==null?'recorded GPU VRAM':profile.ramGiB!==null?'recorded total system RAM':'no recorded value'}. Edit it for the device and free memory you will actually use. The 2 GiB reserve and 1 GiB KV allowance are editable assumptions, not measured requirements.`),result,
+  node('p',{class:'muted'},['Weights ≈ parameters × bits ÷ 8. Quantization metadata, mixed precision, context length, batch size, offload and runtime allocations can increase actual use. Being within this estimate does not establish that the model will run.']),
+  node('p',{},[external('How model memory estimation works','https://huggingface.co/docs/accelerate/usage_guides/model_size_estimator'),` · Reference cards checked ${REFERENCE_DATE}.`]),
+ ]);
+ const update=()=>{
+  const selected=MODEL_REFERENCES.find(item=>item.id===model.value);
+  try{const estimate=estimateModel({parameters:selected.parameters,bits:Number(bits.value),budgetGiB:budget.value===''?null:Number(budget.value),overheadGiB:overhead.value===''?NaN:Number(overhead.value),kvGiB:kv.value===''?NaN:Number(kv.value)});
+   result.replaceChildren(node('p',{class:'estimate-state'},[estimate.status==='unknown'?'Memory budget needed':estimate.status==='over-budget'?'Over the chosen memory budget':'Within the chosen assumptions']),facts([['Idealized weight size',gib(estimate.weightsGiB)],['With entered allowances',gib(estimate.totalGiB)],['Remaining budget',gib(estimate.headroomGiB)]]),node('p',{},[`${selected.parameters} billion parameters. `,external('Official model card',selected.source)]));
+  }catch(error){result.replaceChildren(note(error.message));}
+ };
+ for(const input of [model,bits,budget,overhead,kv])input.addEventListener('input',update);update();return pane;
+}
+function gaming(profile,key) {
+ const select=selectInput(`${key}-game`,GAME_REFERENCES.map(game=>[game.id,`${game.name} · ${game.tier}`]));
+ const reference=node('div',{class:'game-reference'}),benchmark=node('div',{class:'benchmark-result',role:'status','aria-live':'polite'});
+ const gameLabel=node('input',{id:`${key}-benchmark-label`,type:'text',maxlength:'200',placeholder:'Game, version, resolution, preset, RT and upscaling'});
+ const upload=node('input',{id:`${key}-benchmark`,type:'file',accept:'.csv,text/csv'}),sample=node('button',{type:'button',class:'ghost'},['Try synthetic frame-time sample']);
+ const pane=node('div',{},[node('h3',{},['Check requirements. Measure actual frames.']),field('Published game profile',select),reference,
+  note('Memory capacity checks do not rank CPUs or GPUs, verify driver support, or predict your FPS. These are two games with sourced profiles, not a complete or live game catalog.'),
+  node('p',{},[external('Linux / Proton and anti-cheat support','https://partner.steamgames.com/doc/steamhardware/proton?l=english'),' is a separate check from hardware capability.']),
+  node('h4',{},['Analyze a local benchmark CSV']),node('p',{},['Use one column named frametime_ms with 100–200,000 positive frame times in milliseconds (5 MiB maximum). No benchmark file is uploaded.']),
+  field('Benchmark context (kept in this tab)',gameLabel),field('Choose frame-time CSV',upload),sample,benchmark,
+  note('Average FPS = frames ÷ measured duration. 1% low = 1000 ÷ mean of the slowest 1% of frame times (rounded up). Other tools may use a different definition. Results describe the imported run only; they are not forecasts.'),
+ ]);
+ const updateReference=()=>{const game=GAME_REFERENCES.find(item=>item.id===select.value);reference.replaceChildren(node('h4',{},[`${game.name} · ${game.tier}`]),facts([['Publisher target',game.fps?`${game.fps} FPS on its reference configuration — not your FPS`:'No FPS target provided'],['Test target',game.settings],['Reference CPU',game.cpu],['Reference GPU',game.gpu],['OS / storage',`${game.os}; ${game.storageGB} GB free space`]]),...gameMemoryChecks(profile,game).map(check=>node('p',{class:'memory-check'},[`${check.label}: ${gib(check.actualGiB)} recorded; ${check.requiredGB===null?'no universal capacity threshold listed':`${check.requiredGB} GB publisher threshold`}. ${check.status==='capacity-met'?'Capacity threshold met.':check.status==='below-capacity'?'Below capacity threshold.':'Needs verification.'}`])),node('p',{},[external('Publisher source',game.source),` · checked ${REFERENCE_DATE}. FPS for this rig is not estimated.`]));};
+ select.addEventListener('change',updateReference);updateReference();
+ let generation=0;
+ const show=(text,synthetic)=>{const stats=parseFrameTimes(text);benchmark.replaceChildren(node('h4',{},[synthetic?'Synthetic demonstration — not a game result':'Imported run — source supplied by you']),node('p',{},[gameLabel.value||'No game/settings context entered']),facts([['Average FPS',stats.averageFps.toFixed(1)],['1% low FPS',stats.onePercentLow.toFixed(1)],['Frames',String(stats.frames)],['Measured duration',`${stats.durationSeconds.toFixed(2)} seconds`],['Slowest frame',`${stats.maxFrameMs.toFixed(2)} ms`]]));};
+ upload.addEventListener('change',async()=>{const turn=++generation,file=upload.files?.[0];upload.value='';if(!file)return;try{if(file.size>MAX_BENCHMARK_BYTES)throw Error('Benchmark CSV is limited to 5 MiB.');const text=await file.text();if(turn!==generation)return;show(text,false);}catch(error){if(turn===generation)benchmark.replaceChildren(note(error.message));}});
+ sample.addEventListener('click',()=>{generation++;show('frametime_ms\n'+Array(100).fill('16.6666666667').join('\n'),true);});
+ return pane;
+}
+function troubleshoot(data,key) {
+ const choices={boot:['Check the recorded boot loader, disk layout and kernel before changing boot entries.','Verify a recovery medium and a backup are available.','Compare the current boot error with this capture; never rewrite disks from inventory text.'],display:['Compare the recorded GPU, driver and desktop session with the current machine.','Reproduce the issue with one display/settings change at a time.','Record a known-good driver/kernel combination before upgrades.'],network:['Compare interface names, DNS and firewall state with the current machine.','Check physical/Wi-Fi connectivity and whether the problem affects one app or all traffic.','The snapshot intentionally redacts addresses; verify current network values locally.'],packages:['Use the package list as a historical reference, not a lockfile guaranteed to reinstall.','Check current package repositories and the package manager’s own logs.','Change one package group at a time and preserve a recovery path.']};
+ const input=selectInput(`${key}-symptom`,[['boot','Boot / startup'],['display','Display / graphics'],['network','Network'],['packages','Packages / updates']]);const result=node('ol');
+ const update=()=>result.replaceChildren(...choices[input.value].map(text=>node('li',{},[text])));input.addEventListener('change',update);update();
+ return node('div',{},[node('h3',{},['A safe starting checklist']),field('Problem area',input),result,note(`Recorded kernel: ${typeof data?.host?.kernel==='string'?data.host.kernel:'not recorded'}. These are preparation steps, not a diagnosis. No command is executed by this website.`)]);
+}
+function rebuild(data,key) {
+ const plan=rebuildPlan(data),area=node('textarea',{class:'rebuild-plan',id:`${key}-plan`,readonly:'',rows:'14',spellcheck:'false'});area.value=plan;
+ const copy=node('button',{type:'button'},['Copy rebuild checklist']),download=node('button',{type:'button',class:'ghost'},['Download checklist']),status=node('p',{class:'status',role:'status'});
+ copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(plan);status.textContent='Checklist copied. Review it before making changes.';}catch{area.focus();area.select();status.textContent='Clipboard unavailable. Select and copy the checklist manually.';}});
+ download.addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([plan],{type:'text/plain;charset=utf-8'}));const link=node('a',{href:url,download:'xsnapshot-rebuild-checklist.txt'});link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent='Checklist prepared for download.';});
+ return node('div',{},[node('h3',{},['Build a plan from the actual inventory']),note('Your package list and config index are included below. File bodies, user data and secrets must come from a separately verified backup. Nothing here is an executable script.'),field('Rebuild checklist',area),node('div',{class:'workbench-actions'},[copy,download]),status]);
+}
+function numberInput(id,value,min,max,step){const input=node('input',{id,type:'number',min,max,step});input.value=String(value);return input;}
+function selectInput(id,items){return node('select',{id},items.map(([value,label])=>node('option',{value},[label])));}
+function field(label,input){return node('div',{class:'tool-field'},[node('label',{for:input.id},[label]),input]);}
+function facts(rows){return node('dl',{class:'tool-facts'},rows.map(([label,value])=>node('div',{},[node('dt',{},[label]),node('dd',{},[value])])));}
+function note(text){return node('p',{class:'tool-note'},[text]);}
+function gib(value){return Number.isFinite(value)?`${value.toFixed(2)} GiB`:'Not recorded';}
+function external(label,href){return node('a',{href,target:'_blank',rel:'noopener noreferrer'},[label]);}
+function node(tag,attrs={},children=[]){const element=document.createElement(tag);for(const [key,value]of Object.entries(attrs))element.setAttribute(key,String(value));for(const child of children)element.append(child instanceof Node?child:document.createTextNode(String(child)));return element;}

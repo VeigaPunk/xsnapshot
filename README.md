@@ -6,6 +6,15 @@ Linux first. The collector lives in [VeigaPunk/xsnapshot-pc](https://github.com/
 
 No accounts, snapshot diffs, or fleet dashboard in this version.
 
+## Built-in workbench
+
+Open a local capture or the synthetic sample to use model-memory calculations,
+sourced game requirements, local frame-time CSV analysis, troubleshooting
+checklists and an inventory-based rebuild checklist. These tools run in the
+browser without a chatbot or external AI handoff. They show their assumptions
+and sources rather than inventing compatibility or FPS predictions. See
+[NATIVE_TOOLS.md](NATIVE_TOOLS.md) for the exact scope.
+
 ## Install the collector
 
 ```bash
@@ -31,7 +40,7 @@ The viewer renders the `xsnapshot/v1` fields the collector writes: host, OS, har
 Node 22 or newer.
 
 ```bash
-npm install
+npm ci
 npm test
 npm run dev
 ```
@@ -45,6 +54,8 @@ With the dev server running:
 ```bash
 npm run smoke
 ```
+
+For real-browser tests and screenshots, install Chromium with `npx playwright install chromium`, then run `npm run test:browser`. The runner starts local Pages itself. `npm run build:functions` compiles without starting the runtime. See [VERIFICATION.md](VERIFICATION.md) for actual results and limits.
 
 ## Deploy
 
@@ -79,7 +90,7 @@ Rejected publishes: invalid UTF-8/JSON, a BOM, schema other than `xsnapshot/v1`,
 
 ## Handoff
 
-`PLAN.md` is the v0 plan, the shipped-vs-contract gap list, and the open questions. `DEPLOY.md` is the go-live runbook — merge, deploy, and DNS all wait for Joao. `AGENTS.md` records agent rules for this repo.
+`PLAN.md` is the v0 plan, the shipped-vs-contract gap list, and the open questions. `DEPLOY.md` is the go-live runbook. The current user authorization permits merging verified work; production deployment and DNS remain separately gated. `AGENTS.md` records agent rules for this repo.
 
 ## License
 
