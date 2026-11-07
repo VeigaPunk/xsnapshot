@@ -16,3 +16,8 @@ This presentation-only follow-on builds on the M3 folder/privacy implementation.
 - An isolated jsdom simulation exercised: no upload during folder import; inert report markup; required human checkbox; one request on repeated publish; JSON-only publish payload; displayed/saved delete token; JSON-only input remains preview-only; uncertain network outcome cannot be blindly retried. All passed.
 
 The DOM simulation is not a browser engine or a visual layout check. Chromium could not start because sandbox socket creation was denied. No screenshot, viewport rendering, keyboard browser interaction, real drag-and-drop or Pages runtime smoke is claimed. Those checks remain required before go-live, together with the backend limits in IMPLEMENTATION.md.
+
+
+## Committed lifecycle regressions (2026-11-07)
+
+`test/dom.test.mjs` now keeps the local-only import, inert report, explicit consent, exact publish bytes and JSON-preview checks in the normal `npm test` suite. It additionally covers server/intermediary failure and malformed-receipt lockout, stale import/sample cancellation, repeated delete submission, token cleanup, and an uncertain delete followed by a 404 retry. The combined suite passes 83/83 tests. No visual redesign was made; real-browser and Pages runtime limits still apply.

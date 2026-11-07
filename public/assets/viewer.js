@@ -521,15 +521,23 @@ function deletePanel() {
   } catch {
     // sessionStorage can be unavailable.
   }
+  const button = el("button", { type: "submit" }, ["Delete snapshot"]);
+  let deleting = false;
+  let deleted = false;
   const form = el("form", { class: "delete" }, [
     el("h2", {}, ["Delete"]),
     el("p", { class: "muted" }, ["Anyone with the link can read this snapshot. The delete token is the only way to remove it."]),
     input,
-    el("button", { type: "submit" }, ["Delete snapshot"]),
+    button,
     status,
   ]);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (deleting || deleted) return;
+    if (!input.value.trim()) { status.textContent = "Enter the delete token first."; input.focus(); return; }
+    deleting = true;
+    button.disabled = true;
+    input.disabled = true;
     status.textContent = "Deleting…";
     try {
       const response = await fetch(`/api/snapshots/${id}`, {
@@ -537,14 +545,22 @@ function deletePanel() {
         headers: { authorization: `Bearer ${input.value.trim()}` },
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        status.textContent = body.message || "Delete failed.";
+      if (response.status !== 404 && (!response.ok || body?.deleted !== true)) {
+        status.textContent = typeof body?.message === "string" ? body.message : "Deletion could not be confirmed. You can retry with the same token.";
         return;
       }
-      status.textContent = "Deleted. This link will no longer resolve.";
+      deleted = true;
+      input.value = "";
+      status.textContent = response.status === 404
+        ? "This snapshot is already unavailable. This link no longer resolves."
+        : "Deleted. This link will no longer resolve.";
       try { sessionStorage.removeItem(`xsnapshot:delete:${id}`); } catch { /* ignore */ }
     } catch {
-      status.textContent = "The delete request did not complete.";
+      status.textContent = "Deletion could not be confirmed. The snapshot may already be gone; you can retry with the same token.";
+    } finally {
+      deleting = false;
+      button.disabled = deleted;
+      input.disabled = deleted;
     }
   });
   return form;

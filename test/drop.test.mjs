@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { droppedFiles, MAX_IMPORT_FILES, MAX_IMPORT_ENTRIES, MAX_IMPORT_DEPTH } from '../public/assets/import.js';
+
+const leaf = name => ({name, isFile:true, file(resolve) { resolve(new File(['x'], name)); }});
+const directory = (name, batches, onRead = () => {}) => ({
+ name, isDirectory:true,
+ createReader() { let index = 0; return {readEntries(resolve) { onRead(); resolve(batches[index++] || []); }}; },
+});
+
+test('directory drop reads all batches and preserves relative paths', async () => {
+ const files = await droppedFiles([directory('capture', [[leaf('REPORT.md')], [directory('data', [[leaf('snapshot.json')]])]])]);
+ assert.deepEqual(files.map(file => file.webkitRelativePath), ['capture/REPORT.md', 'capture/data/snapshot.json']);
+ assert.equal(new TextDecoder().decode(await files[1].arrayBuffer()), 'x');
+});
+test('exact file limit allows a following empty directory', async () => {
+ const files = await droppedFiles([directory('capture', [[...Array.from({length:MAX_IMPORT_FILES}, (_, i) => leaf(`${i}.txt`)), directory('empty', [])]])]);
+ assert.equal(files.length, MAX_IMPORT_FILES);
+});
+test('one extra file exceeds the file limit', async () => {
+ await assert.rejects(droppedFiles([directory('capture', [Array.from({length:MAX_IMPORT_FILES+1}, (_, i) => leaf(`${i}.txt`))])]), /at most 4096/);
+});
+test('empty directories have a separate finite traversal budget', async () => {
+ let visited = 0;
+ const entries = Array.from({length:MAX_IMPORT_ENTRIES+1}, (_, i) => directory(`empty-${i}`, [], () => visited++));
+ await assert.rejects(droppedFiles(entries), /8192 entries/);
+ assert.equal(visited, MAX_IMPORT_ENTRIES);
+});
+test('directory depth limit accepts the boundary and rejects the next level', async () => {
+ const nested = depth => { let item = leaf('file'); for (let i=0;i<depth;i++) item = directory(`d${i}`, [[item]]); return item; };
+ assert.equal((await droppedFiles([nested(MAX_IMPORT_DEPTH)])).length, 1);
+ await assert.rejects(droppedFiles([nested(MAX_IMPORT_DEPTH+1)]), /deeply nested/);
+});
+test('read errors are propagated', async () => {
+ const file = {name:'bad',isFile:true,file(resolve,reject) {reject(Error('permission denied'));}};
+ await assert.rejects(droppedFiles([file]), /permission denied/);
+ const dir = {name:'bad',isDirectory:true,createReader() {return {readEntries(resolve,reject) {reject(Error('unavailable'));}};}};
+ await assert.rejects(droppedFiles([dir]), /unavailable/);
+});
+test('cancelled directory traversal does not request the next batch', async () => {
+ const controller = new AbortController(); let reads = 0;
+ const entry = directory('capture', [[leaf('one')], [leaf('two')]], () => { reads++; controller.abort(); });
+ await assert.rejects(droppedFiles([entry], {signal:controller.signal}), {name:'AbortError'});
+ assert.equal(reads, 1);
+});

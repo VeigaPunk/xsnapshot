@@ -12,6 +12,7 @@
     "smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
+    "jsdom": "26.1.0",
     "wrangler": "^4.45.0"
   }
 }
