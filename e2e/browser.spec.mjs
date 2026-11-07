@@ -58,8 +58,9 @@ test('folder review → publish → shared HTML/raw JSON → delete',async({page
   const path=await page.locator('.result-card a').getAttribute('href');id=path.split('/').pop();token=await page.locator('.result-card p.command-line code').textContent();
   const raw=await request.get(`/api/snapshots/${id}`);expect(raw.status()).toBe(200);expect(await raw.text()).toBe(json);expect(await raw.text()).not.toContain('synthetic local file body');
   const html=await request.get(path);expect(await html.text()).toContain('Machine-readable snapshot');expect(await html.text()).not.toContain(token);
-  await page.locator('.result-card a').click();await expect(page.locator('#specs')).toContainText('Example Eight-Core Processor');await expect(page.locator('.delete input')).toHaveValue(token);await noOverflow(page);await page.screenshot({path:testInfo.outputPath('shared.png'),fullPage:true});
-  await page.locator('.delete button').click();await expect(page.locator('.delete .status')).toContainText('Deleted.');expect((await request.get(path)).status()).toBe(404);expect((await request.get(`/api/snapshots/${id}`)).status()).toBe(404);
+  await page.locator('.result-card a').click();await expect(page.locator('#specs')).toContainText('Example Eight-Core Processor');await expect(page.locator('.delete input[type="password"]')).toHaveValue(token);await noOverflow(page);await page.screenshot({path:testInfo.outputPath('shared.png'),fullPage:true});
+  await expect(page.locator('.delete button')).toBeDisabled();await page.locator('[data-delete-consent]').check();await page.locator('.delete button').click();await expect(page.locator('.delete .status')).toContainText('Deleted.');expect((await request.get(path)).status()).toBe(404);expect((await request.get(`/api/snapshots/${id}`)).status()).toBe(404);
   if(testInfo.project.name==='desktop'){const smoke=await promisify(execFile)(process.execPath,['scripts/smoke.mjs']);expect(smoke.stdout).toContain('smoke ok');console.log(smoke.stdout);}
  } finally {if(id&&token)await request.delete(`/api/snapshots/${id}`,{headers:{authorization:`Bearer ${token}`}});await rm(folder,{recursive:true,force:true});}
 });
+

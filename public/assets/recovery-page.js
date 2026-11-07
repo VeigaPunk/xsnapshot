@@ -1,4 +1,5 @@
 import { MAX_RECOVERY_BYTES, parseRecovery } from './recovery.js';
+import { deletionResult } from './deletion.js';
 
 export function mountRecovery(root) {
   const picker = root.querySelector('[data-recovery-file]');
@@ -77,18 +78,15 @@ export function mountRecovery(root) {
         const response = await fetch(saved.delete_path, { method: 'DELETE', headers: { authorization: 'Bearer ' + saved.delete_token }, credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' });
         const body = await response.json().catch(() => ({}));
         if (current !== turn) return;
-        if (response.status === 200 && body?.deleted === true && body?.id === saved.id) {
+        const outcome = deletionResult(response.status, body, saved.id);
+        deleteStatus.textContent = outcome.message;
+        if (outcome.deleted) {
           done = true;
-          deleteStatus.textContent = 'Deleted. The shared copy was removed. Never replay the original publish request. An already-sent publication could still finish later; keep the receipt if publication was interrupted.';
           try { sessionStorage.removeItem('xsnapshot:delete:' + saved.id); } catch { /* A blocked session store does not change the server result. */ }
-        } else if (response.status === 404 && body?.error === 'not_found') {
-          deleteStatus.textContent = 'Not found now. Keep the receipt if publication may still be in flight; a delayed request can finish later. Check again before discarding it.';
-        } else if (response.status === 401 && body?.error === 'unauthorized') {
-          deleteStatus.textContent = 'The site did not accept this delete token. Nothing was confirmed deleted. Keep the original receipt and contact the site operator.';
-        } else throw Error('unconfirmed deletion');
+        }
       } catch {
         if (current !== turn) return;
-        deleteStatus.textContent = 'Deletion could not be confirmed. Keep this receipt. Check availability or deliberately retry deletion; this page never republishes a snapshot.';
+        deleteStatus.textContent = deletionResult().message;
       } finally { if (current === turn) { deleting = false; consent.checked = false; sync(); } }
     });
     result.append(el('section', { class: 'recovery-loaded', 'aria-labelledby': 'receipt-title' }, [

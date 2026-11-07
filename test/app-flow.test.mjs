@@ -60,7 +60,9 @@ test('folder → privacy review → publish → native workbench → shared view
  assert.ok(document.querySelector('#specs').textContent.includes('Example Eight-Core Processor'));
  assert.ok(document.querySelector('.workbench a[download]').href.endsWith(`/api/snapshots/${id}`));
  assert.match(document.querySelector('.rebuild-plan').value,/REBUILD CHECKLIST/);
+ const deleteConsent=document.querySelector('[data-delete-consent]');deleteConsent.checked=true;deleteConsent.dispatchEvent(new dom.window.Event('change'));
  document.querySelector('.delete').dispatchEvent(new dom.window.Event('submit',{cancelable:true}));await until(()=>document.querySelector('.delete .status').textContent.startsWith('Deleted.'));
  assert.equal(objects.size,0);assert.equal(sessionStorage.length,0);assert.equal((await route(`/api/snapshots/${id}`)).status,404);assert.equal((await route(link)).status,404);
  assert.deepEqual(calls.filter(call=>call.method==='POST').map(call=>call.path),['/api/snapshots']);
 });
+

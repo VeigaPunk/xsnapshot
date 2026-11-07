@@ -41,3 +41,35 @@ Importing performs no request. The secret remains in page memory, not displayed,
 An invalid/new selection, Clear, or pagehide navigation discards the old page capability. Back/forward navigation does not restore the loaded receipt. Stale file reads and availability results cannot restore it or overwrite newer state. A delete in flight locks selection and Clear until its outcome is known; repeated clicks send one request. Uncertain, unauthorized and not-found outcomes retain the receipt and require renewed consent for another deletion. A missing object is described as unavailable now, never proof that an in-flight publication cannot finish. Successful deletion likewise does not establish a permanent tombstone. The user keeps their private download for that situation.
 
 Verification includes parser and DOM adversarial cases plus real Pages/R2 browser scenarios on desktop, 390px and 320px: open a receipt with empty session storage, reject a foreign origin, check without credentials, require deletion consent, simulate a committed deletion with a lost response, and safely recheck/delete without republishing. All fixtures are synthetic.
+
+## Consistent deletion from the shared page
+
+The shared viewer now uses the same response rules as receipt recovery. Deletion
+requires the checkbox and a deliberate submit even when the tab filled the token.
+A confirmed deletion is **200 plus deleted: true and the exact requested ID**.
+Only that result clears the input and tab's saved token. A 404 with not_found is
+"not found now", not proof that an interrupted publication is permanently
+cancelled. Unexpected/mismatched responses and unauthorized results retain the
+token. Every unsuccessful attempt requires fresh consent. Repeated submissions
+while in flight send only one request. No response-supplied message is rendered.
+
+Both browser deletion routes and browser publication omit ambient cookies,
+reject redirects and suppress referrers. The prepared destination is fixed, so a
+redirect is an uncertain outcome, not permission to forward snapshot bytes or a
+capability to another path. This also protects same-origin redirects, where CSP
+alone would not block the next request. If a write finished before a redirect or
+lost response, its receipt stays usable. The site does not automatically retry.
+Manual curl/third-party clients have their own transport policies.
+
+The shared page can continue displaying the already-loaded snapshot after its
+stored copy is deleted. Neither deletion nor no-store can erase copies saved by
+readers, the publisher's private receipt, or a publication request already in
+flight. The success message states these limits.
+
+Tests cover strict response classification and consent in the simulated DOM.
+Real local Pages/R2 browser scenarios cover cookie/referrer omission, rejected
+307 redirects with no forwarded request, mismatched IDs, a false 404, a committed
+delete with a lost response, renewed consent, and a synthetic delayed publication
+removed using the retained token. Only the test harness models that late write;
+the browser never sends a publication replay. The final UI is checked at all
+configured viewports/engines. No production requests or real captures are used.
