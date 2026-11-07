@@ -20,14 +20,21 @@ async function noOverflow(page) {expect(await page.evaluate(()=>document.documen
 
 test('landing and native tools render responsively without external requests',async({page},testInfo)=>{
  const errors=[],external=[];page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:8788'))external.push(request.url());});
- await page.goto('/');await expect(page.locator('h1')).toHaveText('Your setup, saved.Your next move, clearer.');await noOverflow(page);await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:testInfo.outputPath('landing.png'),fullPage:true});
+ await page.goto('/');await expect(page.locator('h1')).toHaveText('Your setup, saved.Your next move, clearer.');await noOverflow(page);await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.screenshot({path:testInfo.outputPath('landing.png'),fullPage:true});
  await page.goto('/view.html?demo=1&goal=models');await expect(page.getByRole('tab',{name:'Local AI'})).toHaveAttribute('aria-selected','true');await expect(page.locator('.calculation-result')).toContainText('Within the chosen assumptions');
+ await expect(page.locator('.model-row')).toHaveCount(6);
+ await page.getByLabel('Context per conversation').selectOption('32768');await expect(page.locator('.calculation-result')).toContainText('Calculated KV cache4.50 GiB');
+ await noOverflow(page);await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.screenshot({path:testInfo.outputPath('models.png'),fullPage:true});
  await page.getByLabel('Memory budget (GiB)').fill('2');await expect(page.locator('.calculation-result')).toContainText('Over the chosen memory budget');
  await page.getByRole('tab',{name:'Local AI'}).focus();await page.keyboard.press('ArrowRight');await expect(page.getByRole('tab',{name:'Gaming'})).toBeFocused();
  await page.getByLabel('Published game profile').selectOption('cp2077-high');await expect(page.locator('.game-reference')).toContainText('not your FPS');
  await page.getByRole('button',{name:'Try synthetic frame-time sample'}).click();await expect(page.locator('.benchmark-result')).toContainText('Synthetic demonstration');await expect(page.locator('.benchmark-result')).toContainText('60.0');
  await noOverflow(page);await page.screenshot({path:testInfo.outputPath('gaming.png'),fullPage:true});
  await page.getByLabel('Choose frame-time CSV').setInputFiles({name:'frames.csv',mimeType:'text/csv',buffer:Buffer.from('frametime_ms\n'+Array(100).fill(25).join('\n'))});await expect(page.locator('.benchmark-result')).toContainText('Average FPS40.0');
+ await page.getByLabel('Choose frame-time CSV').setInputFiles({name:'presentmon.csv',mimeType:'text/csv',buffer:Buffer.from('Application,ProcessID,SwapChainAddress,MsBetweenPresents\n'+Array(100).fill('synthetic,1,0xA,20').join('\n'))});await expect(page.locator('.benchmark-result')).toContainText('Average present rate (Hz)50.0');
+ await page.getByLabel('Benchmark context (kept in this tab)').fill('Synthetic run, 1080p, Low, no RT');await expect(page.locator('.benchmark-result')).toContainText('Synthetic run, 1080p');
+ const reportPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Download run report'}).click();const report=await reportPromise;expect(report.suggestedFilename()).toBe('xsnapshot-benchmark-report.json');const reportData=JSON.parse(await readFile(await report.path(),'utf8'));expect(reportData.analysis.metric).toBe('application-presents');expect(reportData.analysis.averageFps).toBe(50);expect(JSON.stringify(reportData)).not.toContain('0xA');
+ await noOverflow(page);await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.screenshot({path:testInfo.outputPath('benchmark.png'),fullPage:true});
  await page.getByRole('tab',{name:'Rebuild',exact:true}).click();await expect(page.getByLabel('Rebuild checklist')).toHaveValue(/REBUILD CHECKLIST/);
  const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Download checklist'}).click();const download=await downloadPromise;expect(download.suggestedFilename()).toBe('xsnapshot-rebuild-checklist.txt');
  await noOverflow(page);expect(errors).toEqual([]);expect(external).toEqual([]);

@@ -50,3 +50,24 @@ test('captured text is inert and only validated share IDs become raw links',t=>{
  const data=structuredClone(fixture);data.hardware.cpu.model='<img src=x onerror=alert(1)>';
  const {card}=setup(t,{data,mode:'shared',id:'../bad'});assert.equal(card.querySelector('img'),null);assert.match(card.textContent,/<img src=x/);assert.equal(card.querySelector('a[download]'),null);
 });
+
+test('model context controls recompute all six references and reject fractional concurrency',t=>{
+ const {dom,panel}=setup(t,{goal:'models'}),models=panel('models');
+ assert.equal(models.querySelectorAll('.model-row').length,6);
+ const context=models.querySelector('select[id$="-context"]');context.value='32768';context.dispatchEvent(new dom.window.Event('input'));
+ assert.match(models.querySelector('.calculation-result').textContent,/Calculated KV cache4.50 GiB/);
+ const concurrency=models.querySelector('input[id$="-sequences"]');concurrency.value='1.5';concurrency.dispatchEvent(new dom.window.Event('input'));
+ assert.match(models.textContent,/positive whole-number/);assert.equal(models.querySelectorAll('.model-row').length,0);
+});
+test('PresentMon UI uses present-rate labels, keeps context live and clears stale results on failure',async t=>{
+ const {dom,panel}=setup(t,{goal:'gaming'}),game=panel('gaming'),upload=game.querySelector('input[type=file]');
+ Object.defineProperty(upload,'files',{value:[{size:3000,text:async()=>'Application,ProcessID,SwapChainAddress,MsBetweenPresents\n'+Array(100).fill('game,1,0xA,20').join('\n')}],configurable:true});
+ upload.dispatchEvent(new dom.window.Event('change'));await Promise.resolve();await Promise.resolve();
+ assert.match(game.querySelector('.benchmark-result').textContent,/Average present rate \(Hz\)50.0/);
+ assert.match(game.querySelector('.benchmark-result').textContent,/not displayed FPS/);
+ const label=game.querySelector('input[type=text]');label.value='<img src=x> synthetic context';label.dispatchEvent(new dom.window.Event('input'));
+ assert.match(game.querySelector('.benchmark-result').textContent,/<img src=x> synthetic context/);assert.equal(game.querySelector('img'),null);
+ Object.defineProperty(upload,'files',{value:[{size:10,text:async()=>'broken'}],configurable:true});
+ upload.dispatchEvent(new dom.window.Event('change'));await Promise.resolve();await Promise.resolve();
+ label.dispatchEvent(new dom.window.Event('input'));assert.doesNotMatch(game.querySelector('.benchmark-result').textContent,/50.0/);
+});
