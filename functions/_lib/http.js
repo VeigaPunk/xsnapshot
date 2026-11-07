@@ -1,3 +1,4 @@
+import { securityHeaders } from "./security.js";
 import {
   MAX_BYTES,
   containsPrivateKey,
@@ -6,7 +7,7 @@ import {
 } from "../../public/assets/schema.js";
 
 export function json(body, status = 200, extra = {}) {
-  const headers = new Headers({
+  const headers = securityHeaders({
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
@@ -118,4 +119,5 @@ function tooLarge() {
     message: `A single snapshot request is limited to ${MAX_BYTES} bytes.`,
   }, 413);
 }
+
 
