@@ -150,6 +150,7 @@ function recoveryCard(receipt,saved) {
     el('p',{},['Delete token: ',el('code',{},[receipt.delete_token])]),
     el('p',{class:'muted'},[saved?'Delete token is also available in this tab until it closes.':'This browser could not keep the token in session storage. Save or copy this receipt before leaving.']),
     download,smallButton('Copy recovery token',receipt.delete_token),status,
+    el('p',{},['After closing this tab, open the saved receipt on the ',el('a',{href:'/recover.html',target:'_blank',rel:'noopener noreferrer'},['recovery page']),'.']),
   ]);
   download.addEventListener('click',()=>{
     let url;

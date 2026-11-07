@@ -400,3 +400,15 @@ input[type="checkbox"] { accent-color: var(--accent); flex-shrink: 0; width: 20p
 .recovery-card code { overflow-wrap: anywhere; }
 .recovery-card > button { margin: .4rem .5rem .4rem 0; }
 
+
+/* Private publication recovery is deliberately separate from snapshot import. */
+.recovery-page { max-width: 820px; padding-top: 4rem; padding-bottom: 4rem; }
+.recovery-page h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); line-height: 1.1; letter-spacing: -.04em; margin: 1rem 0; }
+.recovery-intro { margin: 2rem 0; padding: 1.3rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); }
+.recovery-page > .button, .recovery-page > button { margin: .3rem .5rem .3rem 0; }
+.recovery-loaded { margin-top: 2rem; padding: 1.5rem; border: 1px solid #8c8060; border-radius: 10px; background: var(--bg-3); }
+.recovery-loaded .command-line code { overflow-wrap: anywhere; }
+.recovery-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.recovery-delete { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.recovery-delete .check { margin: 1.5rem 0; }
+@media(max-width: 600px) { .recovery-page { padding-top: 2rem; } .recovery-loaded { padding: 1rem; } .recovery-page > .button, .recovery-page > button { width: 100%; margin-right: 0; } }

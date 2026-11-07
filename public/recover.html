@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Recover a published snapshot · xsnapshot</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+  <a class="skip" href="#recovery">Skip to recovery</a>
+  <header class="topbar"><a class="brand" href="/" aria-label="xsnapshot home"><span class="brand-mark" aria-hidden="true">x</span>xsnapshot<span class="brand-version">v0</span></a><nav aria-label="Recovery navigation"><a href="/#share">Open a snapshot</a></nav></header>
+  <main id="recovery" class="wrap recovery-page" tabindex="-1" data-recovery-page>
+    <div class="section-heading"><p class="eyebrow">Keep control of your shared copy</p><h1>Pick up where<br>publishing left off.</h1><p class="lead">Open the private recovery receipt you saved before publishing. Check the prepared link or remove the shared copy, even after the original tab has closed.</p></div>
+    <div class="recovery-intro"><span class="pill">Local first</span><p>Choosing a receipt does not upload it or contact the snapshot endpoint. It must belong to this exact site. This page never republishes your snapshot.</p><p class="muted">Treat the receipt like a key: anyone holding it can delete that snapshot. Keep it separate from the public snapshot JSON. This tool cannot recover a lost token.</p></div>
+    <label class="file button">Choose private recovery receipt<input data-recovery-file type="file" accept="application/json,.json" aria-describedby="recovery-help"></label>
+    <button data-recovery-clear type="button" class="ghost">Clear receipt</button>
+    <p id="recovery-help" class="fine">Use xsnapshot-private-recovery-….json, up to 8 KiB. The file stays local. No account needed.</p>
+    <p data-recovery-status class="status" role="status"></p>
+    <div data-recovery-result></div>
+    <noscript><p class="banner">Enable JavaScript to check a receipt locally. No file is sent by opening this page.</p></noscript>
+  </main>
+  <footer class="site-footer"><div class="wrap"><p>Unlisted does not mean private. Deleting the published copy cannot remove copies someone else saved.</p><a href="/">Return to xsnapshot</a></div></footer>
+  <script type="module" src="/assets/recovery-page.js"></script>
+</body>
+</html>

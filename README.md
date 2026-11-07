@@ -104,3 +104,5 @@ Rejected publishes: invalid UTF-8/JSON, a BOM, schema other than `xsnapshot/v1`,
 MIT. See [LICENSE](LICENSE).
 
 
+
+Saved private publishing receipts can be reopened on `/recover.html`. Import stays local; availability checks never send the token, and deletion requires a separate explicit confirmation. See `PUBLISH_RECOVERY.md` for validation, same-origin safeguards and interrupted-request limitations.

@@ -31,3 +31,13 @@ Primary conditional-write reference, reviewed 2026-11-07:
 https://developers.cloudflare.com/r2/api/workers/workers-api-reference/#conditional-operations
 
 Deploy Functions and browser assets together. Do not mix a new browser client with an old API that ignores the recovery headers. Keep logs free of authorization/delete-token headers and private receipts.
+
+## Reopen a saved receipt
+
+The home-page footer and prepared receipt link to `/recover.html`. The recovery page accepts only a bounded, flat `xsnapshot/private-recovery/v1` JSON receipt from the exact current origin. It rejects unknown or duplicate fields (including escaped duplicates), invalid paths and an ID that does not match the token hash. HTTPS is required except on localhost/loopback development origins. No URL from an imported receipt is used as a request destination. File warnings are not rendered.
+
+Importing performs no request. The secret remains in page memory, not displayed, inserted into URLs or persisted by this page. An explicit **Check availability** sends only HEAD to a derived same-origin API path. The API checks R2 metadata and returns no snapshot body or token. An explicit checkbox plus **Delete published snapshot** sends the token in an Authorization header. Both requests omit cookies, reject redirects and suppress referrers. No POST, automatic retry or publication replay exists on this page.
+
+An invalid/new selection, Clear, or pagehide navigation discards the old page capability. Back/forward navigation does not restore the loaded receipt. Stale file reads and availability results cannot restore it or overwrite newer state. A delete in flight locks selection and Clear until its outcome is known; repeated clicks send one request. Uncertain, unauthorized and not-found outcomes retain the receipt and require renewed consent for another deletion. A missing object is described as unavailable now, never proof that an in-flight publication cannot finish. Successful deletion likewise does not establish a permanent tombstone. The user keeps their private download for that situation.
+
+Verification includes parser and DOM adversarial cases plus real Pages/R2 browser scenarios on desktop, 390px and 320px: open a receipt with empty session storage, reject a foreign origin, check without credentials, require deletion consent, simulate a committed deletion with a lost response, and safely recheck/delete without republishing. All fixtures are synthetic.
