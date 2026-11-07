@@ -144,7 +144,7 @@ th, td { padding: .65rem .8rem; border-bottom: 1px solid var(--line); text-align
 th { background: var(--bg-2); color: var(--muted); font-weight: 500; }
 tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: #1b251d; }
-.filter, .delete input, .publish input[type="password"], .workbench select, .workbench input, .workbench textarea, .rebuild-plan { width: min(100%, 30rem); min-height: 44px; padding: .65rem .8rem; margin: .4rem 0 .8rem; background: var(--bg-3); color: var(--ink); border: 1px solid #637468; border-radius: 7px; font: inherit; }
+.filter, .delete input[type="password"], .publish input[type="password"], .workbench select, .workbench input, .workbench textarea, .rebuild-plan { width: min(100%, 30rem); min-height: 44px; padding: .65rem .8rem; margin: .4rem 0 .8rem; background: var(--bg-3); color: var(--ink); border: 1px solid #637468; border-radius: 7px; font: inherit; }
 ::placeholder { color: var(--muted); opacity: 1; }
 .disk { padding: .2rem 0; overflow-wrap: anywhere; }
 .tree { margin-bottom: .6rem; }

@@ -1,6 +1,7 @@
 import { createInventoryTable } from './inventory.js';
 import { SCHEMA, scanSnapshot, validateSnapshot } from "./schema.js";
 import { createWorkbench } from "./workbench.js";
+import { deletionResult } from "./deletion.js";
 
 const KNOWN_KEYS = new Set([
   "schema", "snapshot_id", "captured_at", "collector", "host", "os", "omarchy",
@@ -511,62 +512,57 @@ function deletePanel() {
   if (!match) return el("span");
   const id = match[1];
   const input = el("input", {
-    type: "password",
-    autocomplete: "off",
-    spellcheck: "false",
-    "aria-label": "Delete token",
-    placeholder: "Delete token",
+    type: "password", autocomplete: "off", spellcheck: "false",
+    "aria-label": "Delete token", placeholder: "Delete token",
   });
-  const status = el("p", { class: "status", role: "status" }, [""]);
+  const status = el("p", { class: "status", role: "status" });
   try {
     const saved = sessionStorage.getItem(`xsnapshot:delete:${id}`);
     if (saved) {
       input.value = saved;
-      status.textContent = "Token filled from this browser tab. It is not stored on the server.";
+      status.textContent = "Token filled from this browser tab. The raw token is not stored on the server.";
     }
-  } catch {
-    // sessionStorage can be unavailable.
-  }
-  const button = el("button", { type: "submit" }, ["Delete snapshot"]);
+  } catch { /* sessionStorage can be unavailable. */ }
+  const consent = el("input", { type: "checkbox", "data-delete-consent": "" });
+  const button = el("button", { type: "submit", disabled: "" }, ["Delete snapshot"]);
   let deleting = false;
   let deleted = false;
   const form = el("form", { class: "delete" }, [
-    el("h2", {}, ["Delete"]),
-    el("p", { class: "muted" }, ["Anyone with the link can read this snapshot. The delete token is the only way to remove it."]),
+    el("h2", {}, ["Remove the shared copy"]),
+    el("p", { class: "muted" }, ["Anyone with the link can read this snapshot. Deleting removes the stored JSON and shared page, not copies others saved or your local files. Keep your private recovery receipt if publication was interrupted."]),
     input,
-    button,
-    status,
+    el("label", { class: "check" }, [consent, " I want to delete this published snapshot."]),
+    button, status,
+    el("p", { class: "muted" }, ["Have a saved receipt? Use the ", el("a", { href: "/recover.html" }, ["recovery page"]), " to check or remove its prepared link."]),
   ]);
-  form.addEventListener("submit", async (event) => {
+  const sync = () => {
+    button.disabled = deleting || deleted || !consent.checked;
+    input.disabled = deleting || deleted;
+    consent.disabled = deleting || deleted;
+  };
+  consent.addEventListener("change", sync);
+  form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (deleting || deleted) return;
+    if (deleting || deleted || !consent.checked) return;
     if (!input.value.trim()) { status.textContent = "Enter the delete token first."; input.focus(); return; }
-    deleting = true;
-    button.disabled = true;
-    input.disabled = true;
-    status.textContent = "Deleting…";
+    deleting = true; sync();
+    status.textContent = "Deleting from this site. Keep this page open until the result is known…";
     try {
       const response = await fetch(`/api/snapshots/${id}`, {
-        method: "DELETE",
-        headers: { authorization: `Bearer ${input.value.trim()}` },
+        method: "DELETE", headers: { authorization: `Bearer ${input.value.trim()}` },
+        credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
       });
       const body = await response.json().catch(() => ({}));
-      if (response.status !== 404 && (!response.ok || body?.deleted !== true)) {
-        status.textContent = typeof body?.message === "string" ? body.message : "Deletion could not be confirmed. You can retry with the same token.";
-        return;
+      const outcome = deletionResult(response.status, body, id);
+      status.textContent = outcome.message;
+      if (outcome.deleted) {
+        deleted = true; input.value = "";
+        try { sessionStorage.removeItem(`xsnapshot:delete:${id}`); } catch { /* ignore */ }
       }
-      deleted = true;
-      input.value = "";
-      status.textContent = response.status === 404
-        ? "This snapshot is already unavailable. This link no longer resolves."
-        : "Deleted. This link will no longer resolve.";
-      try { sessionStorage.removeItem(`xsnapshot:delete:${id}`); } catch { /* ignore */ }
     } catch {
-      status.textContent = "Deletion could not be confirmed. The snapshot may already be gone; you can retry with the same token.";
+      status.textContent = deletionResult().message;
     } finally {
-      deleting = false;
-      button.disabled = deleted;
-      input.disabled = deleted;
+      deleting = false; consent.checked = false; sync();
     }
   });
   return form;
@@ -690,4 +686,5 @@ function append(node, children) {
     else node.append(document.createTextNode(String(child)));
   }
 }
+
 

@@ -105,7 +105,7 @@ function publishPanel(imported, turn) {
         const saved = remember(receipt.id,receipt.delete_token);
         result.append(recoveryCard(receipt,saved));
       }
-      const response = await fetch("/api/snapshots", { method: "POST", headers: publicationHeaders(receipt), body: text });
+      const response = await fetch("/api/snapshots", { method: "POST", headers: publicationHeaders(receipt), body: text, credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" });
       const body = await response.json().catch(() => ({}));
       // Only the API’s pre-write validation responses are safe to retry. A 5xx may follow
       // a committed write or come from an intermediary after the write.

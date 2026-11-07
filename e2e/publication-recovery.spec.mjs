@@ -26,8 +26,8 @@ test('lost publish response keeps a private receipt that can recover and delete 
   const headers={'content-type':'application/json','x-snapshot-id':receipt.id,'x-delete-token':receipt.delete_token};
   const replay=await request.post('/api/snapshots',{headers,data:json});expect(replay.status()).toBe(200);expect((await replay.json()).replayed).toBe(true);
   const conflict=await request.post('/api/snapshots',{headers,data:json+'\n'});expect(conflict.status()).toBe(409);expect(await (await request.get(receipt.delete_path)).text()).toBe(json);
-  await card.locator('a').first().click();await expect(page.locator('.delete input')).toHaveValue(receipt.delete_token);await expect(page.locator('#specs')).toContainText('Example Eight-Core Processor');
-  await page.locator('.delete button').click();await expect(page.locator('.delete .status')).toContainText('Deleted.');expect((await request.get(receipt.path)).status()).toBe(404);
+  await card.locator('a').first().click();await expect(page.locator('.delete input[type="password"]')).toHaveValue(receipt.delete_token);await expect(page.locator('#specs')).toContainText('Example Eight-Core Processor');
+  await expect(page.locator('.delete button')).toBeDisabled();await page.locator('[data-delete-consent]').check();await page.locator('.delete button').click();await expect(page.locator('.delete .status')).toContainText('Deleted.');expect((await request.get(receipt.path)).status()).toBe(404);
   const reclaim=await request.post('/api/snapshots',{headers:{...headers,'x-delete-token':randomBytes(32).toString('base64url')},data:json});expect(reclaim.status()).toBe(400);expect((await request.get(receipt.delete_path)).status()).toBe(404);
   expect(posts).toBe(1);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }finally{if(receipt)await request.delete(receipt.delete_path,{headers:{authorization:'Bearer '+receipt.delete_token}});await rm(folder,{recursive:true,force:true});}

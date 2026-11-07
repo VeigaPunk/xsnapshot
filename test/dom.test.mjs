@@ -49,7 +49,8 @@ async function browser(t, {viewer=false, fetch=async()=>{throw Error('unexpected
   sessionStorage.setItem(`xsnapshot:delete:${id}`, token);
   await (await import('../public/assets/viewer.js')).boot(root);
  }
- return {dom,select,review,load:async()=>{select('[data-folder]',capture());await until(()=>document.querySelector('.publish'));},submit:()=>document.querySelector('.delete').dispatchEvent(new dom.window.Event('submit',{cancelable:true}))};
+ const consent=()=>{const c=document.querySelector('[data-delete-consent]');c.checked=true;c.dispatchEvent(new dom.window.Event('change'));};
+ return {dom,select,review,consent,load:async()=>{select('[data-folder]',capture());await until(()=>document.querySelector('.publish'));},submit:()=>document.querySelector('.delete').dispatchEvent(new dom.window.Event('submit',{cancelable:true}))};
 }
 
 test('folder review stays local, inert, consent-gated, exact-byte and single-submit', async t => {
@@ -64,6 +65,7 @@ test('folder review stays local, inert, consent-gated, exact-byte and single-sub
  ui.review();assert.equal(publish.disabled,false);publish.click();publish.click();
  await until(()=>calls.length===1);
  assert.equal(calls.length,1);assert.equal(calls[0].url,'/api/snapshots');assert.equal(calls[0].options.body,expected);
+ for(const [key,value]of Object.entries({redirect:'error',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'}))assert.equal(calls[0].options[key],value);
  assert.equal(document.querySelector('[data-folder]').disabled,true);
  const prepared={id:calls[0].options.headers['x-snapshot-id'],delete_token:calls[0].options.headers['x-delete-token']};prepared.path='/s/'+prepared.id;prepared.delete_path='/api/snapshots/'+prepared.id;
  assert.match(document.querySelector('.recovery-card').textContent,/not confirmation/);
@@ -134,23 +136,39 @@ test('new import aborts a pending sample fetch and keeps the newer preview', asy
 test('delete is single-flight, clears its token and cannot replace a success', async t => {
  const calls=[];let finish;
  const ui=await browser(t,{viewer:true,fetch:(url,options)=>{calls.push({url,options});return new Promise(resolve=>{finish=resolve;});}});
- const input=document.querySelector('.delete input'),button=document.querySelector('.delete button');
- assert.equal(input.value,token);ui.submit();ui.submit();assert.equal(calls.length,1);assert.equal(button.disabled,true);assert.equal(input.disabled,true);
+ const input=document.querySelector('.delete input[type="password"]'),button=document.querySelector('.delete button');
+ assert.equal(input.value,token);ui.submit();assert.equal(calls.length,0);ui.consent();ui.submit();ui.submit();assert.equal(calls.length,1);assert.equal(button.disabled,true);assert.equal(input.disabled,true);
  assert.equal(calls[0].options.headers.authorization,`Bearer ${token}`);
- finish(response({deleted:true},200));await until(()=>document.querySelector('.delete .status').textContent.startsWith('Deleted.'));
+ for(const [key,value]of Object.entries({redirect:'error',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'}))assert.equal(calls[0].options[key],value);
+ finish(response({deleted:true,id},200));await until(()=>document.querySelector('.delete .status').textContent.startsWith('Deleted.'));
  ui.submit();assert.equal(calls.length,1);assert.equal(input.value,'');assert.equal(sessionStorage.length,0);assert.equal(button.disabled,true);
 });
 
-test('uncertain delete retains token for a safe retry; 404 confirms it is gone', async t => {
+test('uncertain and missing deletes keep the token and require renewed consent', async t => {
  let calls=0;const ui=await browser(t,{viewer:true,fetch:async()=>{if(++calls===1)throw Error('response lost');return response({error:'not_found'},404);}});
- ui.submit();await until(()=>document.querySelector('.delete .status').textContent.includes('could not be confirmed'));
- assert.equal(document.querySelector('.delete input').value,token);assert.equal(document.querySelector('.delete button').disabled,false);
- ui.submit();await until(()=>document.querySelector('.delete .status').textContent.includes('already unavailable'));
- assert.equal(calls,2);assert.equal(sessionStorage.length,0);assert.equal(document.querySelector('.delete button').disabled,true);
+ ui.consent();ui.submit();await until(()=>document.querySelector('.delete .status').textContent.includes('could not be confirmed'));
+ assert.equal(document.querySelector('.delete input[type="password"]').value,token);assert.equal(document.querySelector('.delete button').disabled,true);
+ ui.submit();assert.equal(calls,1);ui.consent();ui.submit();await until(()=>document.querySelector('.delete .status').textContent.startsWith('Not found now.'));
+ assert.equal(calls,2);assert.equal(sessionStorage.length,1);assert.equal(document.querySelector('.delete button').disabled,true);
+ assert.equal(document.querySelector('.delete input[type="password"]').value,token);assert.equal(document.querySelector('[data-delete-consent]').checked,false);
+});
+
+for(const [name,status,body]of [
+ ['mismatched target',200,{deleted:true,id:'c'.repeat(32)}],
+ ['missing target',200,{deleted:true}],
+ ['unexpected status',201,{deleted:true,id}],
+ ['intermediary 404',404,{}],
+ ['unauthorized',401,{error:'unauthorized',message:'untrusted server text'}],
+])test(`${name} cannot clear the shared-page token`,async t=>{
+ let calls=0;const ui=await browser(t,{viewer:true,fetch:async()=>{calls++;return response(body,status);}});
+ ui.consent();ui.submit();await until(()=>!document.querySelector('[data-delete-consent]').disabled);
+ assert.equal(calls,1);assert.equal(sessionStorage.getItem(`xsnapshot:delete:${id}`),token);assert.equal(document.querySelector('.delete input[type="password"]').value,token);
+ assert.equal(document.querySelector('.delete button').disabled,true);assert.equal(document.querySelector('[data-delete-consent]').checked,false);
+ assert.ok(!document.querySelector('.delete .status').textContent.startsWith('Deleted.'));assert.ok(!document.querySelector('.delete .status').textContent.includes('untrusted server text'));
 });
 
 test('missing delete token never sends a request', async t => {
  let calls=0;const ui=await browser(t,{viewer:true,fetch:async()=>{calls++;}});
- document.querySelector('.delete input').value=' ';ui.submit();assert.equal(calls,0);assert.match(document.querySelector('.delete .status').textContent,/Enter the delete token/);
+ document.querySelector('.delete input[type="password"]').value=' ';ui.consent();ui.submit();assert.equal(calls,0);assert.match(document.querySelector('.delete .status').textContent,/Enter the delete token/);
 });
 
