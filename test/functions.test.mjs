@@ -12,7 +12,7 @@ test('publish/get/view/delete integration with in-memory R2 contract double',asy
   async head(key){return this.get(key);},
   async delete(key){objects.delete(key);}
  }};
- const request=(method='GET',token)=>new Request('https://example.test/api/snapshots',{method,headers:token?{authorization:`Bearer ${token}`}:{},...(method==='POST'?{body:raw}:{})});
+ const request=(method='GET',token)=>new Request('https://example.test/api/snapshots',{method,headers:{'content-type':'application/json',...(token?{authorization:`Bearer ${token}`}:{})},...(method==='POST'?{body:raw}:{})});
  const post=await onRequestPost({env,request:request('POST')});assert.equal(post.status,201);
  const body=await post.json();const params={id:body.id};
  assert.ok(!JSON.stringify([...objects.values()]).includes(body.delete_token));

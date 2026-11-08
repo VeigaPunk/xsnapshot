@@ -21,7 +21,8 @@ jobs:
       - run: npm test
       - run: npm run build:functions
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm run test:browser
+      - name: Browser and Pages/R2 smoke tests
+        run: npm run test:browser
       - name: Upload synthetic browser results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

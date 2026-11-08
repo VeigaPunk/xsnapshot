@@ -34,7 +34,7 @@ test('concurrent duplicate creates settle on one object with the same delete tok
  const b=bucket(),a=await createPublication();const responses=await Promise.all([publish(b,a),publish(b,a)]);assert.deepEqual(responses.map(x=>x.status).sort(),[200,201]);assert.equal(b.objects.size,1);
 });
 test('a committed write followed by failure is recoverable using the prepared receipt',async()=>{
- const b=bucket({failAfterWrite:true}),a=await createPublication();assert.equal((await publish(b,a)).status,500);assert.equal(b.objects.size,1);const again=await publish(b,a);assert.equal(again.status,200);assert.ok(matchingPublication(await again.json(),a));
+ const b=bucket({failAfterWrite:true}),a=await createPublication();assert.equal((await publish(b,a)).status,503);assert.equal(b.objects.size,1);const again=await publish(b,a);assert.equal(again.status,200);assert.ok(matchingPublication(await again.json(),a));
 });
 test('recovery headers are validated together before storage and privacy checks still run',async()=>{
  const b=bucket(),a=await createPublication();for(const headers of [{'x-snapshot-id':a.id},{'x-delete-token':a.delete_token},{'x-snapshot-id':'../bad','x-delete-token':a.delete_token},{'x-snapshot-id':a.id,'x-delete-token':'short'}])assert.equal((await publish(b,a,raw,headers)).status,400);

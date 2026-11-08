@@ -46,12 +46,12 @@ test('server stores exactly reviewed original whitespace bytes',async()=>{
   assert.equal(response.status,201); assert.equal(stored,text);
 });
 test('server rejects BOM instead of rewriting the published bytes',async()=>{
- const response=await onRequestPost({env:{SNAPSHOTS:{get(){},put(){throw Error('must not store')}}},request:new Request('https://example.test/api/snapshots',{method:'POST',body:'\ufeff'+raw({})})}); assert.equal(response.status,400);
+ const response=await onRequestPost({env:{SNAPSHOTS:{get(){},put(){throw Error('must not store')}}},request:new Request('https://example.test/api/snapshots',{method:'POST',headers:{'content-type':'application/json'},body:'\ufeff'+raw({})})}); assert.equal(response.status,400);
 });
 test('server cancels streaming oversized body',async()=>{
  let cancelled=false;
  const stream=new ReadableStream({pull(controller){controller.enqueue(new Uint8Array(1024*1024));},cancel(){cancelled=true;}});
- const request=new Request('https://example.test/api/snapshots',{method:'POST',body:stream,duplex:'half'});
+ const request=new Request('https://example.test/api/snapshots',{method:'POST',headers:{'content-type':'application/json'},body:stream,duplex:'half'});
  const response=await onRequestPost({env:{SNAPSHOTS:{get(){},put(){throw Error('must not store')}}},request});
  assert.equal(response.status,413);assert.equal(cancelled,true);
 });

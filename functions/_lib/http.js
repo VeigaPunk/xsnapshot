@@ -42,14 +42,12 @@ export function readDeleteToken(request) {
 }
 
 export async function readSnapshotBody(request) {
-  const type = (request.headers.get("content-type") || "").toLowerCase();
-  if (type && !type.includes("application/json") && !type.includes("text/plain")) {
-    return {
-      response: json({
-        error: "unsupported_media_type",
-        message: "Send the snapshot as application/json.",
-      }, 415),
-    };
+  const type = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (type !== "application/json") {
+    return { response: json({
+      error: "unsupported_media_type",
+      message: "Send the snapshot as application/json.",
+    }, 415) };
   }
 
   const declared = Number(request.headers.get("content-length") || "0");
@@ -120,4 +118,24 @@ function tooLarge() {
   }, 413);
 }
 
+/** Browser writes stay on this origin; CLI requests without Origin still work. */
+export function requireMutationOrigin(request) {
+  const origin = request.headers.get("origin");
+  if (origin !== null && origin !== new URL(request.url).origin) {
+    return json({error: "origin_not_allowed", message: "Use this site's own review or recovery page."}, 403);
+  }
+  return null;
+}
 
+/** Storage failures must not expose diagnostics or falsely confirm deletion. */
+export async function storageResponse(operation, {head = false, deleting = false} = {}) {
+  try {
+    return await operation();
+  } catch {
+    const message = deleting
+      ? "Could not confirm deletion. Keep your private recovery receipt and check the link again."
+      : "Snapshot storage is temporarily unavailable. Please try again.";
+    const response = json({error: "storage_unavailable", message}, 503, {"retry-after": "30"});
+    return head ? new Response(null, {status: response.status, headers: response.headers}) : response;
+  }
+}

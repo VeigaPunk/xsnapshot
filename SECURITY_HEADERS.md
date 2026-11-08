@@ -23,3 +23,9 @@ Primary documentation reviewed 2026-11-07:
 - https://developers.cloudflare.com/pages/configuration/headers/
 - https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors
 - https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src
+
+## Uploads and storage failures
+
+Publication accepts `application/json`. Browser writes must use this site's exact origin; CLI requests without an Origin header remain supported. This is not a bot rate limit or authentication system.
+
+Storage outages return protected, non-cacheable 503 responses. Failed publication or deletion does not claim that nothing happened: retain the private recovery receipt and retry/check the same link.

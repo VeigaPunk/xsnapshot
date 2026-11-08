@@ -1,8 +1,10 @@
-import { json, readSnapshotBody, requireBucket } from "../_lib/http.js";
+import { json, readSnapshotBody, requireBucket, requireMutationOrigin } from "../_lib/http.js";
 import { createId, createToken, putSnapshot, objectKey, metadataHash, tokenMatches } from "../_lib/store.js";
 import { isSnapshotId, sha256Hex } from "../../public/assets/schema.js";
 
 export async function onRequestPost(context) {
+  const origin = requireMutationOrigin(context.request);
+  if (origin) return origin;
   const missing = requireBucket(context.env);
   if (missing) return missing;
 
@@ -32,7 +34,12 @@ export async function onRequestPost(context) {
       replayed = true;
     }
   } catch {
-    return json({ error: "store_failed", message: "Could not store the snapshot." }, 500);
+    return json({
+      error: "store_failed",
+      message: recoverable
+        ? "Could not confirm publication. Keep your private recovery receipt and retry the same publication."
+        : "Could not confirm publication. Please try again later.",
+    }, 503, {"retry-after": "30"});
   }
 
   return json({
