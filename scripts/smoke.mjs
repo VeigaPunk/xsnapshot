@@ -49,6 +49,19 @@ check("install.sh is served", install.response.ok && install.text.includes("xsna
 const collection = await request("/api/snapshots");
 check("no public index", collection.response.status === 405);
 
+const foreign = await request("/api/snapshots", {
+  method: "POST", headers: {"content-type": "application/json", origin: "https://elsewhere.invalid"}, body: fixtureText,
+});
+check("foreign browser publication rejected", foreign.response.status === 403 && foreign.json.error === "origin_not_allowed");
+const plain = await request("/api/snapshots", {
+  method: "POST", headers: {"content-type": "text/plain"}, body: fixtureText,
+});
+check("publication requires JSON", plain.response.status === 415 && plain.json.error === "unsupported_media_type");
+const foreignDelete = await request(`/api/snapshots/${"ab".repeat(16)}`, {
+  method: "DELETE", headers: {origin: "https://elsewhere.invalid"},
+});
+check("foreign browser deletion rejected", foreignDelete.response.status === 403 && foreignDelete.json.error === "origin_not_allowed");
+
 const badSchema = await request("/api/snapshots", {
   method: "POST",
   headers: { "content-type": "application/json" },

@@ -1,7 +1,7 @@
 import { securityHeaders } from "../_lib/security.js";
 import { escapeForScriptJson, isSnapshotId } from "../../public/assets/schema.js";
 import { deleteSnapshot } from "../_lib/snapshot-delete.js";
-import { json, requireBucket, routeId } from "../_lib/http.js";
+import { json, requireBucket, routeId, storageResponse } from "../_lib/http.js";
 import { objectKey } from "../_lib/store.js";
 import { shareSummary } from "../_lib/share-summary.js";
 
@@ -11,29 +11,31 @@ export async function onRequestGet(context) {
   const id = routeId(context.params);
   if (!isSnapshotId(id)) return text("Snapshot not found.", 404);
 
-  const object = await context.env.SNAPSHOTS.get(objectKey(id));
-  if (!object) return text("Snapshot not found.", 404);
+  return storageResponse(async () => {
+    const object = await context.env.SNAPSHOTS.get(objectKey(id));
+    if (!object) return text("Snapshot not found.", 404);
 
-  const raw = await object.text();
-  const shell = await loadShell(context);
-  const embedded = `<script type="application/json" id="xsnapshot-data">${escapeForScriptJson(raw)}</script>`;
-  if (!shell.includes("<!--SNAPSHOT-->")) {
-    return json({
-      error: "viewer_template",
-      message: "view.html is missing the snapshot marker.",
-    }, 500);
-  }
-  const html = shell.replace("<!--SNAPSHOT-->", () => shareSummary(raw, id) + embedded);
-  return new Response(html, {
-    status: 200,
-    headers: securityHeaders({
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "private, no-store",
-      "x-content-type-options": "nosniff",
-      "x-robots-tag": "noindex, nofollow",
-      "referrer-policy": "no-referrer",
-      "link": `</api/snapshots/${id}>; rel="alternate"; type="application/json"`,
-    }),
+    const raw = await object.text();
+    const shell = await loadShell(context);
+    const embedded = `<script type="application/json" id="xsnapshot-data">${escapeForScriptJson(raw)}</script>`;
+    if (!shell.includes("<!--SNAPSHOT-->")) {
+      return json({
+        error: "viewer_template",
+        message: "view.html is missing the snapshot marker.",
+      }, 500);
+    }
+    const html = shell.replace("<!--SNAPSHOT-->", () => shareSummary(raw, id) + embedded);
+    return new Response(html, {
+      status: 200,
+      headers: securityHeaders({
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "private, no-store",
+        "x-content-type-options": "nosniff",
+        "x-robots-tag": "noindex, nofollow",
+        "referrer-policy": "no-referrer",
+        "link": `</api/snapshots/${id}>; rel="alternate"; type="application/json"`,
+      }),
+    });
   });
 }
 

@@ -38,6 +38,6 @@ test('missing, invalid, method and pre-write errors keep protections too',async(
   await onRequestGet({env:empty,params,request}),await onRequestHead({env:empty,params,request}),
   await page({env:{},params,request}),await onRequestHead({env:{},params,request}),
   onRequestPost(),index(),await onRequestDelete({env:empty,params,request}),
-  await publish({env:empty,request:new Request('https://example.test/api/snapshots',{method:'POST',body:'invalid'})}),
+  await publish({env:empty,request:new Request('https://example.test/api/snapshots',{method:'POST',headers:{'content-type':'application/json'},body:'invalid'})}),
  ]){assert.ok(response.status>=400);protectedResponse(response);}
 });
