@@ -1,6 +1,14 @@
 import { createServer, request } from 'node:http';
 import { once } from 'node:events';
 
+export function upstreamHeaders(headers, proxyOrigin) {
+  const result = { ...headers, host: '127.0.0.1:8788' };
+  // Model the same browser origin after the test-only proxy changes Host.
+  // Keep foreign origins intact so this cannot turn them into trusted ones.
+  if (result.origin === proxyOrigin) result.origin = 'http://127.0.0.1:8788';
+  return result;
+}
+
 /** Test-only loopback proxy. WebKit cannot fulfill mocked redirect responses.
  * Serve the real local Pages app through a test origin so a synthetic redirect
  * is an actual HTTP response with the same origin as the action request.
@@ -21,7 +29,7 @@ export async function actionProxy({ method, path }) {
     }
     const upstream = request({
       host: '127.0.0.1', port: 8788, method: incoming.method, path: incoming.url,
-      headers: { ...incoming.headers, host: '127.0.0.1:8788' },
+      headers: upstreamHeaders(incoming.headers, 'http://127.0.0.1:' + server.address().port),
     }, response => { outgoing.writeHead(response.statusCode, response.headers); response.pipe(outgoing); });
     upstream.on('error', () => {
       if (!outgoing.headersSent) outgoing.writeHead(502);
