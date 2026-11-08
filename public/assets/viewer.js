@@ -316,6 +316,9 @@ function packagesBlock(packages) {
   const data = asObject(packages);
   if (!Object.keys(data).length) return null;
   const hints = [];
+  const unavailable = [["all", "Installed"], ["explicit", "Explicit"], ["foreign", "Foreign"]]
+    .filter(([key]) => data[key] === null && data[`${key}_count`] === null).map(([, label]) => label);
+  if (unavailable.length) hints.push(`${unavailable.join(", ")}: unavailable or not applicable, not confirmed empty.`);
   if (typeof data.all_count === "number" && Array.isArray(data.all) && data.all_count !== data.all.length) {
     hints.push(`all_count is ${data.all_count} but all has ${data.all.length} entries.`);
   }
@@ -327,6 +330,7 @@ function packagesBlock(packages) {
   }
   return el("div", {}, [
     specGrid([
+      ...(typeof data.manager === "string" ? [["Package manager", data.manager]] : []),
       ["Installed", numberOrDash(data.all_count)],
       ["Explicit", numberOrDash(data.explicit_count)],
       ["Foreign", numberOrDash(data.foreign_count)],
@@ -336,7 +340,7 @@ function packagesBlock(packages) {
     lineList("Foreign", data.foreign),
     lineList("Largest", data.largest),
     lineList("All installed", data.all),
-    extraFields(data, ["explicit_count", "all_count", "foreign_count", "foreign", "explicit", "all", "largest"]),
+    extraFields(data, ["manager", "explicit_count", "all_count", "foreign_count", "foreign", "explicit", "all", "largest"]),
   ]);
 }
 
