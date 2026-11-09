@@ -76,7 +76,7 @@ async function load(files, turn, signal) {
   } catch (error) { if (turn === generation) stage.replaceChildren(banner(error.message || "The selection could not be read.")); }
 }
 function publishPanel(imported, turn) {
-  const { text, gate, verified, report, reasons } = imported;
+  const { text, gate, verified, report, reasons, localFindings = [] } = imported;
   const reviewed = checkbox("I reviewed this REPORT.md, the excluded-material list, and the identifier scan. I want to publish only this snapshot JSON.");
   const button = el("button", { type: "button" }, ["Publish unlisted link"]);
   const status = el("p", { class: "status", role: "status" });
@@ -94,12 +94,17 @@ function publishPanel(imported, turn) {
   if (!gate.ok) panel.append(banner("Publishing is blocked by the exact-byte privacy or structure check. Correct the source capture and import again. There is no override."));
   for (const reason of reasons) panel.append(banner(reason));
   if (verified) panel.append(el("p", { class: "verified-note" }, ["Selected file hashes, seal coverage, config metadata and package counts verified locally. This is not a substitute for running the collector’s own validate command or reviewing the capture."]));
-  panel.append(reviewed.label, button, status, result);
+  if (localFindings.length) panel.append(localFindingsBlock(localFindings));
+  panel.append(reviewed.label);
+  // Present only with local findings, so a clean capture keeps today's DOM.
+  const acknowledged = localFindings.length ? checkbox(`I checked the ${plural(localFindings.length, "local file")} reported above. They stay on this machine; only snapshot.json is published.`) : null;
+  if (acknowledged) { acknowledged.label.classList.add("local-ack"); acknowledged.input.setAttribute("data-local-ack", ""); panel.append(acknowledged.label); }
+  panel.append(button, status, result);
   if (workbench) panel.append(workbench);
   let submitted = false;
   let receipt;
-  const sync = () => { button.disabled = submitted || publishing || turn !== generation || !verified || !gate.ok || !reviewed.input.checked; };
-  reviewed.input.addEventListener("change", sync); sync();
+  const sync = () => { button.disabled = submitted || publishing || turn !== generation || !verified || !gate.ok || !reviewed.input.checked || (acknowledged !== null && !acknowledged.input.checked); };
+  reviewed.input.addEventListener("change", sync); acknowledged?.input.addEventListener("change", sync); sync();
   button.addEventListener("click", async () => {
     if (button.disabled || turn !== generation || !inspectPublishText(text).ok) return;
     publishing = true; submitted = true; sync();
@@ -143,6 +148,42 @@ function publishPanel(imported, turn) {
     }
   });
   return panel;
+}
+
+const LOCAL_FINDING_ROWS = 50;
+const RULE_LABELS = {
+  uuid: "UUID",
+  mac: "MAC address",
+  ipv4: "IPv4 shape",
+  ipv6: "IPv6 address",
+  "machine-id": "machine-id or boot-id",
+  "machine-id-shape": "32-hex token",
+  email: "email",
+  bearer: "bearer token",
+  "private-key": "private key",
+  "json-secret": "JSON secret field",
+  "secret-assign": "secret-shaped assignment",
+};
+function plural(count, noun) { return `${count} ${noun}${count === 1 ? "" : "s"}`; }
+/** Local-only findings: paths, rule kinds and counts. Matched text never enters the DOM. */
+function localFindingsBlock(findings) {
+  const rows = findings.slice(0, LOCAL_FINDING_ROWS).map(finding => {
+    const kinds = finding.rules.map(rule => `${RULE_LABELS[rule.id] || rule.id} (${rule.review + rule.info})`);
+    if (finding.truncated) kinds.push("scanned only in part");
+    const total = finding.rules.reduce((n, rule) => n + rule.review + rule.info, 0);
+    return el("tr", {}, [el("th", { scope: "row" }, [el("code", {}, [finding.path])]), el("td", {}, [kinds.join(", ")]), el("td", {}, [String(total)])]);
+  });
+  const hidden = findings.length - rows.length;
+  return el("section", { class: "local-findings", "aria-labelledby": "local-findings-title" }, [
+    el("h3", { id: "local-findings-title" }, ["Local files with identifier-shaped text"]),
+    el("p", {}, [`The identifier scan matched text in ${plural(findings.length, "local-only file")} from this folder. These files stay on this machine and are not uploaded: only snapshot.json is published. Matched values are not shown here; open the files locally if you want to check them.`]),
+    el("div", { class: "table-wrap" }, [el("table", {}, [
+      el("caption", {}, [`Local-only files with identifier-shaped text (${findings.length})`]),
+      el("thead", {}, [el("tr", {}, [el("th", { scope: "col" }, ["File"]), el("th", { scope: "col" }, ["Identifier kinds (matches)"]), el("th", { scope: "col" }, ["Total matches"])])]),
+      el("tbody", {}, rows),
+    ])]),
+    hidden > 0 ? el("p", { class: "local-findings-more" }, [`and ${plural(hidden, "more file")}`]) : null,
+  ]);
 }
 
 function recoveryCard(receipt,saved) {
