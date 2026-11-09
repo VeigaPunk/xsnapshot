@@ -159,4 +159,43 @@ domain/DNS changes remain separately gated.
 
 ## Production release record
 
-Recorded by the release owner after deployment.
+### 2026-11-09
+
+Production deployment `6ab943b2-0d75-40e4-9a98-8e25064a709d` of `main` at
+`2ca8c8d` (PRs #27 and #28), serving `https://xsnapshot.app` and
+`https://www.xsnapshot.app`. Approved by João. The previous deployment
+`87d732f3` (another product's static page) is the rollback target.
+
+Before deploying, on that tree: `npm test` 353 passed; Chromium
+desktop/mobile/narrow and Firefox 68 passed; WebKit in the official Playwright
+1.56.1 container 14 passed; CI green on the merged head; preview deployment
+`db837f5d` smoke 26/26.
+
+Checked on `https://xsnapshot.app` after deploying:
+
+- Landing 200 with the CSP, `Referrer-Policy: no-referrer` and
+  `X-Frame-Options: DENY`; `robots.txt` disallows `/s/` and `/api/`;
+  `GET /api/snapshots` is 405; `www` answers 200.
+- `install.sh` is served as `text/plain`, passes `bash -n`, and is byte-identical
+  to `public/install.sh` at `2ca8c8d`. Font files return 200 `font/woff2`.
+- `XSNAPSHOT_BASE=https://xsnapshot.app npm run smoke`: 26/26, twice (synthetic
+  publish, view, delete against the real bucket). The bucket reported 0 objects
+  afterwards.
+- The live one-line install, `curl -fsSL https://xsnapshot.app/install.sh | bash`,
+  run in an empty directory on the Arch host: exit 0, 695 files written, and the
+  collector's `validate` passed on the result.
+- That fresh capture opened on the production site in Chromium at 1440px and
+  320px: all 695 files selected, integrity verified, the JSON gate passed, 14
+  local files listed for acknowledgement, publish disabled until both boxes were
+  checked, no horizontal overflow, and no request other than GET was made. It
+  was not published: no real machine record was uploaded by this release.
+
+Found on production only: Cloudflare injects its Web Analytics beacon
+(`static.cloudflareinsights.com/beacon.min.js`) into pages served on the custom
+domain. The site's CSP refuses it, so it does not run, but every page load logs
+one console error. It is not present on `*.pages.dev` deployments. Turning Web
+Analytics off for the `xsnapshot.app` hostname is a Cloudflare dashboard setting
+and was left for João.
+
+Not verified by this release: WebKit outside CI and the container, real iOS
+Safari, any Linux distribution other than Arch, and publishing a real capture.
