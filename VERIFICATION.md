@@ -12,9 +12,20 @@ Host: Arch Linux workstation, Node v24.21.0, Wrangler 4.158.0.
 - Real browsers: Chromium desktop/mobile/narrow 51 passed, 0 failed; Firefox 14
   passed, 0 failed. Both runs predate the local-file-findings spec added today;
   that spec's result is recorded by CI on the release PR.
-- WebKit could not launch on Arch: Playwright's WebKit build needs Ubuntu
-  libraries (libicu 66, `libxml2.so.2`, `libwebp.so.6`, `libffi.so.7`). WebKit
-  coverage remains CI-only on Ubuntu 24.04.
+- WebKit cannot launch natively on Arch: Playwright's WebKit build needs Ubuntu
+  libraries (libicu 66, `libxml2.so.2`, `libwebp.so.6`, `libffi.so.7`). It does
+  run on this host inside the official Playwright image:
+  `docker run --rm --ipc=host -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.56.1-noble npx playwright test`.
+  Two full runs of all five projects passed there (82 of 82 each), plus four
+  repeats of the folder-import specs in WebKit.
+- WebKit flake on CI: in two of the four completed runs on the release PR, one
+  WebKit folder-import scenario timed out (a different scenario each time). The
+  one trace inspected shows `setInputFiles(directory)` itself taking 59 seconds
+  while the page had already rendered the imported snapshot. A likely cause,
+  from reading Playwright 1.56.1: it attaches its `input` listener concurrently
+  with the directory upload, so the event can be missed on a slow runner. This
+  is not proven. A rerun of the same commit passed, and it was not reproduced
+  locally. There are still no automatic retries.
 
 Real collector capture:
 
