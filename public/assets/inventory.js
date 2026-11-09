@@ -5,9 +5,11 @@ export function createInventoryTable({headers,rows,caption,filterLabel}={}) {
  const key='inventory-'+(++sequence);
  const shell=node('div',{class:'inventory','aria-label':caption});
  const tbody=node('tbody',{role:'rowgroup'});
+ // Short numeric columns are styled narrow (presentation only).
+ const NUMERIC_COLUMNS=/^(Bytes|Files|Redactions|Exit|stdout|stderr)$/;
  const table=node('table',{class:'inventory-table',role:'table','aria-describedby':key+'-count'},[
   node('caption',{class:'inventory-caption'},[caption]),
-  node('thead',{role:'rowgroup'},[node('tr',{role:'row'},headers.map((header,index)=>node('th',{id:key+'-column-'+index,scope:'col',role:'columnheader'},[header])))]),tbody,
+  node('thead',{role:'rowgroup'},[node('tr',{role:'row'},headers.map((header,index)=>node('th',{id:key+'-column-'+index,scope:'col',role:'columnheader',class:NUMERIC_COLUMNS.test(header)?'inventory-num':null},[header])))]),tbody,
  ]);
  const count=node('p',{id:key+'-count',class:'inventory-count',role:'status','aria-live':'polite','aria-atomic':'true'});
  const input=filterLabel?node('input',{id:key+'-filter',type:'search',class:'filter',placeholder:'Search any recorded field','aria-controls':key+'-table'}):null;

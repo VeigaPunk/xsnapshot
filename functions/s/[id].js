@@ -65,14 +65,23 @@ function fallbackShell() {
   <meta name="robots" content="noindex">
   <title>Snapshot · xsnapshot</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/tokens.css">
+  <link rel="stylesheet" href="/assets/base.css">
+  <link rel="stylesheet" href="/assets/viewer.css">
+  <link rel="stylesheet" href="/assets/workbench.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/">xsnapshot</a>
-    <span class="muted">unlisted snapshot</span>
+    <a class="brand" href="/" aria-label="xsnapshot home" translate="no"><b>x</b>snapshot<i class="brand-cursor" aria-hidden="true"></i></a>
+    <nav aria-label="Viewer navigation"><a class="button" href="/#share">Open a snapshot</a></nav>
   </header>
-  <main id="xsnapshot-app" class="wrap"></main>
+  <div class="wrap viewer-heading">
+    <div>
+      <p class="eyebrow"><span class="signal" aria-hidden="true"></span><span data-viewer-mode>Shared snapshot · unlisted</span></p>
+      <h1>This setup<span class="tuck">,</span><br> <em>in context<span class="tuck">.</span></em></h1>
+    </div>
+  </div>
+  <main id="xsnapshot-app" class="wrap viewer"></main>
   <!--SNAPSHOT-->
   <script type="module" src="/assets/viewer.js"></script>
 </body>

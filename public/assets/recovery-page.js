@@ -81,7 +81,7 @@ export function mountRecovery(root) {
         const outcome = deletionResult(response.status, body, saved.id);
         deleteStatus.textContent = outcome.message;
         if (outcome.deleted) {
-          done = true;
+          done = true; deleteStatus.classList.add('done');
           try { sessionStorage.removeItem('xsnapshot:delete:' + saved.id); } catch { /* A blocked session store does not change the server result. */ }
         }
       } catch {

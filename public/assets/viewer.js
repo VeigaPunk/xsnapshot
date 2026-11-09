@@ -10,6 +10,9 @@ const KNOWN_KEYS = new Set([
   "notes", "artifacts",
 ]);
 
+// The sidenav section tracker (see trackSections); declared before boot() runs.
+let sectionTracker = null;
+
 const SCAN_LABELS = {
   uuid: "UUID",
   mac: "MAC address",
@@ -26,7 +29,22 @@ const SCAN_LABELS = {
   "secret-assign": "secret-shaped assignment",
 };
 
-export function renderSnapshot(root, data) {
+// Whose record this is, said plainly: the Summary pill and the page eyebrow.
+const MODES = {
+  sample: { pill: "Synthetic sample", eyebrow: () => "Synthetic sample · read-only" },
+  shared: { pill: "Shared · unlisted", eyebrow: (data) => `Shared snapshot · unlisted · captured ${captureDate(data)}` },
+  local: { pill: "Local preview", eyebrow: () => "Local preview · nothing uploaded" },
+};
+function captureDate(data) {
+  const value = data && typeof data.captured_at === "string" ? data.captured_at : "";
+  return /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : "date not recorded";
+}
+function markMode(mode, data) {
+  const target = document.querySelector("[data-viewer-mode]");
+  if (target) target.textContent = MODES[mode].eyebrow(data);
+}
+
+export function renderSnapshot(root, data, { mode = "local" } = {}) {
   root.replaceChildren();
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     root.append(note("This file is not a JSON object."));
@@ -56,7 +74,7 @@ export function renderSnapshot(root, data) {
     });
   };
 
-  add("summary", "Summary", [summaryBlock(data, host, hw)]);
+  add("summary", "Summary", [summaryBlock(data, host, hw, MODES[mode] ? mode : "local")]);
   add("scan", "Redaction preview", [scanBlock(scan)]);
   add("specs", "Specs", [specsBlock(data, host, hw)]);
   add("components", "Components", [componentsBlock(hw)]);
@@ -81,6 +99,7 @@ export function renderSnapshot(root, data) {
   ]);
   const article = el("div", { class: "sections" }, blocks.map((block) => block.node));
   root.append(el("div", { class: "layout" }, [nav, article]));
+  trackSections(nav, blocks);
 
   if (!validation.ok) {
     root.prepend(note(validation.errors.join(" ")));
@@ -98,8 +117,10 @@ export async function boot(root) {
       root.append(note("The stored snapshot JSON could not be parsed."));
       return;
     }
-    const rendered = renderSnapshot(root, data);
     const shareId = location.pathname.match(/^\/s\/([0-9a-f]{32})$/)?.[1];
+    const mode = shareId ? "shared" : "local";
+    markMode(mode, data);
+    const rendered = renderSnapshot(root, data, { mode });
     if (rendered.ok && shareId) root.prepend(createWorkbench({data,mode:"shared",id:shareId}));
     root.append(deletePanel());
     return;
@@ -114,7 +135,8 @@ export async function boot(root) {
     const response = await fetch("/fixtures/sample-snapshot.json");
     if (!response.ok) throw new Error(String(response.status));
     const data = await response.json();
-    renderSnapshot(root, data);
+    markMode("sample", data);
+    renderSnapshot(root, data, { mode: "sample" });
     root.prepend(createWorkbench({data,mode:"sample"}));
   } catch {
     root.append(note("The sample fixture could not be loaded."));
@@ -124,32 +146,37 @@ export async function boot(root) {
 const app = document.getElementById("xsnapshot-app");
 if (app) boot(app);
 
-function summaryBlock(data, host, hw) {
+function summaryBlock(data, host, hw, mode) {
   const memory = asObject(hw.memory);
   const gpu = asObject(hw.gpu);
   const cpu = asObject(hw.cpu);
   const packages = asObject(data.packages);
   const privacy = asObject(data.privacy);
-  const cards = [
-    ["Host", host.hostname],
-    ["OS", host.os || asObject(data.os).pretty_name],
-    ["Kernel", host.kernel],
-    ["CPU", cpu.model],
-    ["Memory", memory.total_human],
-    ["GPU", gpu.name],
-    ["Packages", numberOrDash(packages.all_count)],
-    ["Configs", numberOrDash(privacy.config_files_captured)],
-    ["Redactions", numberOrDash(privacy.redactions_applied)],
-  ];
-  return el("div", {}, [
-    el("p", { class: "meta" }, [
-      `${data.snapshot_id || "snapshot"} · ${data.captured_at || "undated"} · ${SCHEMA}`,
-      collectorLabel(data.collector),
-    ].filter(Boolean).join(" · ")),
-    el("div", { class: "cards" }, cards.map(([label, value]) => el("div", { class: "card" }, [
-      el("span", {}, [label]),
-      el("strong", {}, [shown(value)]),
-    ]))),
+  const rows = (pairs) => pairs.map(([label, value]) => el("div", {}, [el("dt", {}, [label]), el("dd", {}, [shown(value)])]));
+  // The same record vocabulary as the landing hero: path bar, host, meta, spec rows, counts.
+  return el("div", { class: "record" }, [
+    el("div", { class: "record-bar" }, [
+      el("span", { class: "record-path" }, [`snapshots/${data.snapshot_id || "snapshot"}/`]),
+      el("span", { class: "pill" }, [MODES[mode].pill]),
+    ]),
+    el("div", { class: "record-body" }, [
+      el("p", { class: "record-host" }, [shown(host.hostname)]),
+      el("p", { class: "meta" }, [
+        [data.captured_at || "undated", SCHEMA, collectorLabel(data.collector)].filter(Boolean).join(" · "),
+      ]),
+      el("dl", { class: "record-specs" }, rows([
+        ["OS", asObject(data.os).pretty_name || host.os],
+        ["Kernel", host.kernel],
+        ["CPU", cpu.model],
+        ["Memory", memory.total_human],
+        ["GPU", gpu.name],
+      ])),
+      el("dl", { class: "record-counts" }, rows([
+        ["Packages", numberOrDash(packages.all_count)],
+        ["Configs", numberOrDash(privacy.config_files_captured)],
+        ["Redactions", numberOrDash(privacy.redactions_applied)],
+      ])),
+    ]),
   ]);
 }
 
@@ -238,7 +265,7 @@ function storageBlock(storage) {
   const data = asObject(storage);
   if (!Object.keys(data).length) return null;
   const tree = data.lsblk_json && Array.isArray(data.lsblk_json.blockdevices)
-    ? el("div", { class: "tree" }, data.lsblk_json.blockdevices.map((node) => renderDisk(node, 0)))
+    ? el("div", { class: "tree" }, data.lsblk_json.blockdevices.map((node) => renderDisk(node)))
     : null;
   return el("div", {}, [
     tree ? el("div", {}, [el("h3", {}, ["Block devices"]), tree]) : null,
@@ -538,7 +565,7 @@ function extraFields(obj, known) {
   return el("div", {}, [el("h3", {}, ["Additional fields"]), extra.map((key) => fold(key, jsonText(obj[key])))]);
 }
 
-function renderDisk(node, depth) {
+function renderDisk(node) {
   const item = asObject(node);
   const mounts = Array.isArray(item.mountpoints) ? item.mountpoints.filter(Boolean).join(", ") : "";
   const bits = [item.size, item.type, item.fstype, item.model, item.tran, mounts].filter((part) => part);
@@ -546,9 +573,29 @@ function renderDisk(node, depth) {
     el("strong", {}, [shown(item.name)]),
     bits.length ? el("span", { class: "muted" }, [` ${bits.join(" · ")}`]) : null,
   ]);
-  row.style.marginLeft = `${depth * 16}px`;
-  const children = Array.isArray(item.children) ? item.children.map((child) => renderDisk(child, depth + 1)) : [];
-  return el("div", {}, [row, children]);
+  const children = Array.isArray(item.children) ? item.children.map(renderDisk) : [];
+  return el("div", {}, [row, children.length ? el("div", { class: "disk-children" }, children) : null]);
+}
+
+// Marks the sidenav link of the section in view (aria-current); presentation only.
+function trackSections(nav, blocks) {
+  sectionTracker?.disconnect();
+  sectionTracker = null;
+  if (typeof IntersectionObserver !== "function" || !blocks.length) return;
+  const links = new Map([...nav.querySelectorAll("a")].map((link, index) => [blocks[index].node, link]));
+  const inView = new Set();
+  sectionTracker = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) inView.add(entry.target);
+      else inView.delete(entry.target);
+    }
+    const current = blocks.find((block) => inView.has(block.node))?.node;
+    for (const [section, link] of links) {
+      if (section === current) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  }, { rootMargin: "-80px 0px -55% 0px" });
+  for (const block of blocks) sectionTracker.observe(block.node);
 }
 
 function deletePanel() {
@@ -556,8 +603,8 @@ function deletePanel() {
   if (!match) return el("span");
   const id = match[1];
   const input = el("input", {
-    type: "password", autocomplete: "off", spellcheck: "false",
-    "aria-label": "Delete token", placeholder: "Delete token",
+    id: "delete-token", type: "password", autocomplete: "off", spellcheck: "false",
+    placeholder: "Delete token",
   });
   const status = el("p", { class: "status", role: "status" });
   try {
@@ -574,6 +621,7 @@ function deletePanel() {
   const form = el("form", { class: "delete" }, [
     el("h2", {}, ["Remove the shared copy"]),
     el("p", { class: "muted" }, ["Anyone with the link can read this snapshot. Deleting removes the stored JSON and shared page, not copies others saved or your local files. Keep your private recovery receipt if publication was interrupted."]),
+    el("label", { class: "delete-label", for: "delete-token" }, ["Delete token"]),
     input,
     el("label", { class: "check" }, [consent, " I want to delete this published snapshot."]),
     button, status,
@@ -600,6 +648,7 @@ function deletePanel() {
       const outcome = deletionResult(response.status, body, id);
       status.textContent = outcome.message;
       if (outcome.deleted) {
+        status.classList.add("done");
         deleted = true; input.value = "";
         try { sessionStorage.removeItem(`xsnapshot:delete:${id}`); } catch { /* ignore */ }
       }

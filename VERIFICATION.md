@@ -12,9 +12,21 @@ Host: Arch Linux workstation, Node v24.21.0, Wrangler 4.158.0.
 - Real browsers: Chromium desktop/mobile/narrow 51 passed, 0 failed; Firefox 14
   passed, 0 failed. Both runs predate the local-file-findings spec added today;
   that spec's result is recorded by CI on the release PR.
-- WebKit could not launch on Arch: Playwright's WebKit build needs Ubuntu
-  libraries (libicu 66, `libxml2.so.2`, `libwebp.so.6`, `libffi.so.7`). WebKit
-  coverage remains CI-only on Ubuntu 24.04.
+- WebKit cannot launch natively on Arch: Playwright's WebKit build needs Ubuntu
+  libraries (libicu 66, `libxml2.so.2`, `libwebp.so.6`, `libffi.so.7`). It does
+  run on this host inside the official Playwright image:
+  `docker run --rm --ipc=host -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.56.1-noble npx playwright test`.
+  Two full runs of all five projects passed there (82 of 82 each), plus four
+  repeats of the folder-import specs in WebKit.
+- Directory-upload flake on CI: in three CI runs on 2026-11-09, one
+  folder-import scenario timed out (WebKit twice, Firefox once,
+  a different scenario each time). Both traces inspected show Playwright's
+  `setInputFiles(directory)` / `fileChooser.setFiles` call never returning
+  although the page had already imported and rendered the folder. A likely
+  cause, from reading Playwright 1.56.1: it attaches its `input` listener
+  concurrently with the directory upload, so the event can be missed on a slow
+  runner. This is not proven. Reruns of the same commits passed, and it was
+  not reproduced locally.
 
 Real collector capture:
 
@@ -80,8 +92,9 @@ of which checks passed. Consent checkboxes retain native controls, with an
 explicit visible boundary on dark WebKit and keyboard Space/focus checks across
 the matrix.
 
-There are no automatic retries: failures remain visible rather than being hidden
-by a second attempt. Browser failures retain synthetic traces/screenshots. Private
+CI retries a failed browser scenario once because of that flake; a scenario
+that passes only on retry is reported as flaky in the Playwright output, not as
+a clean pass. Local runs have no retries. Browser failures retain synthetic traces/screenshots. Private
 receipt tokens are synthetic; recovery screenshots avoid displaying them.
 
 ## Execution boundaries
