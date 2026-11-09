@@ -644,6 +644,15 @@ details[open] > summary::before {
   margin: 0;
   min-height: 0;
 }
+.status.done::before {
+  content: "✓ ";
+  content: "✓ " / "";
+  color: var(--ok);
+  font-weight: 700;
+}
+.status.done {
+  color: var(--text);
+}
 
 /* ---------- prompt line and preformatted text ---------- */
 /* the prompt line: a pill concentric with its 36px copy button (18 + 8),

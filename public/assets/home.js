@@ -72,7 +72,7 @@ async function load(files, turn, signal, { sample: isSample = false } = {}) {
     stage.replaceChildren();
     const render = el("div", { class: "render" });
     stage.append(render);
-    renderSnapshot(render, imported.gate.data);
+    renderSnapshot(render, imported.gate.data, { mode: isSample ? "sample" : "local" });
     const panel = publishPanel(imported, turn, isSample);
     const scan = render.querySelector("#scan");
     if (scan) scan.after(panel); else render.prepend(panel);

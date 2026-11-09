@@ -32,7 +32,7 @@ main.wrap > .hero {
 }
 .hero-install {
   grid-area: install;
-  align-self: end;
+  align-self: start; /* follows the copy; no dead band above it at 1440 */
   min-width: 0;
   padding-top: 24px;
   border-top: 1px solid var(--line);
@@ -183,9 +183,16 @@ main.wrap > .hero {
   line-height: 20px;
 }
 .use-list a {
+  position: relative;
   font-size: 14px;
   line-height: 20px;
   font-weight: 700;
+}
+/* a 44px target around a 20px line, arrow still glued to the last word */
+.use-list a::after {
+  content: "";
+  position: absolute;
+  inset: -12px -4px;
 }
 .context-note {
   grid-column: 2;

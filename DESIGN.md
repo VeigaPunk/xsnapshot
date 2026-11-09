@@ -192,9 +192,9 @@ Top-bar secondary links hide when the bar's own content box is ≤ 560px
 ### Landing (`/`) order
 1. Top bar — wordmark; `Uses`, `Install`, `Sample ↗`; CTA pill `Open a snapshot`.
 2. Hero — a grid with three areas. Left top: eyebrow, `h1` "Your PC, *on the
-   record.*", a three-sentence lede, CTA + text link. Left bottom (aligned to
-   the record's bottom edge): the install prompt line with Copy and one fine
-   line (pin · uploads nothing · read the script). Right: **the record**
+   record.*", a three-sentence lede, CTA + text link. Below it, 40px under the
+   CTA: the install prompt line with Copy and one fine line (pin · uploads
+   nothing · read the script, the last separator kept with its link). Right: **the record**
    (§6.9). ≤ 900px the order is copy → record → install, and ≤ 480px the
    record drops its spec rows so path, host, counts and folder reach the first
    screen.
@@ -299,9 +299,14 @@ Label style on `--fill`. `caption` 700, left. Rows hover `--fill`.
 `--r-field` record with `.inventory-cell-label` (Label style) over the value.
 
 ### 6.8 Rendered snapshot (`viewer.js`)
-- `.viewer-heading` (view and shared pages): eyebrow + `h1` "Your setup, *in
-  context.*" (`clamp(36px, 4.4vw, 56px)`), muted note right.
-- `.layout`: `176px | 1fr`, gap 40px. `.sidenav`: sticky at
+- `.viewer-heading` (view and shared pages): eyebrow + `h1` "This setup, *in
+  context.*" (`clamp(36px, 4.4vw, 56px)`), muted note right. The heading never
+  says "Your": a shared page shows someone else's machine. `viewer.js` writes
+  the eyebrow per mode into `[data-viewer-mode]` (as text): "Synthetic sample
+  · read-only", "Shared snapshot · unlisted · captured YYYY-MM-DD" or "Local
+  preview · nothing uploaded"; the Summary's record bar carries the matching
+  pill ("Synthetic sample", "Shared · unlisted", "Local preview").
+- `.layout`: `200px | 1fr`, gap 40px. `.sidenav`: sticky at
   `--topbar-h + 24px`, 1px `--line` left rail, 13px `--muted` links each led
   by a CSS counter (`01`…, hidden from assistive tech with `content: … / ""`).
   The section in view gets `aria-current="location"` (an IntersectionObserver
@@ -311,14 +316,22 @@ Label style on `--fill`. `caption` 700, left. Rows hover `--fill`.
   counter, so sidenav and blocks share numbers.
 - **Summary = the record** (§6.9): the viewer renders the same `.record`
   component as the landing hero.
-- `.specs`: `minmax(8rem,14rem) | 1fr`, 13px, muted `dt`, row rules, tabular.
+- `.specs`: `minmax(8rem,14rem) | 1fr`, 13px, row rules, tabular; `dt` uses the
+  Label style (11px/700 uppercase), the same as the Summary and the server
+  summary: one label style per page.
+- Inventory tables: short numeric columns (`Bytes`, `Files`, `Redactions`,
+  `Exit`, `stdout`, `stderr`) get `.inventory-num` (16ch) so hashes and paths
+  get the width. Page buttons are 13px and never wrap.
 - `.fold`: `<details>` with a `+`/`−` marker, 13px/700 summary, line count in
   12px muted, `pre` body.
 - Block devices: `.disk` rows; children sit in `.disk-children`, 16px in on a
   1px `--line-control` rail (no inline styles).
 - `.scan.ok` / `.scan.warn`, `.hits` rows with `.tag` + `code` + `.path`.
 - `.docker-status` banner and `.docker-section` rows.
-- `.delete`: `--danger` card, `.danger` button.
+- `.delete`: `--danger` card with a visible "Delete token" label above the
+  field, a danger button, and 16px before the receipt hint. A successful
+  deletion's status gets `.done` (✓ in `--ok`, ink text), as on the recovery
+  page.
 - `.snapshot-access` (server-rendered, readable without JS): a `--r-card`
   details panel with Label `dt` rows; it sits after `main`, before the footer.
 
@@ -357,9 +370,13 @@ the fixture.
   note stay unframed. `.tool-facts`: Label `dt` over `dd` on a top hairline.
   `.tool-note` (assumptions and sources): 12px `--muted`, prefixed "Note ·",
   always visible.
-- Model rows and frame bins are bars: 6px pill progress, `--surface` track,
-  lime value. Numbered checklists (`.workbench ol`) use muted `01` counters
-  on hairline rows.
+- Model memory rows: an SVG bar (attributes only, no inline styles) scaled to
+  the largest total; the part within the budget in `--text`, any excess in
+  `--danger`, a 1px `--text-strong` budget mark; over-budget captions are led
+  by a × and the bar's label says "over the memory budget". Frame bins stay
+  6px progress bars with a lime value. Numbered checklists (`.workbench ol`)
+  use muted `01` counters on hairline rows. Fields that hold long choices
+  (file inputs, the comparison direction) span the whole inputs row.
 
 ### 6.10b Recovery page (`/recover.html`, `base.css`)
 Two columns ≤ 900px stacked: eyebrow + `h1` + lede left; a `--r-card` panel

@@ -29,7 +29,22 @@ const SCAN_LABELS = {
   "secret-assign": "secret-shaped assignment",
 };
 
-export function renderSnapshot(root, data) {
+// Whose record this is, said plainly: the Summary pill and the page eyebrow.
+const MODES = {
+  sample: { pill: "Synthetic sample", eyebrow: () => "Synthetic sample · read-only" },
+  shared: { pill: "Shared · unlisted", eyebrow: (data) => `Shared snapshot · unlisted · captured ${captureDate(data)}` },
+  local: { pill: "Local preview", eyebrow: () => "Local preview · nothing uploaded" },
+};
+function captureDate(data) {
+  const value = data && typeof data.captured_at === "string" ? data.captured_at : "";
+  return /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : "date not recorded";
+}
+function markMode(mode, data) {
+  const target = document.querySelector("[data-viewer-mode]");
+  if (target) target.textContent = MODES[mode].eyebrow(data);
+}
+
+export function renderSnapshot(root, data, { mode = "local" } = {}) {
   root.replaceChildren();
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     root.append(note("This file is not a JSON object."));
@@ -59,7 +74,7 @@ export function renderSnapshot(root, data) {
     });
   };
 
-  add("summary", "Summary", [summaryBlock(data, host, hw)]);
+  add("summary", "Summary", [summaryBlock(data, host, hw, MODES[mode] ? mode : "local")]);
   add("scan", "Redaction preview", [scanBlock(scan)]);
   add("specs", "Specs", [specsBlock(data, host, hw)]);
   add("components", "Components", [componentsBlock(hw)]);
@@ -102,8 +117,10 @@ export async function boot(root) {
       root.append(note("The stored snapshot JSON could not be parsed."));
       return;
     }
-    const rendered = renderSnapshot(root, data);
     const shareId = location.pathname.match(/^\/s\/([0-9a-f]{32})$/)?.[1];
+    const mode = shareId ? "shared" : "local";
+    markMode(mode, data);
+    const rendered = renderSnapshot(root, data, { mode });
     if (rendered.ok && shareId) root.prepend(createWorkbench({data,mode:"shared",id:shareId}));
     root.append(deletePanel());
     return;
@@ -118,7 +135,8 @@ export async function boot(root) {
     const response = await fetch("/fixtures/sample-snapshot.json");
     if (!response.ok) throw new Error(String(response.status));
     const data = await response.json();
-    renderSnapshot(root, data);
+    markMode("sample", data);
+    renderSnapshot(root, data, { mode: "sample" });
     root.prepend(createWorkbench({data,mode:"sample"}));
   } catch {
     root.append(note("The sample fixture could not be loaded."));
@@ -128,7 +146,7 @@ export async function boot(root) {
 const app = document.getElementById("xsnapshot-app");
 if (app) boot(app);
 
-function summaryBlock(data, host, hw) {
+function summaryBlock(data, host, hw, mode) {
   const memory = asObject(hw.memory);
   const gpu = asObject(hw.gpu);
   const cpu = asObject(hw.cpu);
@@ -139,6 +157,7 @@ function summaryBlock(data, host, hw) {
   return el("div", { class: "record" }, [
     el("div", { class: "record-bar" }, [
       el("span", { class: "record-path" }, [`snapshots/${data.snapshot_id || "snapshot"}/`]),
+      el("span", { class: "pill" }, [MODES[mode].pill]),
     ]),
     el("div", { class: "record-body" }, [
       el("p", { class: "record-host" }, [shown(host.hostname)]),
@@ -146,7 +165,7 @@ function summaryBlock(data, host, hw) {
         [data.captured_at || "undated", SCHEMA, collectorLabel(data.collector)].filter(Boolean).join(" · "),
       ]),
       el("dl", { class: "record-specs" }, rows([
-        ["OS", host.os || asObject(data.os).pretty_name],
+        ["OS", asObject(data.os).pretty_name || host.os],
         ["Kernel", host.kernel],
         ["CPU", cpu.model],
         ["Memory", memory.total_human],
@@ -584,8 +603,8 @@ function deletePanel() {
   if (!match) return el("span");
   const id = match[1];
   const input = el("input", {
-    type: "password", autocomplete: "off", spellcheck: "false",
-    "aria-label": "Delete token", placeholder: "Delete token",
+    id: "delete-token", type: "password", autocomplete: "off", spellcheck: "false",
+    placeholder: "Delete token",
   });
   const status = el("p", { class: "status", role: "status" });
   try {
@@ -602,6 +621,7 @@ function deletePanel() {
   const form = el("form", { class: "delete" }, [
     el("h2", {}, ["Remove the shared copy"]),
     el("p", { class: "muted" }, ["Anyone with the link can read this snapshot. Deleting removes the stored JSON and shared page, not copies others saved or your local files. Keep your private recovery receipt if publication was interrupted."]),
+    el("label", { class: "delete-label", for: "delete-token" }, ["Delete token"]),
     input,
     el("label", { class: "check" }, [consent, " I want to delete this published snapshot."]),
     button, status,
@@ -628,6 +648,7 @@ function deletePanel() {
       const outcome = deletionResult(response.status, body, id);
       status.textContent = outcome.message;
       if (outcome.deleted) {
+        status.classList.add("done");
         deleted = true; input.value = "";
         try { sessionStorage.removeItem(`xsnapshot:delete:${id}`); } catch { /* ignore */ }
       }

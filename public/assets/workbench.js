@@ -72,10 +72,11 @@ function models(profile,key) {
    const selected=values.find(item=>item.id===model.value);
    result.replaceChildren(node('p',{class:'estimate-state'},[selected.status==='unknown'?'Memory budget needed':selected.status==='over-budget'?'Over the chosen memory budget':'Within the chosen assumptions']),facts([['Idealized weight size',gib(selected.weightsGiB)],['Calculated KV cache',gib(selected.kvGiB)],['Total with reserve',gib(selected.totalGiB)],['Remaining budget',gib(selected.headroomGiB)]]),node('p',{},[`${selected.parameters} billion parameters · ${selected.layers} layers. `,external('Model card',selected.source),' · ',external('Architecture',selected.configSource)]));
    const max=Math.max(...values.map(item=>item.totalGiB),Number(budget.value)||0);
+   const budgetGiB=budget.value===''?null:Number(budget.value);
    comparison.replaceChildren(...values.map(item=>node('article',{class:'model-row'},[
     node('div',{class:'model-row-heading'},[external(item.name,item.source),node('strong',{},[gib(item.totalGiB)])]),
-    node('progress',{max,value:item.totalGiB,'aria-label':`${item.name}: ${gib(item.totalGiB)} estimated total`}),
-    node('p',{class:'muted'},[item.status==='unknown'?'Enter a budget to compare':item.status==='over-budget'?`${gib(-item.headroomGiB)} over budget`:`${gib(item.headroomGiB)} remaining under these assumptions`]),
+    memoryBar(item,max,budgetGiB),
+    node('p',{class:item.status==='over-budget'?'muted over-budget':'muted'},[item.status==='unknown'?'Enter a budget to compare':item.status==='over-budget'?`${gib(-item.headroomGiB)} over budget`:`${gib(item.headroomGiB)} remaining under these assumptions`]),
    ])));
   }catch(error){result.replaceChildren(note(error.message));comparison.replaceChildren(note('Correct the assumptions to compare models.'));}
  };
@@ -166,9 +167,9 @@ function gaming(profile,key) {
 
 function comparison(data,key) {
  const upload=node('input',{id:`${key}-compare-file`,type:'file',accept:'.json,application/json'});
- const direction=selectInput(`${key}-compare-direction`,[['baseline','Selected file → this snapshot'],['reverse','This snapshot → selected file']]);
+ const direction=selectInput(`${key}-compare-direction`,[['baseline','File → this snapshot'],['reverse','This snapshot → file']]);
  const inventory=selectInput(`${key}-compare-inventory`,[['all','All packages'],['explicit','Explicit packages'],['foreign','Foreign packages']]);
- const search=node('input',{id:`${key}-compare-search`,type:'search',placeholder:'Filter by package, config path or system field'});
+ const search=node('input',{id:`${key}-compare-search`,type:'search',placeholder:'Package, config path or field'});
  const clear=node('button',{type:'button',class:'ghost'},['Clear comparison']);
  const summary=node('div',{class:'comparison-summary',role:'status','aria-live':'polite'}),results=node('div',{class:'comparison-results'}),count=node('p',{class:'comparison-count',id:`${key}-compare-count`,role:'status','aria-live':'polite'});
  let selected=null,generation=0,limit=50,report=null;
@@ -234,5 +235,18 @@ function facts(rows){return node('dl',{class:'tool-facts'},rows.map(([label,valu
 function note(text){return node('p',{class:'tool-note'},[text]);}
 function gib(value){return Number.isFinite(value)?`${value.toFixed(2)} GiB`:'Not recorded';}
 function external(label,href){return node('a',{href,target:'_blank',rel:'noopener noreferrer'},[label]);}
+// Memory bar: the part within the budget in ink, any excess in danger, a 1px budget mark.
+// Geometry is SVG attributes (no inline styles); the label carries the same facts as text.
+function memoryBar(item,max,budgetGiB){
+ const ns='http://www.w3.org/2000/svg',scale=value=>max>0?Math.max(0,Math.min(100,100*value/max)):0;
+ const svg=document.createElementNS(ns,'svg'),shape=(tag,attrs)=>{const element=document.createElementNS(ns,tag);for(const [key,value]of Object.entries(attrs))element.setAttribute(key,String(value));svg.append(element);};
+ const known=budgetGiB!==null&&Number.isFinite(budgetGiB),over=known&&item.totalGiB>budgetGiB;
+ for(const [key,value]of Object.entries({class:'memory-bar',viewBox:'0 0 100 10',preserveAspectRatio:'none',role:'img','aria-label':`${item.name}: ${gib(item.totalGiB)} estimated total${over?', over the memory budget':''}`}))svg.setAttribute(key,value);
+ shape('rect',{class:'memory-track',x:0,y:3,width:100,height:4});
+ shape('rect',{class:'memory-fill',x:0,y:3,width:scale(known?Math.min(item.totalGiB,budgetGiB):item.totalGiB),height:4});
+ if(over)shape('rect',{class:'memory-over',x:scale(budgetGiB),y:3,width:scale(item.totalGiB)-scale(budgetGiB),height:4});
+ if(known)shape('line',{class:'memory-budget',x1:scale(budgetGiB),x2:scale(budgetGiB),y1:0,y2:10,'vector-effect':'non-scaling-stroke'});
+ return svg;
+}
 function node(tag,attrs={},children=[]){const element=document.createElement(tag);for(const [key,value]of Object.entries(attrs))element.setAttribute(key,String(value));for(const child of children)element.append(child instanceof Node?child:document.createTextNode(String(child)));return element;}
 

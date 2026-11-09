@@ -149,6 +149,11 @@
 .tool-field input[type="file"] {
   padding: 4px 0;
 }
+/* long choices get the whole row, so nothing is clipped at any width */
+.tool-field:has(> input[type="file"]),
+.tool-field:has(> select[id$="-compare-direction"]) {
+  grid-column: 1 / -1;
+}
 
 /* ---------- readouts ---------- */
 .calculation-result,
@@ -210,7 +215,7 @@
 }
 .tool-facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: 0 24px;
   margin: 12px 0 16px;
 }
@@ -339,6 +344,32 @@
   margin: 8px 0 0;
   font-size: 12px;
   line-height: 17px;
+}
+/* model memory against the budget: ink within it, danger beyond it, a 1px mark */
+.memory-bar {
+  display: block;
+  width: 100%;
+  height: 10px;
+  overflow: visible;
+}
+.memory-track {
+  fill: var(--surface);
+}
+.memory-fill {
+  fill: var(--text);
+}
+.memory-over {
+  fill: var(--danger);
+}
+.memory-budget {
+  stroke: var(--text-strong);
+  stroke-width: 1px;
+}
+.workbench .model-row .over-budget::before {
+  content: "× ";
+  content: "× " / "";
+  color: var(--danger);
+  font-weight: 700;
 }
 .workbench progress {
   display: block;
@@ -535,6 +566,21 @@
   .workbench-tabs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* at the 320px floor a select and a native file input keep their whole text */
+  .tool-fields {
+    padding-inline: 12px;
+  }
+  .tool-field select {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .workbench input[type="file"] {
+    font-size: 12px;
+  }
+  .workbench input[type="file"]::file-selector-button {
+    margin-right: 8px;
+    padding-inline: 12px;
+  }
 }
 @media (forced-colors: active) {
   .workbench,
@@ -551,6 +597,19 @@
     background: Highlight;
     color: HighlightText;
     border: 2px solid Highlight;
+  }
+  .memory-track {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+  .memory-fill {
+    fill: CanvasText;
+  }
+  .memory-over {
+    fill: Highlight;
+  }
+  .memory-budget {
+    stroke: CanvasText;
   }
   .workbench progress {
     forced-color-adjust: none;
