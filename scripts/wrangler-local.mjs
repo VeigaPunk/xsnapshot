@@ -3,11 +3,12 @@ import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { localPort } from '../test-support/local-origin.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 export function localWranglerInvocation(mode, directory=root, environment=process.env) {
   const commands={
-    dev:['pages','dev','--ip','127.0.0.1','--port','8788'],
+    dev:['pages','dev','--ip','127.0.0.1','--port',String(localPort(environment))],
     build:['pages','functions','build','--outdir',join(directory,'.wrangler','functions-build')],
   };
   if (!commands[mode]) throw new Error('Choose dev or build. This wrapper does not deploy.');

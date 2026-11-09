@@ -6,9 +6,10 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { localOrigin } from "../test-support/local-origin.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const base = (process.env.XSNAPSHOT_BASE || "http://127.0.0.1:8788").replace(/\/$/, "");
+const base = (process.env.XSNAPSHOT_BASE || localOrigin()).replace(/\/$/, "");
 const fixturePath = join(root, "public/fixtures/sample-snapshot.json");
 const fixtureText = readFileSync(fixturePath, "utf8");
 const fixture = JSON.parse(fixtureText);
