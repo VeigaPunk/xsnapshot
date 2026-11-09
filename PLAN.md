@@ -84,7 +84,9 @@ User PC → Collector (xsnapshot-pc) → local snapshot.json + REPORT.md
 |---|---|
 | `public/index.html` | Landing: install, drop zone, sample |
 | `public/view.html` | Viewer shell; `<!--SNAPSHOT-->` for Functions |
-| `public/assets/{home,viewer,schema,app.css}.js` | Ingest, render, shared validate/scan |
+| `public/assets/{home,viewer,schema}.js` | Ingest, render, shared validate/scan |
+| `public/assets/{tokens,base,viewer,workbench,landing}.css` + `fonts/` | Design system (see `DESIGN.md`): tokens and self-hosted JetBrains Mono NL; shared chrome, controls and publication components; the rendered record; the local tools; the landing |
+| `public/recover.html` | Private recovery receipt: check or delete a prepared publication |
 | `public/install.sh` | curl\|bash installer pinned to collector `v1.0.0` (LF via `.gitattributes`); see `INSTALLER.md` |
 | `functions/api/snapshots.js` + `[id].js` | Publish / get / delete |
 | `functions/s/[id].js` | HTML viewer for published id |

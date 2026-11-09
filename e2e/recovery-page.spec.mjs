@@ -26,7 +26,7 @@ for (const lostDeleteResponse of [false, true]) test(`private receipt reopens in
     const consent = page.locator('[data-recovery-consent]');
     await expect(remove).toBeDisabled();
     await expect(consent).toHaveCSS('outline-width', '1px');
-    await expect(consent).toHaveCSS('outline-color', 'rgb(139, 154, 145)');
+    await expect(consent).toHaveCSS('outline-color', 'rgba(255, 255, 255, 0.55)');
     await consent.focus(); await page.keyboard.press('Space'); await expect(consent).toBeChecked();
     await expect(consent).toHaveCSS('outline-width', '2px');
     await page.keyboard.press('Space'); await expect(consent).not.toBeChecked(); await expect(remove).toBeDisabled();

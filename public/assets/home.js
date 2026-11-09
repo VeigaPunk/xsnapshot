@@ -9,12 +9,15 @@ const input = document.querySelector("[data-file]");
 const folder = document.querySelector("[data-folder]");
 const stage = document.querySelector("[data-stage]");
 const sample = document.querySelector("[data-sample]");
+const dropStatus = document.querySelector("[data-drop-status]");
+const copyStatus = document.querySelector("[data-copy-status]");
 let generation = 0;
 let publishing = false;
 let importing;
 function beginImport() {
   importing?.abort();
   importing = new AbortController();
+  if (dropStatus) dropStatus.textContent = "";
   return { turn: ++generation, signal: importing.signal };
 }
 
@@ -56,11 +59,11 @@ if (drop && input && stage) {
       if (!response.ok) throw new Error("The sample fixture could not be loaded.");
       const text = await response.text();
       const file = new File([text], "sample-snapshot.json", { type: "application/json" });
-      await load([file], turn, signal);
+      await load([file], turn, signal, { sample: true });
     } catch (error) { if (turn === generation) stage.replaceChildren(banner(error.message)); }
   });
 }
-async function load(files, turn, signal) {
+async function load(files, turn, signal, { sample: isSample = false } = {}) {
   if (turn !== generation) return;
   stage.replaceChildren(banner("Verifying locally. Your files are not being uploaded…"));
   try {
@@ -70,14 +73,32 @@ async function load(files, turn, signal) {
     const render = el("div", { class: "render" });
     stage.append(render);
     renderSnapshot(render, imported.gate.data);
-    const panel = publishPanel(imported, turn);
+    const panel = publishPanel(imported, turn, isSample);
     const scan = render.querySelector("#scan");
     if (scan) scan.after(panel); else render.prepend(panel);
+    announceLoaded(imported, isSample, render);
   } catch (error) { if (turn === generation) stage.replaceChildren(banner(error.message || "The selection could not be read.")); }
 }
-function publishPanel(imported, turn) {
+/** Successful loads only: a polite status in the drop zone, then focus on the rendered record. */
+function announceLoaded(imported, isSample, render) {
+  if (dropStatus) {
+    const id = imported.gate.data?.snapshot_id;
+    dropStatus.textContent = isSample
+      ? "Synthetic sample loaded below as a JSON-only preview. Nothing was uploaded."
+      : `${imported.directory ? "Snapshot folder" : "snapshot.json"}${typeof id === "string" && id ? ` ${id.slice(0, 80)}` : ""} loaded below. Nothing was uploaded.`;
+  }
+  const heading = render.querySelector(".block > h2");
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView?.({ block: "start" });
+  }
+}
+function publishPanel(imported, turn, isSample = false) {
   const { text, gate, verified, report, reasons, localFindings = [] } = imported;
-  const reviewed = checkbox("I reviewed this REPORT.md, the excluded-material list, and the identifier scan. I want to publish only this snapshot JSON.");
+  const reviewed = checkbox(imported.directory
+    ? "I reviewed this REPORT.md, the excluded-material list, and the identifier scan. I want to publish only this snapshot JSON."
+    : "I reviewed this snapshot JSON and its identifier scan. I want to publish only this snapshot JSON.");
   const button = el("button", { type: "button" }, ["Publish unlisted link"]);
   const status = el("p", { class: "status", role: "status" });
   const result = el("div", { class: "publish-result" });
@@ -92,7 +113,8 @@ function publishPanel(imported, turn) {
     panel.append(details);
   }
   if (!gate.ok) panel.append(banner("Publishing is blocked by the exact-byte privacy or structure check. Correct the source capture and import again. There is no override."));
-  for (const reason of reasons) panel.append(banner(reason));
+  if (isSample) panel.append(banner("This is the synthetic sample: a JSON-only preview with no report or artifact files. Publishing is disabled for it. To publish, choose a complete snapshot folder of your own."));
+  else for (const reason of reasons) panel.append(banner(reason));
   if (verified) panel.append(el("p", { class: "verified-note" }, ["Selected file hashes, seal coverage, config metadata and package counts verified locally. This is not a substitute for running the collector’s own validate command or reviewing the capture."]));
   if (localFindings.length) panel.append(localFindingsBlock(localFindings));
   panel.append(reviewed.label);
@@ -268,8 +290,10 @@ async function copyText(value, button) {
   try {
     await navigator.clipboard.writeText(value);
     button.textContent = "Copied";
+    if (copyStatus) copyStatus.textContent = "Copied to the clipboard.";
   } catch {
     button.textContent = "Copy failed";
+    if (copyStatus) copyStatus.textContent = "Copy failed. Select the text and copy it manually.";
   }
   setTimeout(() => { button.textContent = original; }, 1200);
 }

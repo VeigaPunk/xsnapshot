@@ -10,6 +10,9 @@ const KNOWN_KEYS = new Set([
   "notes", "artifacts",
 ]);
 
+// The sidenav section tracker (see trackSections); declared before boot() runs.
+let sectionTracker = null;
+
 const SCAN_LABELS = {
   uuid: "UUID",
   mac: "MAC address",
@@ -81,6 +84,7 @@ export function renderSnapshot(root, data) {
   ]);
   const article = el("div", { class: "sections" }, blocks.map((block) => block.node));
   root.append(el("div", { class: "layout" }, [nav, article]));
+  trackSections(nav, blocks);
 
   if (!validation.ok) {
     root.prepend(note(validation.errors.join(" ")));
@@ -130,26 +134,30 @@ function summaryBlock(data, host, hw) {
   const cpu = asObject(hw.cpu);
   const packages = asObject(data.packages);
   const privacy = asObject(data.privacy);
-  const cards = [
-    ["Host", host.hostname],
-    ["OS", host.os || asObject(data.os).pretty_name],
-    ["Kernel", host.kernel],
-    ["CPU", cpu.model],
-    ["Memory", memory.total_human],
-    ["GPU", gpu.name],
-    ["Packages", numberOrDash(packages.all_count)],
-    ["Configs", numberOrDash(privacy.config_files_captured)],
-    ["Redactions", numberOrDash(privacy.redactions_applied)],
-  ];
-  return el("div", {}, [
-    el("p", { class: "meta" }, [
-      `${data.snapshot_id || "snapshot"} · ${data.captured_at || "undated"} · ${SCHEMA}`,
-      collectorLabel(data.collector),
-    ].filter(Boolean).join(" · ")),
-    el("div", { class: "cards" }, cards.map(([label, value]) => el("div", { class: "card" }, [
-      el("span", {}, [label]),
-      el("strong", {}, [shown(value)]),
-    ]))),
+  const rows = (pairs) => pairs.map(([label, value]) => el("div", {}, [el("dt", {}, [label]), el("dd", {}, [shown(value)])]));
+  // The same record vocabulary as the landing hero: path bar, host, meta, spec rows, counts.
+  return el("div", { class: "record" }, [
+    el("div", { class: "record-bar" }, [
+      el("span", { class: "record-path" }, [`snapshots/${data.snapshot_id || "snapshot"}/`]),
+    ]),
+    el("div", { class: "record-body" }, [
+      el("p", { class: "record-host" }, [shown(host.hostname)]),
+      el("p", { class: "meta" }, [
+        [data.captured_at || "undated", SCHEMA, collectorLabel(data.collector)].filter(Boolean).join(" · "),
+      ]),
+      el("dl", { class: "record-specs" }, rows([
+        ["OS", host.os || asObject(data.os).pretty_name],
+        ["Kernel", host.kernel],
+        ["CPU", cpu.model],
+        ["Memory", memory.total_human],
+        ["GPU", gpu.name],
+      ])),
+      el("dl", { class: "record-counts" }, rows([
+        ["Packages", numberOrDash(packages.all_count)],
+        ["Configs", numberOrDash(privacy.config_files_captured)],
+        ["Redactions", numberOrDash(privacy.redactions_applied)],
+      ])),
+    ]),
   ]);
 }
 
@@ -238,7 +246,7 @@ function storageBlock(storage) {
   const data = asObject(storage);
   if (!Object.keys(data).length) return null;
   const tree = data.lsblk_json && Array.isArray(data.lsblk_json.blockdevices)
-    ? el("div", { class: "tree" }, data.lsblk_json.blockdevices.map((node) => renderDisk(node, 0)))
+    ? el("div", { class: "tree" }, data.lsblk_json.blockdevices.map((node) => renderDisk(node)))
     : null;
   return el("div", {}, [
     tree ? el("div", {}, [el("h3", {}, ["Block devices"]), tree]) : null,
@@ -538,7 +546,7 @@ function extraFields(obj, known) {
   return el("div", {}, [el("h3", {}, ["Additional fields"]), extra.map((key) => fold(key, jsonText(obj[key])))]);
 }
 
-function renderDisk(node, depth) {
+function renderDisk(node) {
   const item = asObject(node);
   const mounts = Array.isArray(item.mountpoints) ? item.mountpoints.filter(Boolean).join(", ") : "";
   const bits = [item.size, item.type, item.fstype, item.model, item.tran, mounts].filter((part) => part);
@@ -546,9 +554,29 @@ function renderDisk(node, depth) {
     el("strong", {}, [shown(item.name)]),
     bits.length ? el("span", { class: "muted" }, [` ${bits.join(" · ")}`]) : null,
   ]);
-  row.style.marginLeft = `${depth * 16}px`;
-  const children = Array.isArray(item.children) ? item.children.map((child) => renderDisk(child, depth + 1)) : [];
-  return el("div", {}, [row, children]);
+  const children = Array.isArray(item.children) ? item.children.map(renderDisk) : [];
+  return el("div", {}, [row, children.length ? el("div", { class: "disk-children" }, children) : null]);
+}
+
+// Marks the sidenav link of the section in view (aria-current); presentation only.
+function trackSections(nav, blocks) {
+  sectionTracker?.disconnect();
+  sectionTracker = null;
+  if (typeof IntersectionObserver !== "function" || !blocks.length) return;
+  const links = new Map([...nav.querySelectorAll("a")].map((link, index) => [blocks[index].node, link]));
+  const inView = new Set();
+  sectionTracker = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) inView.add(entry.target);
+      else inView.delete(entry.target);
+    }
+    const current = blocks.find((block) => inView.has(block.node))?.node;
+    for (const [section, link] of links) {
+      if (section === current) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  }, { rootMargin: "-80px 0px -55% 0px" });
+  for (const block of blocks) sectionTracker.observe(block.node);
 }
 
 function deletePanel() {
