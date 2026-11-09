@@ -91,9 +91,9 @@ test("sha256 hex matches node crypto", async () => {
   assert.equal(digest, createHash("sha256").update("xsnapshot").digest("hex"));
 });
 
-test("installer fails closed before download when release pin is unset", () => {
+test("installer keeps its fail-closed pin guard and never pulls or takes a repo override", () => {
   const script = readFileSync(join(root, "public/install.sh"), "utf8");
-  assert.throws(() => execFileSync("bash", [], { input: script, env: { PATH: "/usr/bin:/bin" }, stdio: ["pipe", "pipe", "pipe"] }), error => error.status === 1 && String(error.stderr).includes("verified tagged collector release"));
+  assert.ok(script.includes("Installer unavailable: a verified tagged collector release has not been pinned."));
   assert.ok(!script.includes('git -C "${DEST}" pull'));
   assert.ok(!script.includes('XSNAPSHOT_REPO'));
 });

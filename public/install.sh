@@ -4,10 +4,12 @@
 # The collector writes snapshot.json and REPORT.md. It does not upload.
 set -euo pipefail
 
-# Release pin is intentionally unset: no published collector release was verified.
-# Set both from an independently verified existing tag before enabling distribution.
-COLLECTOR_TAG=""
-COLLECTOR_COMMIT=""
+# Release pin: collector v1.0.0 (https://github.com/VeigaPunk/xsnapshot-pc/releases/tag/v1.0.0).
+# The annotated tag peels to this exact commit; both are checked before anything runs.
+# Bump only to a new reviewed tag and its exact 40-hex commit, never a branch or "latest".
+# These are constants on purpose: no environment variable can override the pin.
+COLLECTOR_TAG="v1.0.0"
+COLLECTOR_COMMIT="022c6f91eaf0e84b55b2c53e92218e6c7ef39e4f"
 REPO_URL="https://github.com/VeigaPunk/xsnapshot-pc.git"
 if [[ -z "${COLLECTOR_TAG}" || ! "${COLLECTOR_COMMIT}" =~ ^[0-9a-f]{40}$ ]]; then
   echo "Installer unavailable: a verified tagged collector release has not been pinned." >&2
@@ -55,7 +57,7 @@ elif [[ -d "${DEST}/.git" ]]; then
 elif [[ -e "${DEST}" ]]; then
   fail "Refusing to use ${DEST}: it exists and is not a git checkout. Set XSNAPSHOT_DIR to a new, nonexistent path."
 else
-  safe_git clone --depth 1 --branch "${COLLECTOR_TAG}" -- "${REPO_URL}" "${DEST}"
+  safe_git -c advice.detachedHead=false clone --depth 1 --branch "${COLLECTOR_TAG}" -- "${REPO_URL}" "${DEST}"
 fi
 
 # Check command success separately: a failed status command must never mean clean.
@@ -149,7 +151,8 @@ if snapshot.exists() and not force:
     if not complete():
         fail("Today's snapshot is incomplete: " + str(snapshot) + ". Preserve it before deliberately recapturing with XSNAPSHOT_FORCE=1.")
     print("Snapshot already exists:", snapshot)
-    print("Nothing was uploaded. Set XSNAPSHOT_FORCE=1 to recapture today.")
+    print("Nothing was collected again and nothing was uploaded. Set XSNAPSHOT_FORCE=1 to recapture today.")
+    print("To review it, open https://xsnapshot.app and choose this complete folder:", snapshot)
     raise SystemExit(0)
 
 script = str(source / "lib/xsnapshot.py")
@@ -163,10 +166,11 @@ except SystemExit as result:
         raise
 if not complete():
     raise SystemExit("Collector did not produce a complete snapshot at " + str(snapshot) + ". Nothing was uploaded.")
-print("\nLocal snapshot:", snapshot)
-print("  data/snapshot.json   schema xsnapshot/v1\n  REPORT.md            capture manifest")
+print("\nLocal snapshot folder:", snapshot)
+print("  data/snapshot.json   schema xsnapshot/v1\n  REPORT.md            capture manifest\n  ARTIFACTS.sha256     artifact seal")
 print("Nothing was uploaded.")
-print("To preview for sharing, select the complete snapshot folder on https://xsnapshot.app.")
+print("Next: open https://xsnapshot.app and choose this complete folder (not just data/snapshot.json):")
+print("  " + str(snapshot))
 print("Review REPORT.md, excluded material, and the privacy findings before explicitly publishing.")
 print("JSON-only imports are local previews and cannot be published.")
 PY

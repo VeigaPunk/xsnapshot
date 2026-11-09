@@ -23,11 +23,7 @@ including the limits of automated checks. [GGUF.md](GGUF.md) explains the model-
 curl -fsSL https://xsnapshot.app/install.sh | bash
 ```
 
-The same script is `public/install.sh`. It is currently **gated** and exits before downloading or executing anything: a tagged collector release and its exact commit have not been verified. It must not follow default-branch HEAD. See `IMPLEMENTATION.md` for the M4 blocker.
-
-Use an independently reviewed collector checkout until a release is pinned. This site does not install or capture anything on the visitor’s behalf.
-
-Read `snapshots/<date>/REPORT.md` before sharing anything. The allow-list is the privacy control. Redaction is the second line. Windows and macOS collectors are not in this version.
+The same script is `public/install.sh`. It is pinned to collector release [v1.0.0](https://github.com/VeigaPunk/xsnapshot-pc/releases/tag/v1.0.0) at commit `022c6f91eaf0e84b55b2c53e92218e6c7ef39e4f`, and it refuses to run anything unless the checkout's tag, commit, clean worktree and collector bytes match that pin; no environment variable can change it. It needs Linux, `git` and Python 3.10 or newer, captures locally into `./xsnapshot-data/snapshots/<date>/`, and uploads nothing. Package inventory is Arch/pacman-specific today; Windows and macOS collectors are not in this version. Read `REPORT.md` in that folder before sharing anything, then open the complete folder on the site; see [INSTALLER.md](INSTALLER.md) for the release evidence and its limits.
 
 ## Share a snapshot
 
