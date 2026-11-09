@@ -1,24 +1,70 @@
-# Installer release gate
+# Installer release pin
 
-`public/install.sh` remains deliberately unavailable: both release constants are
-empty. No environment override enables it. The collector releases check recorded
-in `IMPLEMENTATION.md` on 2026-11-07 found no published release. This installer work does not
-create a release/tag and is not approval to distribute it. Collector readiness
-is tracked separately in https://github.com/VeigaPunk/xsnapshot-pc/pull/1 .
+`public/install.sh` is pinned to collector release **v1.0.0** of the official
+repository `https://github.com/VeigaPunk/xsnapshot-pc` (MIT licensed):
 
-Before enabling distribution, a reviewer must record:
+| Item | Value |
+|---|---|
+| Release | https://github.com/VeigaPunk/xsnapshot-pc/releases/tag/v1.0.0 |
+| `COLLECTOR_TAG` | `v1.0.0` (annotated tag object `28153f39751c39d402b6d1110cd872749aa3efbc`) |
+| `COLLECTOR_COMMIT` | `022c6f91eaf0e84b55b2c53e92218e6c7ef39e4f` (the tag peels to it) |
+| `bin/xsnapshot` blob | `bf0d4e1767d02d0dd4a655a73f854826ae9c9908` |
+| `lib/xsnapshot.py` blob | `dd6a9c019e106428f879bd2ceffbdc738a4ae36d` |
+| `collector.version` | `1.0.0` |
+| Source package asset | `xsnapshot-pc-022c6f91eaf0.tar.gz`, SHA-256 `80cd90db40af7af66023ab39c63cd218c235f1a00806ee3d2c15b76f41bd76a2` (code only, built twice byte-identically) |
+| `LICENSE` SHA-256 | `ad2f2fc73a22eb10554e7ccb02be4697bb934166ea6e45519740895d37e8b9cd` (MIT, owner-approved 2026-11-09) |
 
-1. An existing, legitimate release URL and exact tag in the official
-   `VeigaPunk/xsnapshot-pc` repository, plus the independently verified full
-   40-character commit to which that tag resolves (peel annotated tags).
-2. Review of that exact commit, including `bin/xsnapshot`, Python dependencies,
-   its output location/date convention, support for a separate --root state directory, and
-   whether `collect --force` may overwrite existing captures. Do not replace the
-   pin with a branch, `latest`, or an unreviewed current HEAD.
-3. Linux verification of that exact pin: first collection, same-day rerun,
-   deliberate force recapture, failure recovery, and full-folder import into the
-   website. Verify the output schema, report, artifact seal and privacy behavior.
-4. Separate approval for release/distribution and the existing deployment gates.
+Both constants are literal values in the script. No environment variable can
+override them, and the fail-closed guard still refuses to run if either is empty
+or the commit is not 40 lowercase hex characters.
+
+## Release evidence (2026-11-09)
+
+Before tagging, at the pinned commit: 92 collector unit tests passed; the seed
+capture validated; a real capture on an Arch Linux workstation without sudo
+collected 684 artifacts and validated; a same-day rerun was refused; `--force`
+recaptured. `git ls-remote origin 'refs/tags/v1.0.0*'` confirmed the tag object
+and the commit it peels to.
+
+The shipped `public/install.sh` was then run against the real release on the same
+Arch Linux host (Linux 7.2, Python 3.14.8, git 2.56.0), without sudo, with source
+and state in private temporary directories:
+
+- First run: cloned the tag, verified origin, tag, commit, clean worktree and both
+  source blobs, then collected (collector summary: 694 artifacts, 256 redactions).
+  Exit 0.
+- Same-day rerun: reported the existing snapshot, did not collect again. Exit 0.
+- `XSNAPSHOT_FORCE=1`: recollected. Exit 0.
+- `bin/xsnapshot --root <state> validate <state>/snapshots/<date>`: valid
+  (693 artifacts listed in the seal). Exit 0.
+- The source checkout stayed clean: `git status --porcelain` printed 0 lines.
+- Piped like a visitor (`cat install.sh | bash` from an empty directory) using the
+  default `./xsnapshot-pc` and `./xsnapshot-data`: collected, exit 0; the capture
+  validated.
+
+The collector's `done:` line counts one more artifact than `validate` lists in the
+seal; this was observed, not investigated. A shallow clone of an annotated tag
+makes Git print `warning: refs/tags/v1.0.0 ... is not a commit!`; the installer's
+own tag-to-commit check runs after that and passed.
+
+## Not verified
+
+- The tag and commit are unsigned. The pin trusts GitHub's HTTPS origin and the
+  exact commit hash, not a publisher signature.
+- Only Arch Linux has been captured for real. Package inventory is
+  Arch/pacman-specific, so other distributions get a partial inventory. Other
+  distributions were not run.
+- There is no macOS or Windows collector or installer.
+- Importing these real captures into the website was not part of this check.
+
+## Bumping the pin
+
+Pin only a new, reviewed release tag in the official repository together with
+the exact 40-character commit it peels to. Never pin a branch, `latest`, or an
+unreviewed HEAD. For every bump, rerun the real-capture checks above on Linux
+(first collection, same-day rerun, force recapture, `validate`, clean source
+checkout, piped run), record the date and results here, and update the release
+link on the landing page and in `README.md`.
 
 ## Local behavior
 
@@ -48,26 +94,19 @@ uploads a snapshot.
 
 ## Offline verification
 
-Run `node --test test/installer.test.mjs` (also included in `npm test`). The tests
-patch release constants only in an in-memory copy, create temporary synthetic Git
+Run `node --test test/installer.test.mjs` (also included in `npm test`). The
+tests assert that the shipped script pins exactly `v1.0.0` and
+`022c6f91eaf0e84b55b2c53e92218e6c7ef39e4f`, that the pin has no environment
+override, and that an empty or malformed pin fails closed. Other scenarios patch
+the release constants only in an in-memory copy, create temporary synthetic Git
 repositories and an inert collector, disable network Git protocols, and redirect
-clone to that fixture. They exercise lightweight/annotated tags, collection,
-rerun/force, wrong origin/commit/tag, dirty files, Git status failure, partial
-captures, occupied destinations and symlinks. No real collector is run and no
-machine configuration is captured. Passing these tests does not satisfy the
-release evidence or real Linux collector checks above.
-
-## Release evidence still needed
-
-No tags/releases or license file existed in the collector main at the
-2026-11-07 audit. Do not invent a tag, select a distribution license for the owner,
-or treat an unsigned commit's checksum as a publisher signature. Collector PR #1
-adds portable synthetic validation and safe recapture boundaries. Those tests
-are not a real machine capture. Before any release, record the authorized source
-commit, code-only package contents, checksum/provenance, distribution permission,
-and a reviewed Linux capture/import result. Never bundle the repository's
-existing workstation captures or personal inventory README into a generic release.
-
+clone to that fixture; they never contact the network or the real repository.
+They exercise lightweight/annotated tags, collection, rerun/force, wrong
+origin/commit/tag, dirty files, Git status failure, partial captures, occupied
+destinations, symlinks, hidden modifications to both source files, ignored shadow
+modules, Python environment overrides, fsmonitor hooks, Git replacements/routing
+and FIFO replacement. Passing them is not a substitute for the real-capture
+checks above.
 
 ## Verify executable bytes, not index hints
 
@@ -94,19 +133,9 @@ Subsequent object reads disable all Git transport protocols, including lazy
 fetch. These are process-local controls, not changes to saved Git configuration.
 The source checkout and ignored files are not cleaned, reset or repaired.
 
-Offline tests cover hidden modifications to both source files, ignored shadow
-modules, Python environment overrides, fsmonitor hooks, Git replacements/routing,
-symlink files/directories and FIFO replacement. They execute only an inert fixture
-collector and disable external Git transports. The actual collector source blob
-`158a4202225756183a9ff21e14c91446aaf206ef` from readiness commit
-`a89c52a3c47b074cfb568340206e614823fb3c26` was also checked with isolated `--help`:
-startup and argument parsing worked without creating a capture. That is not a
-real Linux capture or full isolated execution of its inventory commands.
-
 This is not a sandbox for a compromised host: Bash, Git, Python and installed
 standard-library code must be trusted. Inventory subprocesses still inherit the
-machine's configuration and need review. A real capture/import of the approved
-release remains mandatory before enabling the still-empty release pins.
+machine's configuration and need review.
 
 Primary references reviewed 2026-11-07:
 - https://git-scm.com/docs/git-update-index

@@ -54,12 +54,12 @@
 
     <section id="share" tabindex="-1" class="content-section" aria-labelledby="share-title">
       <div class="section-heading"><p class="eyebrow">Start here</p><h2 id="share-title">Open your snapshot.<br>Nothing uploads yet.</h2></div>
-      <div class="steps"><article><span>01</span><p><strong>Open locally</strong>Choose the complete snapshot folder, or try the sample.</p></article><article><span>02</span><p><strong>Review carefully</strong>Check the report and scan. Detected identifiers block publishing.</p></article><article><span>03</span><p><strong>Choose to share</strong>Publish only the reviewed JSON for a link you can keep or share.</p></article></div>
+      <div class="steps"><article><span>01</span><p><strong>Open locally</strong>Choose the complete snapshot folder, or try the sample.</p></article><article><span>02</span><p><strong>Review carefully</strong>Check the report and scan. Identifiers in the snapshot JSON block publishing; matches in local-only files are listed for you to acknowledge.</p></article><article><span>03</span><p><strong>Choose to share</strong>Publish only the reviewed JSON for a link you can keep or share.</p></article></div>
       <div class="drop" data-drop aria-describedby="import-help">
         <div class="drop-symbol" aria-hidden="true">↑</div><h3>Drop your snapshot folder</h3>
         <p class="fine" id="import-help">Use the complete <code>snapshots/&lt;id&gt;/</code> folder for report and integrity review. A single JSON file opens a preview only.</p>
         <div class="import-actions"><label class="file button">Choose snapshot folder<input data-folder type="file" webkitdirectory multiple aria-describedby="import-help"></label><label class="file button ghost">Choose snapshot.json<input data-file type="file" accept="application/json,.json" aria-describedby="import-help"></label><button type="button" class="ghost" data-sample>Load sample</button></div>
-        <p class="drop-footnote">Don’t have a snapshot? The sample is synthetic and needs no personal files.</p>
+        <p class="drop-footnote">Don’t have a snapshot? <a href="#install">Install the collector</a> to capture one locally, or load the sample: it is synthetic and needs no personal files.</p>
       </div>
       <div data-stage aria-label="Snapshot preview and publish review"></div>
       <noscript><p class="banner">Enable JavaScript to import and review a snapshot in your browser. No files are uploaded by opening this page.</p></noscript>
@@ -67,12 +67,15 @@
 
     <section id="install" class="install-section" aria-labelledby="install-title">
       <div class="section-heading"><p class="eyebrow">The collector · Linux first</p><h2 id="install-title">Capture comes before sharing.</h2></div>
-      <p class="release-notice"><span class="release-dot" aria-hidden="true"></span> Installer unavailable: awaiting a verified release</p>
-      <p class="fine">The collector reads allow-listed machine information, redacts secrets and writes local files. It does not upload. The installer below currently stops safely without downloading or running collector code.</p>
-      <details class="installer-details"><summary>View the installer command and capture notes</summary><div class="stack"><div class="command"><code>curl -fsSL https://xsnapshot.app/install.sh | bash</code><button type="button" class="ghost" data-copy="curl -fsSL https://xsnapshot.app/install.sh | bash">Copy</button></div></div><p class="fine">An approved collector capture writes <code>snapshots/&lt;date&gt;/data/snapshot.json</code> and <code>REPORT.md</code>. Same-day reruns leave an existing snapshot in place unless you set <code>XSNAPSHOT_FORCE=1</code>. Keep a separate backup: this is not a disk image or automatic restore.</p></details>
+      <p class="release-notice"><span class="release-dot" aria-hidden="true"></span> Pinned to <a href="https://github.com/VeigaPunk/xsnapshot-pc/releases/tag/v1.0.0">collector v1.0.0</a></p>
+      <div class="stack"><div class="command"><code>curl -fsSL https://xsnapshot.app/install.sh | bash</code><button type="button" class="ghost" data-copy="curl -fsSL https://xsnapshot.app/install.sh | bash">Copy</button></div></div>
+      <p class="fine">Needs Linux, <code>git</code> and Python 3.10 or newer. The script fetches the v1.0.0 tag and checks it against that exact commit, byte for byte, before anything runs. The collector reads allow-listed machine information, redacts secrets and writes local files. It uploads nothing.</p>
+      <p class="fine">Your capture lands in <code>./xsnapshot-data/snapshots/&lt;date&gt;/</code>. Read its <code>REPORT.md</code> before sharing anything. Package inventory is Arch/pacman-specific today, so other distributions get a partial inventory. Same-day reruns keep the existing capture unless you set <code>XSNAPSHOT_FORCE=1</code>. This is a record, not a backup or disk image.</p>
+      <p class="fine"><a href="/install.sh">Read the script first</a> · <a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source ↗</a></p>
+      <p class="fine">Next: <a href="#share">open that complete folder above</a>. Nothing uploads until you choose to publish.</p>
     </section>
   </main>
-  <footer class="site-footer"><div class="wrap footer-row"><div><a class="brand" href="/">xsnapshot</a><p>Your machine changes. Keep the context.</p></div><div><p><a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source ↗</a> · <a href="/view.html?demo=1">Explore sample</a> · <a href="#install">Install status</a> · <a href="/recover.html">Recover a publication</a></p><p>Schema <code>xsnapshot/v1</code> · No accounts · No external fonts or analytics</p></div></div></footer>
+  <footer class="site-footer"><div class="wrap footer-row"><div><a class="brand" href="/">xsnapshot</a><p>Your machine changes. Keep the context.</p></div><div><p><a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source ↗</a> · <a href="/view.html?demo=1">Explore sample</a> · <a href="#install">Install the collector</a> · <a href="/recover.html">Recover a publication</a></p><p>Schema <code>xsnapshot/v1</code> · No accounts · No external fonts or analytics</p></div></div></footer>
   <script type="module" src="/assets/home.js"></script>
 </body>
 </html>

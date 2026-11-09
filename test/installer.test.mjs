@@ -9,6 +9,16 @@ const source = readFileSync(new URL('../public/install.sh', import.meta.url), 'u
 const official = 'https://github.com/VeigaPunk/xsnapshot-pc.git';
 const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
 const quote = s => `'${s.replaceAll("'", "'\\''")}'`;
+const RELEASE_TAG = 'v1.0.0';
+const RELEASE_COMMIT = '022c6f91eaf0e84b55b2c53e92218e6c7ef39e4f';
+const tagLine = /^COLLECTOR_TAG="[^"\n]*"$/m;
+const commitLine = /^COLLECTOR_COMMIT="[^"\n]*"$/m;
+// Replace the shipped release constants in an in-memory copy only. Throws if the
+// script layout changes, so a failed patch can never silently run the real pin.
+function pinned(tag, commit, script = source) {
+  assert.match(script, tagLine); assert.match(script, commitLine);
+  return script.replace(tagLine, `COLLECTOR_TAG="${tag}"`).replace(commitLine, `COLLECTOR_COMMIT="${commit}"`);
+}
 
 // Every execution is isolated. The only collector is this inert synthetic script;
 // git network protocols are disabled and clone is redirected to the local fixture.
@@ -73,7 +83,7 @@ else
   exec ${quote(realGit)} "$@"
 fi
 `, { mode: 0o755 });
-  const run = (extra = {}, script = source.replace('COLLECTOR_TAG=""', 'COLLECTOR_TAG="v-test"').replace('COLLECTOR_COMMIT=""', `COLLECTOR_COMMIT="${commit}"`)) =>
+  const run = (extra = {}, script = pinned('v-test', commit)) =>
     spawnSync('bash', [], { input: script, env: { ...env, ...extra }, cwd: base, encoding: 'utf8', timeout: 5000 });
   const log = () => existsSync(env.TEST_LOG) ? readFileSync(env.TEST_LOG, 'utf8') : '';
   return { repo, base, git, run, log, env };
@@ -85,15 +95,46 @@ function refused(f, result, message) {
   assert.equal(f.log(), '');
 }
 
-test('production installer stays unavailable even with environment pin overrides', t => {
-  const f = fixture(t);
-  refused(f, f.run({ COLLECTOR_TAG: 'v-test', COLLECTOR_COMMIT: f.git('rev-parse', 'HEAD') }, source), /verified tagged collector release/);
+test('shipped installer pins collector v1.0.0 to its exact commit, once, as constants', () => {
+  assert.equal(source.match(new RegExp(tagLine, 'gm')).length, 1);
+  assert.equal(source.match(new RegExp(commitLine, 'gm')).length, 1);
+  assert.match(source, /^COLLECTOR_TAG="v1\.0\.0"$/m);
+  assert.match(source, /^COLLECTOR_COMMIT="022c6f91eaf0e84b55b2c53e92218e6c7ef39e4f"$/m);
+  assert.match(RELEASE_COMMIT, /^[0-9a-f]{40}$/);
+  assert.match(source, new RegExp(`^REPO_URL="${official.replaceAll('.', '\\.')}"$`, 'm'));
+  // The pin is never read from the environment (no ${VAR:-default} or := forms).
+  assert.doesNotMatch(source, /\$\{COLLECTOR_(TAG|COMMIT)[:=?+-]/);
+  assert.doesNotMatch(source, /\$\{REPO_URL[:=?+-]/);
+});
+test('environment variables cannot override the shipped pin', t => {
+  // Existing synthetic checkout: the shipped script never clones, so nothing reaches the network.
+  const f = fixture(t), commit = f.git('rev-parse', 'HEAD');
+  const result = f.run({ COLLECTOR_TAG: 'v-test', COLLECTOR_COMMIT: commit, REPO_URL: f.repo }, source);
+  refused(f, result, /does not match the pinned commit/);
+  assert.notEqual(commit, RELEASE_COMMIT);
+});
+for (const [tag, commit, label] of [['', RELEASE_COMMIT, 'empty tag'], [RELEASE_TAG, '', 'empty commit'], [RELEASE_TAG, 'A'.repeat(40), 'uppercase commit'], [RELEASE_TAG, 'a'.repeat(39), 'short commit'], [RELEASE_TAG, 'main', 'branch-like commit']]) test(`fail-closed guard refuses a ${label} pin`, t => {
+  const f = fixture(t), destination = join(f.base, 'not-cloned');
+  refused(f, f.run({ XSNAPSHOT_DIR: destination }, pinned(tag, commit)), /verified tagged collector release/);
+  assert.equal(existsSync(destination), false);
+});
+test('final messages name the complete dated folder and say nothing was uploaded', t => {
+  const f = fixture(t), folder = join(f.env.XSNAPSHOT_STATE_DIR, 'snapshots', '2020-01-02');
+  const first = f.run();
+  assert.equal(first.status, 0, first.stderr);
+  assert.ok(first.stdout.includes(`Local snapshot folder: ${folder}`), first.stdout);
+  assert.ok(first.stdout.includes(`complete folder (not just data/snapshot.json):\n  ${folder}\n`), first.stdout);
+  assert.match(first.stdout, /Nothing was uploaded\./);
+  const repeat = f.run();
+  assert.ok(repeat.stdout.includes(`choose this complete folder: ${folder}`), repeat.stdout);
+  assert.match(repeat.stdout, /nothing was uploaded/);
+  assert.doesNotMatch(first.stdout + repeat.stdout, /drop (only )?(the )?data\/snapshot\.json/i);
 });
 for (const annotated of [false, true]) test(`verified ${annotated ? 'annotated' : 'lightweight'} tag: collect, rerun, explicit force`, t => {
   const f = fixture(t, { annotated });
   const first = f.run();
   assert.equal(first.status, 0, first.stderr);
-  assert.match(first.stdout, /complete snapshot folder/);
+  assert.match(first.stdout, /choose this complete folder/);
   assert.match(first.stdout, /JSON-only imports are local previews/);
   assert.equal(f.log(), 'collect\n');
   const repeat = f.run();
@@ -116,7 +157,7 @@ test('wrong origin fails closed', t => {
 test('wrong HEAD fails closed', t => {
   const f = fixture(t); f.git('checkout', '--orphan', 'other'); f.git('commit', '-m', 'Different commit');
   // Original tag remains the release pin rather than current HEAD.
-  const script = source.replace('COLLECTOR_TAG=""', 'COLLECTOR_TAG="v-test"').replace('COLLECTOR_COMMIT=""', `COLLECTOR_COMMIT="${f.git('rev-parse', 'v-test')}"`);
+  const script = pinned('v-test', f.git('rev-parse', 'v-test'));
   refused(f, f.run({}, script), /pinned commit/);
 });
 test('branch with the configured name is not a release tag', t => {
@@ -125,7 +166,7 @@ test('branch with the configured name is not a release tag', t => {
 });
 test('tag moved away from HEAD fails closed', t => {
   const f = fixture(t); f.git('commit', '--allow-empty', '-m', 'Another commit');
-  const script = source.replace('COLLECTOR_TAG=""', 'COLLECTOR_TAG="v-test"').replace('COLLECTOR_COMMIT=""', `COLLECTOR_COMMIT="${f.git('rev-parse', 'HEAD')}"`);
+  const script = pinned('v-test', f.git('rev-parse', 'HEAD'));
   refused(f, f.run({}, script), /tag does not match/);
 });
 for (const tracked of [true, false]) test(`${tracked ? 'tracked' : 'untracked'} changes refuse execution`, t => {
@@ -152,7 +193,7 @@ test('symlink destination is refused', t => {
 
 test('new clone at a different commit is never executed', t => {
   const f = fixture(t);
-  const script = source.replace('COLLECTOR_TAG=""', 'COLLECTOR_TAG="v-test"').replace('COLLECTOR_COMMIT=""', 'COLLECTOR_COMMIT="' + 'a'.repeat(40) + '"');
+  const script = pinned('v-test', 'a'.repeat(40));
   refused(f, f.run({ XSNAPSHOT_DIR: join(f.base, 'wrong clone') }, script), /pinned commit/);
 });
 
