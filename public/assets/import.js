@@ -45,7 +45,13 @@ async function digest(bytes) {
 }
 function decode(bytes) { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); }
 
-/** Files stay local. Only returned snapshot text may enter the publish request. */
+/**
+ * Files stay local. Only returned snapshot text may enter the publish request.
+ * Identifier-shaped text in local-only etc/ and applied/ bodies is reported as
+ * localFindings (rule ids and counts only, never matched text); it is not an
+ * integrity failure because those bodies are never uploaded. The exact snapshot
+ * JSON publish gate stays a hard block.
+ */
 export async function importSnapshot(files, { signal } = {}) {
   signal?.throwIfAborted();
   if (!files.length || files.length > MAX_IMPORT_FILES) throw new Error('Choose one snapshot folder (at most 4096 files).');
@@ -75,7 +81,7 @@ export async function importSnapshot(files, { signal } = {}) {
   const text = decode(jsonBytes);
   const gate = inspectPublishText(text);
   if (!gate.data || !['ok', 'privacy_blocked'].includes(gate.code)) throw new Error('The selected snapshot failed structure validation: ' + gate.code + '.');
-  if (!directory) return { text, gate, directory: false, verified: false, report: '', reasons: ['JSON-only preview: report and artifact files were not supplied. Choose the complete snapshot folder to publish.'] };
+  if (!directory) return { text, gate, directory: false, verified: false, report: '', localFindings: [], reasons: ['JSON-only preview: report and artifact files were not supplied. Choose the complete snapshot folder to publish.'] };
   const reasons = [];
   const data = gate.data;
   if (!gate.ok) reasons.push('The exact snapshot JSON did not pass the publish gate.');
@@ -84,6 +90,7 @@ export async function importSnapshot(files, { signal } = {}) {
   const sizes = new Map();
   let report = '';
   let sealText = '';
+  const localFindings = [];
   for (const [path, file] of entries) {
     signal?.throwIfAborted();
     const bytes = path === jsonPath ? jsonBytes : await file.arrayBuffer();
@@ -94,7 +101,10 @@ export async function importSnapshot(files, { signal } = {}) {
     if (path === 'ARTIFACTS.sha256') sealText = decode(bytes);
     if (path.startsWith('etc/') || path.startsWith('applied/')) {
       const scan = scanSnapshot({ config: decode(bytes) });
-      if (scan.reviewCount || scan.infoCount || scan.truncated) reasons.push(`Identifier scan blocked ${path}. Correct the source capture.`);
+      if (scan.reviewCount || scan.infoCount || scan.truncated) {
+        const rules = Object.keys(scan.counts).sort().map(id => ({ id, review: scan.counts[id].review, info: scan.counts[id].info }));
+        localFindings.push({ path, rules, truncated: scan.truncated === true });
+      }
     }
   }
   const seal = new Map();
@@ -135,5 +145,6 @@ export async function importSnapshot(files, { signal } = {}) {
     if (!Array.isArray(data.packages?.[key]) || data.packages[`${key}_count`] !== data.packages[key].length) reasons.push(`Package ${key} count mismatch.`);
   }
   if (!report.trim()) reasons.push('REPORT.md is empty.');
-  return { text, gate, directory: true, verified: reasons.length === 0, report, reasons: [...new Set(reasons)] };
+  localFindings.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  return { text, gate, directory: true, verified: reasons.length === 0, report, localFindings, reasons: [...new Set(reasons)] };
 }
