@@ -33,7 +33,14 @@ const PRIVATE_KEY_RE = /-----BEGIN (?:OPENSSH |RSA |EC |DSA |ENCRYPTED )?PRIVATE
 const OBJECT_KEYS = ["host", "os", "hardware", "storage", "desktop", "packages", "privacy"];
 const ARRAY_KEYS = ["config_index", "artifacts"];
 
-
+// One pacman inventory line: `<name> <version>` (all/explicit/foreign) or the
+// collector's `expac -H M '%m %n %v'` line `<size> MiB <name> <version>` (largest).
+// Group 1 ends where the version (after an optional epoch) begins.
+const INVENTORY_LINE_RE = /^([A-Za-z0-9@._+:/-]+\s+(?:\d+:)?)[0-9][^\s]*$/;
+const LARGEST_LINE_RE = /^(\d+\.\d{2} MiB [A-Za-z0-9@._+-]+ (?:\d+:)?)[0-9][^\s]*$/;
+// A whole systemd unit token `name@instance.type` (systemd's unit-name charset
+// plus `\xNN` escapes). `target` is excluded because `.target` is a real TLD.
+const UNIT_TOKEN_RE = /^(?:[A-Za-z0-9:_.-]|\\x[0-9A-Fa-f]{2})+@(?:[A-Za-z0-9:_.-]|\\x[0-9A-Fa-f]{2})*\.(?:service|socket|timer|path)$/;
 
 const MAX_EXAMPLES = 8;
 
@@ -117,8 +124,9 @@ export async function sha256Hex(value) {
  * before an unlisted publish. It follows the raw-identifier patterns in
  * xsnapshot-pc tests/test_snapshot.py, plus emails, bearers, private keys,
  * and secret-shaped assignments. IPv6 text forms use a bounded local parser. Valid 64-hex SHA-256 fields are skipped.
- * Four-part numbers in recognized package inventory version strings are "info" because versions often
- * look like IPv4 (the collector documents the same false positive).
+ * Exemptions (see PRIVACY_SCAN.md): an IPv4-shaped token that starts the version field of a
+ * recognized package inventory line, and loopback/unspecified IPv4, are "info"; a whole systemd
+ * `name@instance.{service,socket,timer,path}` token in a `$.services.*` string is not an email.
  */
 export function scanSnapshot(data) {
   const findings = [];
@@ -139,14 +147,15 @@ export function scanSnapshot(data) {
     }
   }
 
-  function scanString(text, path, versionAllowed = false) {
-    const sample = text;
+  function scanString(text, path, context = {}) {
     for (const address of ipv6Addresses(text)) add("ipv6", "review", path, address);
-    const rules = rulesFor(path, versionAllowed);
-    for (const rule of rules) {
+    for (const rule of rulesFor()) {
       const re = new RegExp(rule.source, rule.flags);
-      for (const match of sample.matchAll(re)) {
-        add(rule.id, rule.severity, path, match[0]);
+      for (const match of text.matchAll(re)) {
+        if (rule.id === "email" && context.unitListing && isSystemdUnitToken(text, match)) continue;
+        const severity = rule.id === "ipv4"
+          && (match.index === context.versionAt || isNonIdentifyingIpv4(match[0])) ? "info" : rule.severity;
+        add(rule.id, severity, path, match[0]);
       }
     }
   }
@@ -154,7 +163,10 @@ export function scanSnapshot(data) {
   function walk(value, path, segments = []) {
     if (typeof value === "string") {
       if ((path.endsWith(".sha256") || path.endsWith(".snapshot_sha256")) && /^[a-f0-9]{64}$/i.test(value)) return;
-      scanString(value, path, segments.length === 3 && segments[0] === "packages" && ["all", "explicit", "foreign"].includes(segments[1]) && Number.isInteger(segments[2]) && /^[A-Za-z0-9@._+:/-]+\s+[0-9][^\s]*$/.test(value));
+      scanString(value, path, {
+        versionAt: inventoryVersionAt(value, segments),
+        unitListing: segments.length === 2 && segments[0] === "services",
+      });
       return;
     }
     if (Array.isArray(value)) {
@@ -185,8 +197,33 @@ export function scanSnapshot(data) {
   return { findings, counts, reviewCount, infoCount, truncated };
 }
 
-function rulesFor(path, versionAllowed = false) {
-  const ipv4Severity = versionAllowed ? "info" : "review";
+/** Index where the version starts in a recognized `packages.<list>[i]` line, else -1. */
+function inventoryVersionAt(value, segments) {
+  if (segments.length !== 3 || segments[0] !== "packages" || !Number.isInteger(segments[2])) return -1;
+  const shape = segments[1] === "largest" ? LARGEST_LINE_RE
+    : ["all", "explicit", "foreign"].includes(segments[1]) ? INVENTORY_LINE_RE : null;
+  const match = shape && shape.exec(value);
+  return match ? match[1].length : -1;
+}
+
+/** Canonical 127.0.0.0/8 (loopback) or exactly 0.0.0.0 (unspecified). */
+function isNonIdentifyingIpv4(text) {
+  const octets = text.split(".");
+  if (!octets.every((octet) => /^(?:0|[1-9]\d{0,2})$/.test(octet) && Number(octet) <= 255)) return false;
+  return octets[0] === "127" || octets.every((octet) => octet === "0");
+}
+
+/** True when an email-rule match is exactly one whitespace-delimited systemd unit token. */
+function isSystemdUnitToken(text, match) {
+  const end = match.index + match[0].length;
+  if (end < text.length && !/\s/.test(text[end])) return false;
+  let start = match.index;
+  while (start > 0 && !/\s/.test(text[start - 1])) start -= 1;
+  const token = text.slice(start, end);
+  return token.length <= 255 && UNIT_TOKEN_RE.test(token);
+}
+
+function rulesFor() {
   return [
     {
       id: "uuid",
@@ -202,7 +239,7 @@ function rulesFor(path, versionAllowed = false) {
     },
     {
       id: "ipv4",
-      severity: ipv4Severity,
+      severity: "review",
       source: "(?<![\\w.])(?:\\d{1,3}\\.){3}\\d{1,3}(?![\\w.])",
       flags: "g",
     },
