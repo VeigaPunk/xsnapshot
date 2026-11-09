@@ -1,7 +1,8 @@
-/* xsnapshot landing (public/index.html only). Shared chrome, controls and
-   the rendered-snapshot components live in base.css; tokens in tokens.css.
-   The page reads as one instrument: hairline-separated bands, numbered
-   section eyebrows, and the product's own record as the hero. */
+/* xsnapshot landing (public/index.html only). Shared chrome and controls live
+   in base.css; the record vocabulary (.record, .record-specs, .record-counts)
+   in viewer.css, because the viewer's Summary renders the same component.
+   The page reads as one instrument: hairline bands, numbered sections, and
+   the synthetic sample's record as the hero. */
 
 main.wrap > section {
   border-top: 1px solid var(--line);
@@ -11,23 +12,33 @@ main.wrap > .hero {
   border-top: 0;
 }
 
-/* ---------- hero ---------- */
+/* ---------- hero: copy top-left, install bottom-left, record right ---------- */
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 64px;
-  align-items: start;
+  grid-template-areas:
+    "copy record"
+    "install record";
+  grid-template-rows: auto 1fr;
+  gap: 40px 64px;
 }
 .hero-copy {
+  grid-area: copy;
+  min-width: 0;
+}
+.hero .record {
+  grid-area: record;
+  align-self: start;
+}
+.hero-install {
+  grid-area: install;
+  align-self: end;
   min-width: 0;
   padding-top: 24px;
+  border-top: 1px solid var(--line);
 }
 .hero h1 {
   margin-bottom: 24px;
-}
-/* a mono comma or period sits mid-cell: pull it to the word it ends */
-.tuck {
-  margin-left: -0.2em;
 }
 .hero .lede {
   margin-bottom: 24px;
@@ -36,13 +47,7 @@ main.wrap > .hero {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 24px;
-}
-.hero-install {
-  max-width: 560px;
-  margin-top: 40px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
+  gap: 4px 24px;
 }
 .hero-install .kicker {
   margin: 0 0 4px;
@@ -52,97 +57,13 @@ main.wrap > .hero {
   font-size: 12px;
   line-height: 17px;
 }
-
-/* the record: the synthetic sample as the viewer reads it */
-.record {
-  min-width: 0;
-  margin: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--bg);
-  overflow: hidden;
+.hero-install .fine a {
+  display: inline-block;
+  padding-block: 12px; /* a 44px target inside a 17px line */
+  margin-block: -12px;
 }
-.record-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
-  padding: 8px 20px;
-  border-bottom: 1px solid var(--line);
-  font-size: 12px;
-  line-height: 17px;
-}
-.record-path {
-  min-width: 0;
-  color: var(--muted-raised);
+.hero .record-path {
   white-space: nowrap;
-}
-.record-body {
-  padding: 20px 20px 24px;
-}
-.record-host {
-  margin: 0;
-  font-size: 20px;
-  line-height: 24px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.record-id .meta {
-  margin: 4px 0 0;
-}
-.record-specs {
-  margin: 16px 0 0;
-  border-top: 1px solid var(--line);
-}
-.record-specs > div {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 13px;
-  line-height: 20px;
-}
-.record-specs dt,
-.record-counts dt {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 20px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.record-specs dd,
-.record-counts dd {
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.record-counts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 0;
-  border-bottom: 1px solid var(--line);
-}
-.record-counts > div {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 2px;
-  padding: 12px 0 12px 16px;
-  border-left: 1px solid var(--line);
-}
-.record-counts > div:first-child {
-  padding-left: 0;
-  border-left: 0;
-}
-.record-counts dd {
-  font-size: 26px;
-  line-height: 29px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
 }
 .record-files {
   margin-top: 20px;
@@ -202,6 +123,7 @@ main.wrap > .hero {
   text-transform: uppercase;
   text-align: right;
 }
+/* the one crossing: the only file that can leave the machine */
 .file-list .is-shared code {
   color: var(--text-strong);
   font-weight: 700;
@@ -224,18 +146,19 @@ main.wrap > .hero {
 .section-lead > p:not(.eyebrow):not(.release-notice) {
   max-width: 46ch;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
 }
 
-/* ---------- 01 uses: sticky lead, numbered rows ---------- */
+/* ---------- 01 uses: sticky lead, hairline rows ---------- */
 .uses {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   gap: 64px;
   align-items: start;
 }
-.uses .section-lead {
+.uses .section-lead,
+.install .section-lead {
   position: sticky;
   top: calc(var(--topbar-h) + 30px);
 }
@@ -246,54 +169,23 @@ main.wrap > .hero {
   border-top: 1px solid var(--line);
 }
 .use-list li {
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
-  gap: 16px;
   padding: 22px 0;
   border-bottom: 1px solid var(--line);
-}
-.use-index {
-  padding-top: 1px;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 18px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.use-list .kicker {
-  margin: 0 0 4px;
 }
 .use-list h3 {
   margin-bottom: 8px;
 }
-.use-list p:not(.kicker) {
+.use-list p {
   max-width: 60ch;
-  margin-bottom: 4px;
+  margin-bottom: 8px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
 }
 .use-list a {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 24px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
   font-weight: 700;
-  color: var(--text);
-}
-.use-list a:hover {
-  color: var(--accent);
-}
-.use-list a span {
-  color: var(--accent);
-}
-.use-list a::after {
-  content: "";
-  position: absolute;
-  inset: -10px -4px;
 }
 .context-note {
   grid-column: 2;
@@ -315,15 +207,12 @@ main.wrap > .hero {
 .boundary-head .eyebrow {
   grid-column: 1 / -1;
 }
-.boundary-head h2 {
-  margin: 0;
-}
 .boundary-head > p:last-child {
   justify-self: end;
   max-width: 46ch;
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
 }
 .ledger {
@@ -340,17 +229,10 @@ main.wrap > .hero {
   border-left: 1px solid var(--line);
 }
 .ledger .kicker {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   margin: 0 0 12px;
 }
 .ledger .is-shared .kicker {
   color: var(--accent);
-}
-/* lime marks the one crossing; the local side's signal stays neutral */
-.ledger .signal {
-  background: var(--muted);
 }
 .ledger h3 {
   margin-bottom: 16px;
@@ -361,7 +243,7 @@ main.wrap > .hero {
 .ledger p {
   max-width: 52ch;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
 }
 .ledger .ledger-warning {
@@ -378,7 +260,7 @@ main.wrap > .hero {
 .ledger-files li {
   padding: 8px 0;
   border-top: 1px solid var(--line);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
 }
 .ledger-files li:first-child {
@@ -394,6 +276,9 @@ main.wrap > .hero {
 }
 
 /* ---------- 03 import ---------- */
+#share:focus {
+  outline: none; /* the skip link's programmatic target, not a control */
+}
 .import-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
@@ -414,15 +299,16 @@ main.wrap > .hero {
   border-bottom: 1px solid var(--line);
 }
 .steps li > span {
-  color: var(--accent);
+  color: var(--muted);
   font-size: 11px;
   line-height: 20px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .steps p {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
 }
 .steps strong {
@@ -447,34 +333,93 @@ main.wrap > .hero {
 .drop:focus-within {
   border-color: var(--line-control-hover);
 }
-.drop-symbol {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--line-control);
-  border-radius: var(--r-field);
-  color: var(--accent);
-  font-size: 20px;
-  line-height: 1;
+/* the expected folder, in the record's file-tree style */
+.drop-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 17px;
 }
-.drop.hot .drop-symbol {
-  border-color: var(--accent);
+.drop-path code {
+  color: var(--text);
+}
+.drop-path span {
+  color: var(--muted);
+}
+.drop.hot .drop-path code {
+  color: var(--accent);
 }
 .drop h3 {
-  margin: 20px 0 8px;
+  margin: 24px 0 8px;
   font-size: 24px;
   line-height: 29px;
   letter-spacing: -0.03em;
 }
 .drop .fine {
-  max-width: 52ch;
+  max-width: 60ch;
   margin-bottom: 24px;
+  font-size: 14px;
 }
 .import-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+}
+/* the sample is a quieter third way in, not a third pill */
+.drop-sample {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+.drop-sample .quiet {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+}
+.drop-sample .quiet:hover:not(:disabled) {
+  background: transparent;
+  color: var(--text-strong);
+  text-decoration-color: currentColor;
+}
+.drop-sample .quiet:active:not(:disabled) {
+  transform: none;
+}
+.drop-sample .quiet:disabled {
+  color: var(--muted);
+}
+/* a compact loaded state, announced politely by home.js */
+.drop-status:not(:empty) {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--ok);
+  border-radius: var(--r-field);
+  font-size: 13px;
+  line-height: 20px;
+}
+.drop-status:not(:empty)::before {
+  content: "✓ ";
+  content: "✓ " / "";
+  color: var(--ok);
+  font-weight: 700;
+}
+.drop-status:empty {
+  margin: 0;
 }
 .drop-footnote {
   max-width: 60ch;
@@ -491,6 +436,9 @@ main.wrap > .hero {
 [data-stage] > .banner:only-child {
   padding: 20px 24px;
 }
+[data-stage] .block > h2:focus {
+  outline: none; /* programmatic focus after a load; the status line announces it */
+}
 
 /* ---------- 04 install ---------- */
 .install {
@@ -499,16 +447,12 @@ main.wrap > .hero {
   gap: 64px;
   align-items: start;
 }
-.install .section-lead {
-  position: sticky;
-  top: calc(var(--topbar-h) + 30px);
-}
 .release-notice {
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
 }
 .install-body .command {
@@ -524,7 +468,7 @@ main.wrap > .hero {
   gap: 16px;
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
 }
 .spec-list dt {
@@ -543,16 +487,14 @@ main.wrap > .hero {
 .install-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 24px;
+  gap: 0 24px;
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
 }
 .install-links a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
+  display: inline-block;
+  padding-block: 12px;
   font-weight: 700;
 }
 
@@ -570,25 +512,32 @@ main.wrap > .hero {
   .uses,
   .import-grid,
   .install {
-    gap: 40px;
+    column-gap: 40px;
   }
   .drop {
     padding: 30px;
   }
 }
+/* one column: copy, then the record, then the install line */
 @media (max-width: 900px) {
-  .hero,
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "copy"
+      "record"
+      "install";
+    grid-template-rows: none;
+    row-gap: 30px;
+  }
   .uses,
   .import-grid,
   .install,
   .boundary-head {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .hero-copy {
-    padding-top: 0;
+    gap: 40px;
   }
   .hero-copy,
-  .record {
+  .hero .record {
     max-width: 640px;
   }
   .uses .section-lead,
@@ -630,24 +579,14 @@ main.wrap > .hero {
     align-items: stretch;
   }
 }
+/* phones: a compact record (path, host, counts, folder) inside the first screen */
 @media (max-width: 480px) {
-  .command code {
-    font-size: 12px;
+  .hero .record-specs {
+    display: none;
   }
-  .record-bar,
-  .record-body,
-  .record figcaption {
-    padding-inline: 16px;
-  }
-  .record-specs > div {
-    grid-template-columns: 76px minmax(0, 1fr);
-  }
-  .record-counts > div {
-    padding-left: 12px;
-  }
-  .record-counts dd {
-    font-size: 22px;
-    line-height: 26px;
+  .hero .record-counts {
+    margin-top: 16px;
+    border-top: 1px solid var(--line);
   }
   .file-list li {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -659,16 +598,15 @@ main.wrap > .hero {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
   }
-  .use-list li,
   .steps li {
     grid-template-columns: 24px minmax(0, 1fr);
     gap: 12px;
   }
 }
 @media (forced-colors: active) {
-  .record,
   .ledger,
-  .drop {
+  .drop,
+  .drop-status:not(:empty) {
     border-color: CanvasText;
   }
   .file-list::before,

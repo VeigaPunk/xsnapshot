@@ -11,6 +11,8 @@
   <link rel="preload" href="/assets/fonts/jetbrains-mono-nl-nerd-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/tokens.css">
   <link rel="stylesheet" href="/assets/base.css">
+  <link rel="stylesheet" href="/assets/viewer.css">
+  <link rel="stylesheet" href="/assets/workbench.css">
   <link rel="stylesheet" href="/assets/landing.css">
 </head>
 <body>
@@ -30,15 +32,10 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="signal" aria-hidden="true"></span>A last-known-good record of your PC</p>
         <h1 id="hero-title">Your PC<span class="tuck">,</span><br> <em>on the record<span class="tuck">.</span></em></h1>
-        <p class="lede">Hardware, packages, config index and wiring, written by one local command into a dated folder you keep. Open it here to review it, plan the next change or a rebuild, and share the JSON only if you choose.</p>
+        <p class="lede">One local command writes your hardware, packages, config index and wiring to a dated folder. Review it here. Share only the JSON, only if you choose.</p>
         <div class="hero-actions">
           <a class="button" href="#share">Open a snapshot <span aria-hidden="true">↓</span></a>
           <a class="text-link" href="/view.html?demo=1">Explore the sample <span aria-hidden="true">↗</span></a>
-        </div>
-        <div class="hero-install">
-          <p class="kicker">Capture · Linux</p>
-          <div class="command"><code>curl -fsSL https://xsnapshot.app/install.sh | bash</code><button type="button" class="ghost" data-copy="curl -fsSL https://xsnapshot.app/install.sh | bash">Copy</button></div>
-          <p class="fine">Pinned to collector v1.0.0. It reads allow-listed machine information, redacts secrets and writes local files. It uploads nothing.</p>
         </div>
       </div>
 
@@ -48,10 +45,8 @@
           <span class="pill">Synthetic sample</span>
         </div>
         <div class="record-body">
-          <div class="record-id">
-            <p class="record-host" translate="no">checkpoint</p>
-            <p class="meta" translate="no">2026-11-05 · 2026-11-05T12:00:00Z · xsnapshot/v1 · xsnapshot-pc 1.0.0</p>
-          </div>
+          <p class="record-host" translate="no">checkpoint</p>
+          <p class="meta" translate="no">2026-11-05T12:00:00Z · xsnapshot/v1 · xsnapshot-pc 1.0.0</p>
           <dl class="record-specs">
             <div><dt>OS</dt><dd>Example Linux</dd></div>
             <div><dt>Kernel</dt><dd>6.12.0-example</dd></div>
@@ -67,7 +62,7 @@
           <div class="record-files">
             <p class="kicker">Folder · sealed by ARTIFACTS.sha256</p>
             <ul class="file-list" translate="no">
-              <li class="is-shared"><code>snapshot.json</code><span class="file-hash">JSON</span><span class="file-scope">Publishable <span aria-hidden="true">↗</span></span></li>
+              <li class="is-shared"><code>snapshot.json</code><span class="file-hash">JSON</span><span class="file-scope">Publishable</span></li>
               <li><code>REPORT.md</code><span class="file-hash">52dede9e</span><span class="file-scope">Local</span></li>
               <li><code>ARTIFACTS.sha256</code><span class="file-hash">seal</span><span class="file-scope">Local</span></li>
               <li><code>applied/.bashrc</code><span class="file-hash">65fb7a4b</span><span class="file-scope">Local</span></li>
@@ -76,8 +71,14 @@
             </ul>
           </div>
         </div>
-        <figcaption id="record-caption">The synthetic sample as the viewer reads it: its summary, its seal, and the one file that can leave. Not a real machine.</figcaption>
+        <figcaption id="record-caption">Synthetic sample from <code>fixtures/sample-snapshot.json</code>. Not a real machine. Only <code>snapshot.json</code> can be published.</figcaption>
       </figure>
+
+      <div class="hero-install">
+        <p class="kicker">Capture · Linux</p>
+        <div class="command"><code><span class="nw">curl -fsSL</span> <span class="nw">https://xsnapshot.app/install.sh</span> <span class="nw">| bash</span></code><button type="button" class="ghost" data-copy="curl -fsSL https://xsnapshot.app/install.sh | bash">Copy</button></div>
+        <p class="fine">Pinned to collector v1.0.0 · uploads nothing · <a href="/install.sh">Read the script first</a></p>
+      </div>
     </section>
 
     <section id="why" class="uses" aria-labelledby="why-title">
@@ -86,13 +87,13 @@
         <h2 id="why-title">One record.<br>Five ways to use it.</h2>
         <p>Capture a working setup before a big change. Later, use the record to reason about what you had, what you need and what to try.</p>
       </div>
-      <ol class="use-list">
-        <li><span class="use-index">01</span><div><p class="kicker">Optimize</p><h3>Check before changing.</h3><p>Review capture age, recorded memory headroom and missing hardware details before changing settings or buying parts.</p><a href="/view.html?demo=1&amp;goal=optimize">Explore the snapshot checks <span aria-hidden="true">↗</span></a></div></li>
-        <li><span class="use-index">02</span><div><p class="kicker">Run AI locally</p><h3>Make model memory tangible.</h3><p>Compare documented model sizes and weight precision against a memory budget. Adjust runtime and context allowances yourself.</p><a href="/view.html?demo=1&amp;goal=models">Try the local memory calculator <span aria-hidden="true">↗</span></a></div></li>
-        <li><span class="use-index">03</span><div><p class="kicker">Troubleshoot</p><h3>Start with evidence.</h3><p>Keep the recorded kernel, drivers, services and packages beside safe checklists for boot, graphics, network and update issues.</p><a href="/view.html?demo=1&amp;goal=troubleshoot">Open a troubleshooting checklist <span aria-hidden="true">↗</span></a></div></li>
-        <li><span class="use-index">04</span><div><p class="kicker">Rebuild</p><h3>Make a plan before you wipe.</h3><p>Turn your inventory into a reinstall checklist. Keep the local config artifacts and a separate backup for the actual rebuild.</p><a href="/view.html?demo=1&amp;goal=rebuild">Build a checklist from the inventory <span aria-hidden="true">↗</span></a></div></li>
-        <li><span class="use-index">05</span><div><p class="kicker">Gaming</p><h3>Put performance in context.</h3><p>Compare RAM and VRAM with sourced game profiles. Import your own frame-time CSV to calculate average FPS and 1% lows, entirely in your browser.</p><a href="/view.html?demo=1&amp;goal=gaming">Explore requirements and measured frame times <span aria-hidden="true">↗</span></a></div></li>
-      </ol>
+      <ul class="use-list">
+        <li><h3>Check before changing.</h3><p>Review capture age, recorded memory headroom and missing hardware details before changing settings or buying parts.</p><a href="/view.html?demo=1&amp;goal=optimize">Explore the snapshot&nbsp;checks&nbsp;<span aria-hidden="true">↗</span></a></li>
+        <li><h3>Make model memory tangible.</h3><p>Compare documented model sizes and weight precision against a memory budget. Adjust runtime and context allowances yourself.</p><a href="/view.html?demo=1&amp;goal=models">Try the local memory&nbsp;calculator&nbsp;<span aria-hidden="true">↗</span></a></li>
+        <li><h3>Start with evidence.</h3><p>Keep the recorded kernel, drivers, services and packages beside safe checklists for boot, graphics, network and update issues.</p><a href="/view.html?demo=1&amp;goal=troubleshoot">Open a troubleshooting&nbsp;checklist&nbsp;<span aria-hidden="true">↗</span></a></li>
+        <li><h3>Make a plan before you wipe.</h3><p>Turn your inventory into a reinstall checklist. Keep the local config artifacts and a separate backup for the actual rebuild.</p><a href="/view.html?demo=1&amp;goal=rebuild">Build a checklist from the&nbsp;inventory&nbsp;<span aria-hidden="true">↗</span></a></li>
+        <li><h3>Put performance in context.</h3><p>Compare RAM and VRAM with sourced game profiles. Import your own frame-time CSV to calculate average FPS and 1% lows, entirely in your browser.</p><a href="/view.html?demo=1&amp;goal=gaming">Explore requirements and measured frame&nbsp;times&nbsp;<span aria-hidden="true">↗</span></a></li>
+      </ul>
       <p class="context-note">A snapshot is a point-in-time record. Memory estimates are not compatibility guarantees; publisher FPS targets are not predictions for your PC. The tools show what they know and what still needs checking.</p>
     </section>
 
@@ -104,7 +105,7 @@
       </div>
       <div class="ledger">
         <article>
-          <p class="kicker"><span class="signal" aria-hidden="true"></span>Stays local</p>
+          <p class="kicker">Stays local</p>
           <h3>Your report and artifact files</h3>
           <ul class="ledger-files">
             <li><code>REPORT.md</code><small>Read the privacy section before publishing.</small></li>
@@ -113,7 +114,7 @@
           </ul>
         </article>
         <article class="is-shared">
-          <p class="kicker">Only if you publish <span aria-hidden="true">↗</span></p>
+          <p class="kicker">Only if you publish</p>
           <h3>The snapshot JSON</h3>
           <p>Hardware, software inventory and a config index become readable through an unlisted link. No report or artifact bodies are uploaded.</p>
           <p class="ledger-warning">Anyone with the link can read it. Unlisted does not mean private. Keep your delete token to remove the published copy.</p>
@@ -133,11 +134,13 @@
           </ol>
         </div>
         <div class="drop" data-drop aria-describedby="import-help">
-          <div class="drop-symbol" aria-hidden="true">↑</div>
+          <p class="drop-path"><code translate="no">./xsnapshot-data/snapshots/&lt;date&gt;/</code><span>the folder the collector writes</span></p>
           <h3>Drop your snapshot folder</h3>
           <p class="fine" id="import-help">Use the complete <code>snapshots/&lt;id&gt;/</code> folder for report and integrity review. A single JSON file opens a preview only.</p>
-          <div class="import-actions"><label class="file button">Choose snapshot folder<input data-folder type="file" webkitdirectory multiple aria-describedby="import-help"></label><label class="file button ghost">Choose snapshot.json<input data-file type="file" accept="application/json,.json" aria-describedby="import-help"></label><button type="button" class="ghost" data-sample>Load sample</button></div>
-          <p class="drop-footnote">Don’t have a snapshot? <a href="#install">Install the collector</a> to capture one locally, or load the sample: it is synthetic and needs no personal files.</p>
+          <div class="import-actions"><label class="file button">Choose snapshot folder<input data-folder type="file" webkitdirectory multiple aria-describedby="import-help"></label><label class="file button ghost">Choose snapshot.json<input data-file type="file" accept="application/json,.json" aria-describedby="import-help"></label></div>
+          <p class="drop-sample"><button type="button" class="quiet" data-sample>Load sample</button><span>Synthetic. Needs no personal files.</span></p>
+          <p class="drop-status" data-drop-status role="status"></p>
+          <p class="drop-footnote">Don’t have a snapshot? <a href="#install">Install the collector</a> to capture one locally.</p>
         </div>
       </div>
       <div data-stage aria-label="Snapshot preview and publish review"></div>
@@ -151,7 +154,7 @@
         <p class="release-notice"><span class="release-dot" aria-hidden="true"></span>Pinned to <a href="https://github.com/VeigaPunk/xsnapshot-pc/releases/tag/v1.0.0">collector v1.0.0</a></p>
       </div>
       <div class="install-body">
-        <div class="command"><code>curl -fsSL https://xsnapshot.app/install.sh | bash</code><button type="button" class="ghost" data-copy="curl -fsSL https://xsnapshot.app/install.sh | bash">Copy</button></div>
+        <div class="command"><code><span class="nw">curl -fsSL</span> <span class="nw">https://xsnapshot.app/install.sh</span> <span class="nw">| bash</span></code><button type="button" class="ghost" data-copy="curl -fsSL https://xsnapshot.app/install.sh | bash">Copy</button></div>
         <dl class="spec-list">
           <div><dt>Needs</dt><dd>Linux, <code>git</code> and Python 3.10 or newer.</dd></div>
           <div><dt>Verifies</dt><dd>The script fetches the v1.0.0 tag and checks it against that exact commit, byte for byte, before anything runs.</dd></div>
@@ -161,7 +164,7 @@
           <div><dt>Reruns</dt><dd>Same-day reruns keep the existing capture unless you set <code>XSNAPSHOT_FORCE=1</code>.</dd></div>
           <div><dt>Is not</dt><dd>A backup or a disk image. It is a record.</dd></div>
         </dl>
-        <p class="install-links"><a href="/install.sh">Read the script first</a><a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source <span aria-hidden="true">↗</span></a><a href="#share">Then open that folder <span aria-hidden="true">↑</span></a></p>
+        <p class="install-links"><a href="/install.sh">Read the script first</a><a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source&nbsp;<span aria-hidden="true">↗</span></a><a href="#share">Then open that folder&nbsp;<span aria-hidden="true">↑</span></a></p>
       </div>
     </section>
   </main>
@@ -178,6 +181,7 @@
       </div>
     </div>
   </footer>
+  <p class="visually-hidden" data-copy-status role="status"></p>
   <script type="module" src="/assets/home.js"></script>
 </body>
 </html>

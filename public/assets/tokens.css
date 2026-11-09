@@ -90,4 +90,5 @@
   --ctl-size: 15px;
   --ctl-weight: 700;
   --ctl-gap: 8px;
+  --ctl-word: -0.25em; /* a mono space is 0.6em: labels read as words, not cells */
 }

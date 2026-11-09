@@ -1,8 +1,9 @@
 # Accessibility verification scope
 
 The product uses native form controls, labeled tabs, explicit result text and
-system fonts. These checks improve specific interactions; they do not certify
-the whole site as WCAG conformant.
+one self-hosted monospace family (JetBrains Mono NL, no remote requests).
+These checks improve specific interactions; they do not certify the whole site
+as WCAG conformant.
 
 ## Changes
 
@@ -19,6 +20,17 @@ the whole site as WCAG conformant.
   so state is not communicated only by color. Progress displays use system colors.
 - The existing reduced-motion preference keeps scrolling immediate. Narrow
   anchor offsets leave room for the wrapped sticky navigation.
+- Design system revamp (2026-11-09): text contrast is measured per token in
+  DESIGN.md §2 (body 17.23:1, muted 5.52:1, control edges 3.00:1). Unchecked
+  checkboxes draw a 4.55:1 edge inside the native box; disabled ones drop to
+  50% opacity so they cannot read as checked. Under 600px the tool tabs wrap
+  into a grid instead of scrolling; tab roles and arrow keys are unchanged.
+  Decorative generated labels (section numbers, "Inputs", "Readout", "Note ·",
+  ✓/×/!) use `content: … / ""` so assistive tech does not read them.
+  The viewer sidenav marks the section in view with `aria-current`. Copy
+  results and successful imports are announced in polite status regions;
+  failed imports do not move focus. Footer links and link arrows have 44px
+  targets and never wrap away from their label.
 
 ## Targeted browser regression checks
 

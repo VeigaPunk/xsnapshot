@@ -9,10 +9,15 @@ framework, no external requests (strict CSP, `font-src 'self'`).
 **Family:** sibling of xsnap.app (`~/Projects/xsnap/docs/design/DESIGN.md`).
 Same lights-out terminal grammar and token names; its own accent and voice.
 **Implementation:** `public/assets/tokens.css` (tokens + `@font-face`),
-`public/assets/base.css` (reset, type, chrome, controls, every rendered
-component), one page sheet per surface (`landing.css`, …). Load order is always
-`tokens.css → base.css → <page>.css`. A value that is not in this document does
-not ship.
+`base.css` (reset, type, chrome, controls, fields, notices, prompt line,
+tables, publication components and the recovery page), `viewer.css` (the
+rendered record: heading, sidenav, blocks, the record vocabulary, specs,
+folds, scan, inventory, delete panel, server summary), `workbench.css` (the
+local tools) and `landing.css`. Load order is always
+`tokens → base → viewer → workbench → page`; `/view.html` and `/s/<id>` load
+the first four, `/recover.html` the first two, `/` all five. Each component is
+defined in exactly one file. A value that is not in this document does not
+ship.
 
 ---
 
@@ -25,7 +30,8 @@ type, never from decoration.
 
 - True black canvas `#000000`. Depth from 1px hairlines, never from elevation.
 - JetBrains Mono NL everywhere, including the wordmark. Monospace is the voice.
-- One accent: **phosphor lime**. Used for the signal, never for decoration.
+- One accent: **phosphor lime**. Lime means *the signal or the crossing*
+  (§2 rules), never decoration.
 - The product shows its own artifact. The landing hero is a static rendering of
   the synthetic sample (`public/fixtures/sample-snapshot.json`): its summary,
   its seal and the one file that can leave. Never real machine data.
@@ -75,6 +81,13 @@ floor by a wide margin.
 **Rules**
 - One accent hue in chrome. Status colours are for 1px borders, glyphs and
   short labels only, never large fills, and they are never lime.
+- **Lime = the signal or the crossing.** It is allowed on: the wordmark's
+  block cursor and the eyebrow signal squares; the `$` prompt; the focus ring;
+  link arrows (`↗ ↓ ↑`, the only lime part of a link); the selected tab bar and
+  the sidenav's current-section rail; progress values; the `Publishable` /
+  `Only if you publish` crossing; the drop zone while a folder is dragged over
+  it; the one italic phrase of a page `h1` (owner-approved). Everywhere else
+  (step numbers, list counters, readout labels, link text) it is not.
 - Colour is never the only signal: ✓ / × / ! glyphs, the words "Local" /
   "Publishable", underlines on links, the 4px tab bar, dashed vs solid edges.
 - Muted text belongs on `--bg` (5.52:1) or `--surface` (4.72:1). On the
@@ -149,9 +162,9 @@ content on the same column.
 | Breakpoint | Rule |
 | --- | --- |
 | 320px | Floor: `scrollWidth <= innerWidth`, before and after a snapshot renders |
-| 480px | Record hides hash column; spec lists stack label over value; command text 12px |
-| 600px | Tool grids → one column; inventory table becomes labelled records; tabs scroll horizontally |
-| 720px | Column margin 16px; ledger stacks; import buttons stretch full width; the command row may wrap (`code` keeps a 30ch basis, the copy button drops below only when it cannot fit) |
+| 480px | Hero record drops spec rows and hash column; record counts tighten their tracking; spec lists stack label over value; command text 12px |
+| 600px | Tool grids → one column; inventory table becomes labelled records; workbench tabs become a 3-column grid (2 ≤ 420px) |
+| 720px | Column margin 16px; ledger stacks; import buttons stretch full width (the command's own wrap is a container query, §6.6) |
 | 900px | Landing two-column bands → one column |
 | 1000px | Column margin 20px; viewer sidenav becomes a horizontal strip above the blocks |
 | 1440px | Reference width for all measurements |
@@ -178,16 +191,23 @@ Top-bar secondary links hide when the bar's own content box is ≤ 560px
 
 ### Landing (`/`) order
 1. Top bar — wordmark; `Uses`, `Install`, `Sample ↗`; CTA pill `Open a snapshot`.
-2. Hero — eyebrow, `h1` "Your PC, *on the record.*", lede, CTA + text link,
-   then the install prompt line (`$ curl … | bash` + Copy) with its one-line
-   honesty note. Right: **the record** (§6.9).
-3. `01` Uses — sticky lead + five numbered rows linking into
-   `/view.html?demo=1&goal=…`, and the point-in-time disclaimer.
+2. Hero — a grid with three areas. Left top: eyebrow, `h1` "Your PC, *on the
+   record.*", a three-sentence lede, CTA + text link. Left bottom (aligned to
+   the record's bottom edge): the install prompt line with Copy and one fine
+   line (pin · uploads nothing · read the script). Right: **the record**
+   (§6.9). ≤ 900px the order is copy → record → install, and ≤ 480px the
+   record drops its spec rows so path, host, counts and folder reach the first
+   screen.
+3. `01` Uses — sticky lead + five unnumbered hairline rows (h3, sentence,
+   link into `/view.html?demo=1&goal=…`), then the point-in-time disclaimer.
 4. `02` Boundary — one ledger, two columns: *Stays local* / *Only if you publish*.
-5. `03` Import (`#share`) — lead + steps left, drop zone right; `[data-stage]`
-   renders the snapshot full width beneath.
+5. `03` Import (`#share`) — lead + muted-numbered steps left, drop zone right;
+   `[data-stage]` renders the snapshot full width beneath.
 6. `04` Install (`#install`) — lead + pin left; command and a spec list right.
 7. Footer.
+
+Only sections and import steps are numbered. Body copy in bands is 14px/20px;
+13px is for dense tool and record text, 12px for captions.
 
 ---
 
@@ -195,37 +215,50 @@ Top-bar secondary links hide when the bar's own content box is ≤ 560px
 
 ### 6.1 Buttons — one pill spec
 `--ctl-h` 36px pill, `--ctl-pad` 8px 16px, 15px/700, `--ctl-gap` 8px,
-`--r-pill`. A transparent `::after` (`inset: -4px 0`) makes the hit area 44px
-without moving layout.
+`--r-pill`, `word-spacing: var(--ctl-word)` (−0.25em: a mono space is a full
+0.6em cell, so labels otherwise read as separate cells). A transparent
+`::after` (`inset: -4px 0`) makes the hit area 44px without moving layout.
 
 | Variant | Selector | Fill | Label | Edge |
 | --- | --- | --- | --- | --- |
 | Primary | `button`, `.button` | `--btn` | `--btn-ink` | `--btn` |
 | Secondary | `.ghost` | transparent | `--text` | `--line-control` |
-| Danger | `.danger`, `.delete button` | transparent | `--danger` | `--danger` |
+| Danger | `.delete button`, `.recovery-delete button` | transparent | `--danger` | `--danger` |
 | Disabled | `:disabled` | transparent | `--muted` | `--line-control` |
-| Text link | `.text-link` | — | `--text`, 13px/700, underline | — |
+| Text link | `.text-link` | — | `--text`, 13px/700, 45% underline | — |
+| Quiet | `.drop-sample .quiet` (landing) | — | `--text`, 14px, underline | — |
 
 Hover: primary `--btn-hover`; secondary `--fill-2-hover` + `--line-control-hover`;
 danger fills `--danger-hover` with white. Press `scale(0.96)` (100ms), off
 under reduced motion. One primary per view.
 
+**Links (one style).** In-content links are `--text` with a 1px underline at
+45% of their colour, solid and `--text-strong` on hover; an arrow after the
+label is the only lime part (`a:not(.button) > span[aria-hidden]`). Glue the
+arrow to the last word with `&nbsp;` so it never wraps alone. Focus rings on
+links get a 4px radius. Navigation links (top bar, footer) carry no underline
+at rest; footer links are 44px tall.
+
 ### 6.2 Fields
-`.filter`, workbench `input/select/textarea`, delete-token inputs:
+All text inputs, selects and textareas (`base.css`, no per-feature selector):
 `min-height 44px`, `padding 10px 12px`, `--bg` fill, 1px `--line-control`,
 `--r-field` 12px, 15px text. Hover edge `--line-control-hover`; focus edge
-`--accent` + ring. Placeholder `--muted`. Invalid: 2px `--danger` edge +
-`.field-error` text prefixed "Check:". File inputs: pill `::file-selector-button`.
-**Checkbox:** native, 20×20, `accent-color: --accent`, 1px
-`--line-control-hover` outline (offset 1px) so the unchecked box shows on
-black; focus 2px accent (offset 3px). Its label is `.check`: flex, 12px gap,
-13px/20px, max 72ch.
+`--accent` + ring. Placeholder `--muted`. Invalid (`[aria-invalid=true]`): 2px
+`--danger` edge + `.field-error` text prefixed "Check:"; forced colours: 2px
+dashed. File inputs: pill `::file-selector-button`.
+**Checkbox:** native, 20×20, `accent-color: --accent`. A 1px
+`--line-control-hover` outline drawn *inside* the box (`outline-offset: -1px`)
+replaces Chromium's faint native edge, so the unchecked box reads at 4.55:1;
+checked turns the edge lime; disabled drops to 50% opacity so its grey fill
+cannot read as checked; focus is a 2px accent ring outside (offset 2px). Its
+label is `.check`: flex, 12px gap, 13px/20px, max 72ch.
 
 ### 6.3 Focus
 `:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }`.
 Filled buttons add `box-shadow: 0 0 0 2px var(--bg)` so the ring keeps ≥ 3:1 on
-both edges. File-picker labels show the ring via `:focus-within`. Never
-`outline: none` without a replacement.
+both edges. File-picker labels show the ring via `:focus-within`. Skip-link
+targets (`main[tabindex=-1]`, `section[tabindex=-1]`) and headings focused
+after a load take focus without a ring: they are destinations, not controls.
 
 ### 6.4 Labels and chips
 - `.eyebrow`: 11px/700/0.14em uppercase `--muted`, led by `.signal`.
@@ -245,10 +278,17 @@ both edges. File-picker labels show the ring via `:focus-within`. Never
   `!` before its `h3`. `.result-card`: `--ok` edge; `.recovery-card`: `--warn`.
 
 ### 6.6 Prompt line
-`.command` / `.command-line`: flex row, 1px `--line`, `--r-field`,
-`8px 8px 8px 16px`, 13px. `.command code` is prefixed with a lime `$ `. The copy
-button (`.ghost`, `[data-copy]`) sits at the end; ≤ 720px the row wraps, and the
-button drops beneath only when the code cannot keep 30ch beside it.
+`.command`: the install line. A pill concentric with its 36px button
+(`border-radius: calc(var(--ctl-h) / 2 + 8px)`), 1px `--line`, 13px, a lime
+`$ ` before the code. Command tokens are `.nw` spans, so it breaks only
+between `curl -fsSL`, the URL and `| bash`. It is a size container: below a
+529px content box the code takes the full row and Copy sits right-aligned
+beneath it (one line needs 409px of `$ ` + command (8px rendered cells, −0.01em), an 8px gap and the 112px
+button). `[data-copy]` is 13px, 12px side padding, `min-width: calc(11ch + 24px)`, so "Copy",
+"Copied" and "Copy failed" never reflow; the result is also announced in a
+visually hidden `role=status` (`[data-copy-status]`).
+`.command-line` (links and tokens inside cards): flex row, `--r-field`, wraps
+anywhere.
 `pre`: 1px `--line`, `--r-field`, 16px padding, 13px/20px, `pre-wrap`.
 
 ### 6.7 Tables
@@ -259,42 +299,74 @@ Label style on `--fill`. `caption` 700, left. Rows hover `--fill`.
 `--r-field` record with `.inventory-cell-label` (Label style) over the value.
 
 ### 6.8 Rendered snapshot (`viewer.js`)
+- `.viewer-heading` (view and shared pages): eyebrow + `h1` "Your setup, *in
+  context.*" (`clamp(36px, 4.4vw, 56px)`), muted note right.
 - `.layout`: `176px | 1fr`, gap 40px. `.sidenav`: sticky at
-  `--topbar-h + 16px`, 1px `--line` left rail, 13px `--muted` links, hover
-  shows a lime rail segment. ≤ 1000px: horizontal scrolling strip with a
-  bottom rule, 44px targets.
-- `.block`: `24px 0 36px`, top `--line`, `h2` at Block size.
-- `.cards` (Summary): **one spec grid**, cells divided by hairlines
-  (no separate boxes); `.card span` = Label, `.card strong` = 15px/500.
-- `.specs`: `minmax(8rem,14rem) | 1fr`, 13px, muted `dt`, row rules.
+  `--topbar-h + 24px`, 1px `--line` left rail, 13px `--muted` links each led
+  by a CSS counter (`01`…, hidden from assistive tech with `content: … / ""`).
+  The section in view gets `aria-current="location"` (an IntersectionObserver
+  in `viewer.js`; presentation only) and shows a 2px lime rail and bold ink.
+  ≤ 1000px: horizontal scrolling strip with a bottom rule, 44px targets.
+- `.block`: `24px 0 36px`, top `--line`, `h2` at Block size led by the same
+  counter, so sidenav and blocks share numbers.
+- **Summary = the record** (§6.9): the viewer renders the same `.record`
+  component as the landing hero.
+- `.specs`: `minmax(8rem,14rem) | 1fr`, 13px, muted `dt`, row rules, tabular.
 - `.fold`: `<details>` with a `+`/`−` marker, 13px/700 summary, line count in
   12px muted, `pre` body.
-- `.hits` rows with `.tag` + `code` + `.path` (12px muted).
+- Block devices: `.disk` rows; children sit in `.disk-children`, 16px in on a
+  1px `--line-control` rail (no inline styles).
+- `.scan.ok` / `.scan.warn`, `.hits` rows with `.tag` + `code` + `.path`.
+- `.docker-status` banner and `.docker-section` rows.
 - `.delete`: `--danger` card, `.danger` button.
+- `.snapshot-access` (server-rendered, readable without JS): a `--r-card`
+  details panel with Label `dt` rows; it sits after `main`, before the footer.
 
-### 6.9 The record (landing hero, `landing.css`)
-A `--r-card` figure: bar (`snapshots/2026-11-05/` + `Synthetic sample` pill),
-host name, meta line (`snapshot_id · captured_at · schema · collector`),
-spec rows (OS, Kernel, CPU, Memory, GPU), three big counts (Packages, Configs,
-Redactions), then the folder as a hairline tree: each artifact with its short
-SHA-256 from the fixture and its scope. `snapshot.json` is the only row marked
-`Publishable ↗` in lime; everything else reads `Local`. Every value comes from
-`public/fixtures/sample-snapshot.json`; when the fixture or the viewer's
-summary fields change, the record changes with them.
+### 6.9 The record (`viewer.css`; hero extras in `landing.css`)
+One component, two places. A `--r-card` box: bar (`snapshots/<snapshot_id>/`;
+the hero adds a `Synthetic sample` pill), host name, meta line
+(`captured_at · schema · collector`), spec rows (OS, Kernel, CPU, Memory, GPU),
+three big tabular counts (Packages, Configs, Redactions). The landing hero adds
+the folder as a hairline tree (each artifact's short SHA-256 from the fixture
+and its scope; `snapshot.json` is the only `Publishable` row, in lime, without
+an arrow because it is not a link) and a provenance caption: "Synthetic sample
+from `fixtures/sample-snapshot.json`. Not a real machine. Only `snapshot.json`
+can be published." Every hero value must equal what `viewer.js` renders for
+the fixture.
 
 ### 6.10 Publish panel and workbench
 - `.publish`: `--r-card`, 1px `--line-control`, 30px padding (20/16 ≤ 720px).
   Eyebrow, Panel `h2`, 13px muted intro (64ch), then report, notices,
-  `.check`, primary button, `.status`, result.
-- `.workbench`: `--r-card` card on its own page; inside `.publish` it becomes a
-  section with a top hairline. Tabs (`.workbench-tabs [role=tab]`) are the
-  viewer's strip: 13px muted labels, 44px tall, a 4px lime pill bar under the
-  selected one (`aria-selected`), bottom `--line`. Forced colours: selected tab
-  `Highlight` fill + 2px border.
-- `.tool-facts`: Label `dt` over 15px `dd`. `.calculation-result` and the other
-  result areas: 1px `--line-control`, `--r-field`, 20px 24px; the state line is
-  17px/700 `--text-strong`. `.tool-note`: 12px muted, prefixed "Note ·".
-- Progress: 6px pill, `--surface` track, lime value.
+  `.check`, primary button, `.status`, result. The synthetic sample says it is
+  a JSON-only preview and that publishing is disabled for it; a JSON-only
+  preview's review checkbox names the JSON and the scan, not a REPORT.md.
+- `.workbench` (`workbench.css`): `--r-card` card on its own page; inside
+  `.publish` it becomes a section with a top hairline. Tabs
+  (`.workbench-tabs [role=tab]`) are the record's strip: 13px muted labels,
+  44px tall, a 4px lime pill bar under the selected one (`aria-selected`),
+  bottom `--line`. ≤ 600px the strip becomes an even 3-column grid (2 ≤ 420px)
+  instead of scrolling; order, roles and arrow keys are unchanged. Forced
+  colours: selected tab `Highlight` fill + 2px border.
+- Tool grammar: **Inputs → Readout → Note.** `.tool-fields` is an inputs panel
+  (`--fill`, 1px `--line`, `--r-field`, an "Inputs" Label). Results
+  (`.calculation-result`, `.benchmark-result`, `.benchmark-comparison`,
+  `.comparison-summary`, `.gguf-result`, `.model-benchmark-result`,
+  `.game-reference`) are black `--r-field` frames with a `--line-control` edge;
+  computed ones carry a "Readout" Label. Readout figures are 22px/700
+  tabular; the state line is 17px/700 `--text-strong`. States that hold only a
+  note stay unframed. `.tool-facts`: Label `dt` over `dd` on a top hairline.
+  `.tool-note` (assumptions and sources): 12px `--muted`, prefixed "Note ·",
+  always visible.
+- Model rows and frame bins are bars: 6px pill progress, `--surface` track,
+  lime value. Numbered checklists (`.workbench ol`) use muted `01` counters
+  on hairline rows.
+
+### 6.10b Recovery page (`/recover.html`, `base.css`)
+Two columns ≤ 900px stacked: eyebrow + `h1` + lede left; a `--r-card` panel
+right with `.recovery-rules` (Label `dt` rows: *Local first*, *A key*), the
+receipt picker pill + `Clear receipt`, help and status. A loaded receipt is a
+`--warn`-edged `.recovery-loaded` card: prepared link as a `.command-line`,
+actions, then `.recovery-delete` with a danger button.
 
 ### 6.11 Chrome
 - `.topbar`: sticky, `--topbar-h` 53px, `rgba(0,0,0,.72)` + `blur(12px)`,
@@ -306,8 +378,13 @@ summary fields change, the record changes with them.
 
 ### 6.12 Drop zone (`landing.css`)
 1px **dashed** `--line-control`, `--r-card`, `--fill`, 40px padding (24/20
-≤ 720px), left-aligned. `.drop-symbol` 44px square with a lime `↑`. Dragging
-(`.hot`) → lime edge + `--accent-wash`; `:focus-within` → brighter edge only.
+≤ 720px), left-aligned. It opens with `.drop-path` (the folder the collector
+writes, in the record's file-tree type), then the title, help, two pills
+(folder, JSON) and the sample as a quieter `.quiet` text button with its
+"synthetic" note. Dragging (`.hot`) → lime edge + `--accent-wash`;
+`:focus-within` → brighter edge only. After a successful import
+`.drop-status` shows a ✓ line with an `--ok` edge (polite `role=status`) and
+focus moves to the rendered record's first heading; failures do neither.
 
 ---
 
@@ -319,6 +396,7 @@ summary fields change, the record changes with them.
 | Fields, tables, `pre`, banners, result areas, inventory records | `--r-field` 12px |
 | Tags, pills | `--r-chip` 4px |
 | Buttons, tab bar, progress | `--r-pill` 9999px |
+| The install prompt line (around a 36px pill, 8px inset) | `calc(var(--ctl-h) / 2 + 8px)` = 26px, concentric |
 | Structural edge | `1px solid var(--line)` |
 | Interactive edge | `1px solid var(--line-control)` (dashed for the drop zone) |
 | Status edge | `1px solid var(--ok | --warn | --danger)` |

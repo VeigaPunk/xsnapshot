@@ -198,3 +198,30 @@ test('file pickers reset before choosing, never during change or while publishin
  picker.dispatchEvent(new ui.dom.window.Event('click'));
  assert.equal(writes, 2);
 });
+
+test('the sample loads as an honest JSON-only preview, announces itself and moves focus to the record', async t => {
+ await browser(t,{fetch:async()=>new Response(JSON.stringify(fixture),{status:200})});
+ document.querySelector('[data-sample]').click();
+ await until(()=>document.querySelector('.publish'));
+ assert.match(document.querySelector('[data-drop-status]').textContent,/^Synthetic sample loaded below/);
+ const banners=[...document.querySelectorAll('.publish > .banner')].map(node=>node.textContent).join(' ');
+ assert.match(banners,/Publishing is disabled for it/);assert.doesNotMatch(banners,/were not supplied/);
+ assert.match(document.querySelector('.publish .check').textContent,/I reviewed this snapshot JSON and its identifier scan/);
+ assert.doesNotMatch(document.querySelector('.publish .check').textContent,/REPORT\.md/);
+ assert.equal(document.querySelector('.publish > button').disabled,true);
+ assert.equal(document.activeElement,document.querySelector('[data-stage] .block > h2'));
+ document.querySelector('[data-copy]').click();
+ await until(()=>document.querySelector('[data-copy-status]').textContent!=='');
+ assert.equal(document.querySelector('[data-copy-status]').textContent,'Copied to the clipboard.');
+});
+
+test('a folder import keeps its REPORT.md review wording; a failed import neither announces nor steals focus', async t => {
+ const ui=await browser(t);
+ ui.select('[data-file]',[new File(['not json'],'snapshot.json')]);
+ await until(()=>document.querySelector('[data-stage] .banner')&&!/Verifying/.test(document.querySelector('[data-stage] .banner').textContent));
+ assert.equal(document.querySelector('[data-drop-status]').textContent,'');
+ assert.notEqual(document.activeElement?.tagName,'H2');
+ await ui.load();
+ assert.match(document.querySelector('.publish .check').textContent,/I reviewed this REPORT\.md, the excluded-material list, and the identifier scan\./);
+ assert.match(document.querySelector('[data-drop-status]').textContent,/^Snapshot folder 2026-11-05 loaded below/);
+});
