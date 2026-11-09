@@ -22,6 +22,19 @@ function capture(options={}) {
 test('complete folder verifies without uploading artifact bodies',async()=>{
  const result=await importSnapshot(capture()); assert.equal(result.verified,true,JSON.stringify(result.reasons)); assert.ok(result.report.includes('Coverage')); assert.ok(!result.text.includes('safe config')); assert.equal(result.gate.ok,true);
 });
+test('explicitly unavailable package inventories verify without claiming zero packages', async () => {
+ const result = await importSnapshot(capture({modify(data) {
+  for (const key of ['all', 'explicit', 'foreign']) { data.packages[key] = null; data.packages[`${key}_count`] = null; }
+ }}));
+ assert.equal(result.verified, true, JSON.stringify(result.reasons));
+});
+test('unknown package data must pair an explicit null list with a null count', async () => {
+ for (const [list, count] of [[null, 0], [[], null], [undefined, null], [null, undefined]]) {
+  const result = await importSnapshot(capture({modify(data) { data.packages.all = list; data.packages.all_count = count; }}));
+  assert.equal(result.verified, false);
+  assert.ok(result.reasons.some(reason => reason.includes('Package all count mismatch')));
+ }
+});
 test('JSON-only remains preview-only',async()=>{
  const f=file('snapshot.json',JSON.stringify(fixture)); f.webkitRelativePath=''; const result=await importSnapshot([f]); assert.equal(result.verified,false); assert.equal(result.directory,false);
 });

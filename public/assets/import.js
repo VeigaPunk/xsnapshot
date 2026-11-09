@@ -130,6 +130,8 @@ export async function importSnapshot(files, { signal } = {}) {
   if (data.privacy?.config_files_captured !== configs.length) reasons.push('Privacy config count does not match the index.');
   if (!Number.isInteger(data.privacy?.redactions_applied) || data.privacy.redactions_applied < configs.reduce((n, item) => n + (Number.isInteger(item?.redactions) ? item.redactions : 0), 0)) reasons.push('Privacy redaction count does not cover the config index.');
   for (const key of ['all', 'explicit', 'foreign']) {
+    // A failed or inapplicable native query is explicitly unknown, never []/0.
+    if (data.packages?.[key] === null && data.packages[`${key}_count`] === null) continue;
     if (!Array.isArray(data.packages?.[key]) || data.packages[`${key}_count`] !== data.packages[key].length) reasons.push(`Package ${key} count mismatch.`);
   }
   if (!report.trim()) reasons.push('REPORT.md is empty.');
