@@ -3,80 +3,181 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>xsnapshot — your setup, saved and understood</title>
+  <title>xsnapshot — your PC, on the record</title>
   <meta name="description" content="Save a readable PC checkpoint. Explore local model memory, game requirements, measured frame times and rebuild checklists. Review locally and optionally share a link.">
+  <meta name="theme-color" content="#000000">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="preload" href="/assets/fonts/jetbrains-mono-nl-nerd-regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/jetbrains-mono-nl-nerd-bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/tokens.css">
+  <link rel="stylesheet" href="/assets/base.css">
+  <link rel="stylesheet" href="/assets/landing.css">
 </head>
 <body>
   <a class="skip" href="#share">Skip to snapshot import</a>
   <header class="topbar">
-    <a class="brand" href="/" aria-label="xsnapshot home"><span class="brand-mark" aria-hidden="true">x</span>xsnapshot<span class="brand-version">v0</span></a>
-    <nav aria-label="Main navigation"><a href="#why">Why snapshot?</a><a href="#share">Open a snapshot</a><a href="/view.html?demo=1">Sample <span aria-hidden="true">↗</span></a></nav>
+    <a class="brand" href="/" aria-label="xsnapshot home" translate="no"><b>x</b>snapshot<i class="brand-cursor" aria-hidden="true"></i></a>
+    <nav aria-label="Main navigation">
+      <a href="#why">Uses</a>
+      <a href="#install">Install</a>
+      <a href="/view.html?demo=1">Sample <span aria-hidden="true">↗</span></a>
+      <a class="button" href="#share">Open a snapshot</a>
+    </nav>
   </header>
+
   <main class="wrap">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="signal" aria-hidden="true"></span> Your PC, with context.</p>
-        <h1 id="hero-title">Your setup, saved.<br><em>Your next move, clearer.</em></h1>
-        <p class="lead">Keep your PC’s specs, packages and config index in one readable checkpoint. Understand your options, prepare a rebuild and share the record when it helps.</p>
-        <div class="hero-actions"><a class="button" href="#share">Open a snapshot <span aria-hidden="true">→</span></a><a class="text-link" href="/view.html?demo=1">Explore the sample <span aria-hidden="true">↗</span></a></div>
-        <p class="hero-note">Local preview first. Optional unlisted link. No account.</p>
+        <p class="eyebrow"><span class="signal" aria-hidden="true"></span>A last-known-good record of your PC</p>
+        <h1 id="hero-title">Your PC<span class="tuck">,</span><br> <em>on the record<span class="tuck">.</span></em></h1>
+        <p class="lede">Hardware, packages, config index and wiring, written by one local command into a dated folder you keep. Open it here to review it, plan the next change or a rebuild, and share the JSON only if you choose.</p>
+        <div class="hero-actions">
+          <a class="button" href="#share">Open a snapshot <span aria-hidden="true">↓</span></a>
+          <a class="text-link" href="/view.html?demo=1">Explore the sample <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="hero-install">
+          <p class="kicker">Capture · Linux</p>
+          <div class="command"><code>curl -fsSL https://xsnapshot.app/install.sh | bash</code><button type="button" class="ghost" data-copy="curl -fsSL https://xsnapshot.app/install.sh | bash">Copy</button></div>
+          <p class="fine">Pinned to collector v1.0.0. It reads allow-listed machine information, redacts secrets and writes local files. It uploads nothing.</p>
+        </div>
       </div>
-      <aside class="record-preview" aria-label="Illustration of a snapshot and its built-in tools">
-        <div class="record-top"><span class="mono">MACHINE CONTEXT</span><span class="pill">Illustration</span></div>
-        <div class="record-title"><span class="folder-icon" aria-hidden="true"></span><div><strong>A checkpoint you can use.</strong><p>One record, instead of scattered terminal output.</p></div></div>
-        <dl class="record-inventory"><div><dt>Hardware</dt><dd>CPU · RAM · GPU · storage</dd></div><div><dt>Environment</dt><dd>OS · packages · services</dd></div><div><dt>Config index</dt><dd>Paths · metadata · hashes</dd></div></dl>
-        <div class="question-preview"><span class="eyebrow">From inventory to useful decisions</span><p>Model memory. Game requirements. Measured FPS. A rebuild checklist.</p><span class="question-caption">Built-in tools, with visible assumptions and sources.</span></div>
-        <div class="record-bottom"><span class="signal" aria-hidden="true"></span> A point-in-time record, not a live connection.</div>
-      </aside>
-    </section>
-    <div class="principles" aria-label="Product workflow"><span>01 <strong>Save a checkpoint</strong></span><span>02 <strong>Review what’s in it</strong></span><span>03 <strong>Explore. Plan. Share.</strong></span></div>
 
-    <section id="why" class="content-section" aria-labelledby="why-title">
-      <div class="section-heading heading-row"><div><p class="eyebrow">Less rediscovery. More context.</p><h2 id="why-title">Remember the setup.<br>Plan what comes next.</h2></div><p class="section-intro">Capture a working setup before a big change. Later, use the record to reason about what you had, what you need and what to try.</p></div>
-      <div class="use-cases">
-        <article class="panel"><span class="panel-index">01 / OPTIMIZE</span><h3>Check before changing.</h3><p>Review capture age, recorded memory headroom and missing hardware details before changing settings or buying parts.</p><p class="example-question"><a href="/view.html?demo=1&amp;goal=optimize">Explore the snapshot checks <span aria-hidden="true">↗</span></a></p></article>
-        <article class="panel"><span class="panel-index">02 / RUN AI LOCALLY</span><h3>Make model memory tangible.</h3><p>Compare documented model sizes and weight precision against a memory budget. Adjust runtime and context allowances yourself.</p><p class="example-question"><a href="/view.html?demo=1&amp;goal=models">Try the local memory calculator <span aria-hidden="true">↗</span></a></p></article>
-        <article class="panel"><span class="panel-index">03 / TROUBLESHOOT</span><h3>Start with evidence.</h3><p>Keep the recorded kernel, drivers, services and packages beside safe checklists for boot, graphics, network and update issues.</p><p class="example-question"><a href="/view.html?demo=1&amp;goal=troubleshoot">Open a troubleshooting checklist <span aria-hidden="true">↗</span></a></p></article>
-        <article class="panel"><span class="panel-index">04 / REBUILD</span><h3>Make a plan before you wipe.</h3><p>Turn your inventory into a reinstall checklist. Keep the local config artifacts and a separate backup for the actual rebuild.</p><p class="example-question"><a href="/view.html?demo=1&amp;goal=rebuild">Build a checklist from the inventory <span aria-hidden="true">↗</span></a></p></article>
-      <article class="panel gaming-case"><div><span class="panel-index">05 / GAMING</span><h3>Put performance in context.</h3></div><div><p>Compare RAM and VRAM with sourced game profiles. Import your own frame-time CSV to calculate average FPS and 1% lows, entirely in your browser.</p><p class="example-question"><a href="/view.html?demo=1&amp;goal=gaming">Explore requirements and measured frame times <span aria-hidden="true">↗</span></a></p></div></article></div>
+      <figure class="record" aria-labelledby="record-caption">
+        <div class="record-bar">
+          <span class="record-path" translate="no">snapshots/2026-11-05/</span>
+          <span class="pill">Synthetic sample</span>
+        </div>
+        <div class="record-body">
+          <div class="record-id">
+            <p class="record-host" translate="no">checkpoint</p>
+            <p class="meta" translate="no">2026-11-05 · 2026-11-05T12:00:00Z · xsnapshot/v1 · xsnapshot-pc 1.0.0</p>
+          </div>
+          <dl class="record-specs">
+            <div><dt>OS</dt><dd>Example Linux</dd></div>
+            <div><dt>Kernel</dt><dd>6.12.0-example</dd></div>
+            <div><dt>CPU</dt><dd>Example Eight-Core Processor</dd></div>
+            <div><dt>Memory</dt><dd>16.0 GiB</dd></div>
+            <div><dt>GPU</dt><dd>Example GPU</dd></div>
+          </dl>
+          <dl class="record-counts">
+            <div><dt>Packages</dt><dd>6</dd></div>
+            <div><dt>Configs</dt><dd>3</dd></div>
+            <div><dt>Redactions</dt><dd>4</dd></div>
+          </dl>
+          <div class="record-files">
+            <p class="kicker">Folder · sealed by ARTIFACTS.sha256</p>
+            <ul class="file-list" translate="no">
+              <li class="is-shared"><code>snapshot.json</code><span class="file-hash">JSON</span><span class="file-scope">Publishable <span aria-hidden="true">↗</span></span></li>
+              <li><code>REPORT.md</code><span class="file-hash">52dede9e</span><span class="file-scope">Local</span></li>
+              <li><code>ARTIFACTS.sha256</code><span class="file-hash">seal</span><span class="file-scope">Local</span></li>
+              <li><code>applied/.bashrc</code><span class="file-hash">65fb7a4b</span><span class="file-scope">Local</span></li>
+              <li><code>etc/hosts</code><span class="file-hash">e2049cf6</span><span class="file-scope">Local</span></li>
+              <li><code>etc/os-release</code><span class="file-hash">269c6090</span><span class="file-scope">Local</span></li>
+            </ul>
+          </div>
+        </div>
+        <figcaption id="record-caption">The synthetic sample as the viewer reads it: its summary, its seal, and the one file that can leave. Not a real machine.</figcaption>
+      </figure>
+    </section>
+
+    <section id="why" class="uses" aria-labelledby="why-title">
+      <div class="section-lead">
+        <p class="eyebrow">01 — Less rediscovery</p>
+        <h2 id="why-title">One record.<br>Five ways to use it.</h2>
+        <p>Capture a working setup before a big change. Later, use the record to reason about what you had, what you need and what to try.</p>
+      </div>
+      <ol class="use-list">
+        <li><span class="use-index">01</span><div><p class="kicker">Optimize</p><h3>Check before changing.</h3><p>Review capture age, recorded memory headroom and missing hardware details before changing settings or buying parts.</p><a href="/view.html?demo=1&amp;goal=optimize">Explore the snapshot checks <span aria-hidden="true">↗</span></a></div></li>
+        <li><span class="use-index">02</span><div><p class="kicker">Run AI locally</p><h3>Make model memory tangible.</h3><p>Compare documented model sizes and weight precision against a memory budget. Adjust runtime and context allowances yourself.</p><a href="/view.html?demo=1&amp;goal=models">Try the local memory calculator <span aria-hidden="true">↗</span></a></div></li>
+        <li><span class="use-index">03</span><div><p class="kicker">Troubleshoot</p><h3>Start with evidence.</h3><p>Keep the recorded kernel, drivers, services and packages beside safe checklists for boot, graphics, network and update issues.</p><a href="/view.html?demo=1&amp;goal=troubleshoot">Open a troubleshooting checklist <span aria-hidden="true">↗</span></a></div></li>
+        <li><span class="use-index">04</span><div><p class="kicker">Rebuild</p><h3>Make a plan before you wipe.</h3><p>Turn your inventory into a reinstall checklist. Keep the local config artifacts and a separate backup for the actual rebuild.</p><a href="/view.html?demo=1&amp;goal=rebuild">Build a checklist from the inventory <span aria-hidden="true">↗</span></a></div></li>
+        <li><span class="use-index">05</span><div><p class="kicker">Gaming</p><h3>Put performance in context.</h3><p>Compare RAM and VRAM with sourced game profiles. Import your own frame-time CSV to calculate average FPS and 1% lows, entirely in your browser.</p><a href="/view.html?demo=1&amp;goal=gaming">Explore requirements and measured frame times <span aria-hidden="true">↗</span></a></div></li>
+      </ol>
       <p class="context-note">A snapshot is a point-in-time record. Memory estimates are not compatibility guarantees; publisher FPS targets are not predictions for your PC. The tools show what they know and what still needs checking.</p>
     </section>
 
-    <section class="privacy-section" aria-labelledby="privacy-title">
-      <div class="section-heading"><p class="eyebrow">A clear boundary</p><h2 id="privacy-title">Keep the files. Share the record.</h2><p class="section-intro">Opening a folder here is local to your browser. Publishing is a separate, explicit step after integrity checks, an identifier scan and your review.</p></div>
-      <div class="privacy-grid">
-        <article class="privacy-card"><span class="pill">Stays local</span><h3>Your report and artifact files</h3><ul class="file-tree"><li><code>REPORT.md</code><small>Read the privacy section before publishing.</small></li><li><code>ARTIFACTS.sha256</code><small>Used for local integrity review.</small></li><li><code>etc/ · packages/ · system/</code><small>Supporting files and config bodies stay on your machine.</small></li></ul></article>
-        <article class="privacy-card shared-card"><span class="pill">Only if you publish</span><h3>The snapshot JSON</h3><p>Hardware, software inventory and a config index become readable through an unlisted link. No report or artifact bodies are uploaded.</p><p class="privacy-warning">Anyone with the link can read it. Unlisted does not mean private. Keep your delete token to remove the published copy.</p></article>
+    <section class="boundary" aria-labelledby="privacy-title">
+      <div class="boundary-head">
+        <p class="eyebrow">02 — A clear boundary</p>
+        <h2 id="privacy-title">Keep the files.<br>Share the record.</h2>
+        <p>Opening a folder here is local to your browser. Publishing is a separate, explicit step after integrity checks, an identifier scan and your review.</p>
+      </div>
+      <div class="ledger">
+        <article>
+          <p class="kicker"><span class="signal" aria-hidden="true"></span>Stays local</p>
+          <h3>Your report and artifact files</h3>
+          <ul class="ledger-files">
+            <li><code>REPORT.md</code><small>Read the privacy section before publishing.</small></li>
+            <li><code>ARTIFACTS.sha256</code><small>Used for local integrity review.</small></li>
+            <li><code>etc/ · packages/ · system/ · applied/</code><small>Supporting files and config bodies stay on your machine.</small></li>
+          </ul>
+        </article>
+        <article class="is-shared">
+          <p class="kicker">Only if you publish <span aria-hidden="true">↗</span></p>
+          <h3>The snapshot JSON</h3>
+          <p>Hardware, software inventory and a config index become readable through an unlisted link. No report or artifact bodies are uploaded.</p>
+          <p class="ledger-warning">Anyone with the link can read it. Unlisted does not mean private. Keep your delete token to remove the published copy.</p>
+        </article>
       </div>
     </section>
 
-    <section id="share" tabindex="-1" class="content-section" aria-labelledby="share-title">
-      <div class="section-heading"><p class="eyebrow">Start here</p><h2 id="share-title">Open your snapshot.<br>Nothing uploads yet.</h2></div>
-      <div class="steps"><article><span>01</span><p><strong>Open locally</strong>Choose the complete snapshot folder, or try the sample.</p></article><article><span>02</span><p><strong>Review carefully</strong>Check the report and scan. Identifiers in the snapshot JSON block publishing; matches in local-only files are listed for you to acknowledge.</p></article><article><span>03</span><p><strong>Choose to share</strong>Publish only the reviewed JSON for a link you can keep or share.</p></article></div>
-      <div class="drop" data-drop aria-describedby="import-help">
-        <div class="drop-symbol" aria-hidden="true">↑</div><h3>Drop your snapshot folder</h3>
-        <p class="fine" id="import-help">Use the complete <code>snapshots/&lt;id&gt;/</code> folder for report and integrity review. A single JSON file opens a preview only.</p>
-        <div class="import-actions"><label class="file button">Choose snapshot folder<input data-folder type="file" webkitdirectory multiple aria-describedby="import-help"></label><label class="file button ghost">Choose snapshot.json<input data-file type="file" accept="application/json,.json" aria-describedby="import-help"></label><button type="button" class="ghost" data-sample>Load sample</button></div>
-        <p class="drop-footnote">Don’t have a snapshot? <a href="#install">Install the collector</a> to capture one locally, or load the sample: it is synthetic and needs no personal files.</p>
+    <section id="share" tabindex="-1" class="import" aria-labelledby="share-title">
+      <div class="import-grid">
+        <div class="section-lead">
+          <p class="eyebrow">03 — Start here</p>
+          <h2 id="share-title">Open your snapshot.<br>Nothing uploads yet.</h2>
+          <ol class="steps">
+            <li><span>01</span><p><strong>Open locally</strong>Choose the complete snapshot folder, or try the sample.</p></li>
+            <li><span>02</span><p><strong>Review carefully</strong>Check the report and scan. Identifiers in the snapshot JSON block publishing; matches in local-only files are listed for you to acknowledge.</p></li>
+            <li><span>03</span><p><strong>Choose to share</strong>Publish only the reviewed JSON for a link you can keep or share.</p></li>
+          </ol>
+        </div>
+        <div class="drop" data-drop aria-describedby="import-help">
+          <div class="drop-symbol" aria-hidden="true">↑</div>
+          <h3>Drop your snapshot folder</h3>
+          <p class="fine" id="import-help">Use the complete <code>snapshots/&lt;id&gt;/</code> folder for report and integrity review. A single JSON file opens a preview only.</p>
+          <div class="import-actions"><label class="file button">Choose snapshot folder<input data-folder type="file" webkitdirectory multiple aria-describedby="import-help"></label><label class="file button ghost">Choose snapshot.json<input data-file type="file" accept="application/json,.json" aria-describedby="import-help"></label><button type="button" class="ghost" data-sample>Load sample</button></div>
+          <p class="drop-footnote">Don’t have a snapshot? <a href="#install">Install the collector</a> to capture one locally, or load the sample: it is synthetic and needs no personal files.</p>
+        </div>
       </div>
       <div data-stage aria-label="Snapshot preview and publish review"></div>
       <noscript><p class="banner">Enable JavaScript to import and review a snapshot in your browser. No files are uploaded by opening this page.</p></noscript>
     </section>
 
-    <section id="install" class="install-section" aria-labelledby="install-title">
-      <div class="section-heading"><p class="eyebrow">The collector · Linux first</p><h2 id="install-title">Capture comes before sharing.</h2></div>
-      <p class="release-notice"><span class="release-dot" aria-hidden="true"></span> Pinned to <a href="https://github.com/VeigaPunk/xsnapshot-pc/releases/tag/v1.0.0">collector v1.0.0</a></p>
-      <div class="stack"><div class="command"><code>curl -fsSL https://xsnapshot.app/install.sh | bash</code><button type="button" class="ghost" data-copy="curl -fsSL https://xsnapshot.app/install.sh | bash">Copy</button></div></div>
-      <p class="fine">Needs Linux, <code>git</code> and Python 3.10 or newer. The script fetches the v1.0.0 tag and checks it against that exact commit, byte for byte, before anything runs. The collector reads allow-listed machine information, redacts secrets and writes local files. It uploads nothing.</p>
-      <p class="fine">Your capture lands in <code>./xsnapshot-data/snapshots/&lt;date&gt;/</code>. Read its <code>REPORT.md</code> before sharing anything. Package inventory is Arch/pacman-specific today, so other distributions get a partial inventory. Same-day reruns keep the existing capture unless you set <code>XSNAPSHOT_FORCE=1</code>. This is a record, not a backup or disk image.</p>
-      <p class="fine"><a href="/install.sh">Read the script first</a> · <a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source ↗</a></p>
-      <p class="fine">Next: <a href="#share">open that complete folder above</a>. Nothing uploads until you choose to publish.</p>
+    <section id="install" class="install" aria-labelledby="install-title">
+      <div class="section-lead">
+        <p class="eyebrow">04 — The collector · Linux first</p>
+        <h2 id="install-title">Capture comes before sharing.</h2>
+        <p class="release-notice"><span class="release-dot" aria-hidden="true"></span>Pinned to <a href="https://github.com/VeigaPunk/xsnapshot-pc/releases/tag/v1.0.0">collector v1.0.0</a></p>
+      </div>
+      <div class="install-body">
+        <div class="command"><code>curl -fsSL https://xsnapshot.app/install.sh | bash</code><button type="button" class="ghost" data-copy="curl -fsSL https://xsnapshot.app/install.sh | bash">Copy</button></div>
+        <dl class="spec-list">
+          <div><dt>Needs</dt><dd>Linux, <code>git</code> and Python 3.10 or newer.</dd></div>
+          <div><dt>Verifies</dt><dd>The script fetches the v1.0.0 tag and checks it against that exact commit, byte for byte, before anything runs.</dd></div>
+          <div><dt>Reads</dt><dd>Allow-listed machine information. It redacts secrets, writes local files and uploads nothing.</dd></div>
+          <div><dt>Writes</dt><dd><code>./xsnapshot-data/snapshots/&lt;date&gt;/</code>. Read its <code>REPORT.md</code> before sharing anything.</dd></div>
+          <div><dt>Coverage</dt><dd>Package inventory is Arch/pacman-specific today, so other distributions get a partial inventory.</dd></div>
+          <div><dt>Reruns</dt><dd>Same-day reruns keep the existing capture unless you set <code>XSNAPSHOT_FORCE=1</code>.</dd></div>
+          <div><dt>Is not</dt><dd>A backup or a disk image. It is a record.</dd></div>
+        </dl>
+        <p class="install-links"><a href="/install.sh">Read the script first</a><a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source <span aria-hidden="true">↗</span></a><a href="#share">Then open that folder <span aria-hidden="true">↑</span></a></p>
+      </div>
     </section>
   </main>
-  <footer class="site-footer"><div class="wrap footer-row"><div><a class="brand" href="/">xsnapshot</a><p>Your machine changes. Keep the context.</p></div><div><p><a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source ↗</a> · <a href="/view.html?demo=1">Explore sample</a> · <a href="#install">Install the collector</a> · <a href="/recover.html">Recover a publication</a></p><p>Schema <code>xsnapshot/v1</code> · No accounts · No external fonts or analytics</p></div></div></footer>
+
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <div>
+        <a class="brand" href="/" aria-label="xsnapshot home" translate="no"><b>x</b>snapshot<i class="brand-cursor" aria-hidden="true"></i></a>
+        <p>Your machine changes. Keep the context.</p>
+      </div>
+      <div>
+        <nav aria-label="Footer"><a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source <span aria-hidden="true">↗</span></a><a href="/view.html?demo=1">Explore sample</a><a href="#install">Install the collector</a><a href="/recover.html">Recover a publication</a></nav>
+        <p>Schema <code>xsnapshot/v1</code> · No accounts · No external fonts or analytics</p>
+      </div>
+    </div>
+  </footer>
   <script type="module" src="/assets/home.js"></script>
 </body>
 </html>
-
