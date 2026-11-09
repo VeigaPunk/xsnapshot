@@ -122,11 +122,12 @@ export async function sha256Hex(value) {
  * Best-effort preview of identifier and secret shapes.
  * The collector's allow-list is the real control. This scan is the human gate
  * before an unlisted publish. It follows the raw-identifier patterns in
- * xsnapshot-pc tests/test_snapshot.py, plus emails, bearers, private keys,
+ * xsnapshot-pc tests/test_snapshot.py, plus emails, URL passwords, bearers, private keys,
  * and secret-shaped assignments. IPv6 text forms use a bounded local parser. Valid 64-hex SHA-256 fields are skipped.
  * Exemptions (see PRIVACY_SCAN.md): an IPv4-shaped token that starts the version field of a
  * recognized package inventory line, and loopback/unspecified IPv4, are "info"; a whole systemd
- * `name@instance.{service,socket,timer,path}` token in a `$.services.*` string is not an email.
+ * `name@instance.{service,socket,timer,path}` token in a `$.services.<key>` string is an "info"
+ * `systemd-unit` finding instead of an email.
  */
 export function scanSnapshot(data) {
   const findings = [];
@@ -150,12 +151,19 @@ export function scanSnapshot(data) {
   function scanString(text, path, context = {}) {
     for (const address of ipv6Addresses(text)) add("ipv6", "review", path, address);
     for (const rule of rulesFor()) {
+      if (rule.needs && !text.includes(rule.needs)) continue;
       const re = new RegExp(rule.source, rule.flags);
       for (const match of text.matchAll(re)) {
-        if (rule.id === "email" && context.unitListing && isSystemdUnitToken(text, match)) continue;
+        if (rule.id === "email" && context.unitListing) {
+          const unit = systemdUnitToken(text, match);
+          if (unit) {
+            add("systemd-unit", "info", path, unit);
+            continue;
+          }
+        }
         const severity = rule.id === "ipv4"
           && (match.index === context.versionAt || isNonIdentifyingIpv4(match[0])) ? "info" : rule.severity;
-        add(rule.id, severity, path, match[0]);
+        add(rule.id, severity, path, rule.withhold ? "[value withheld]" : match[0]);
       }
     }
   }
@@ -165,7 +173,7 @@ export function scanSnapshot(data) {
       if ((path.endsWith(".sha256") || path.endsWith(".snapshot_sha256")) && /^[a-f0-9]{64}$/i.test(value)) return;
       scanString(value, path, {
         versionAt: inventoryVersionAt(value, segments),
-        unitListing: segments.length === 2 && segments[0] === "services",
+        unitListing: segments.length === 2 && segments[0] === "services" && typeof segments[1] === "string",
       });
       return;
     }
@@ -213,14 +221,14 @@ function isNonIdentifyingIpv4(text) {
   return octets[0] === "127" || octets.every((octet) => octet === "0");
 }
 
-/** True when an email-rule match is exactly one whitespace-delimited systemd unit token. */
-function isSystemdUnitToken(text, match) {
+/** The whitespace-delimited systemd unit token an email-rule match spans exactly, else "". */
+function systemdUnitToken(text, match) {
   const end = match.index + match[0].length;
-  if (end < text.length && !/\s/.test(text[end])) return false;
+  if (end < text.length && !/\s/.test(text[end])) return "";
   let start = match.index;
   while (start > 0 && !/\s/.test(text[start - 1])) start -= 1;
   const token = text.slice(start, end);
-  return token.length <= 255 && UNIT_TOKEN_RE.test(token);
+  return token.length <= 255 && UNIT_TOKEN_RE.test(token) ? token : "";
 }
 
 function rulesFor() {
@@ -228,7 +236,8 @@ function rulesFor() {
     {
       id: "uuid",
       severity: "review",
-      source: "\\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\b",
+      // `\x2d` is systemd's escaped `-` (e.g. `luks\x2d<uuid>` in unit names).
+      source: "(?:\\b|(?<=\\\\x2d))[0-9a-fA-F]{8}(?:-|\\\\x2d)[0-9a-fA-F]{4}(?:-|\\\\x2d)[0-9a-fA-F]{4}(?:-|\\\\x2d)[0-9a-fA-F]{4}(?:-|\\\\x2d)[0-9a-fA-F]{12}\\b",
       flags: "g",
     },
     {
@@ -258,7 +267,18 @@ function rulesFor() {
     {
       id: "email",
       severity: "review",
-      source: "\\b[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}\\b",
+      // Bounded parts keep the scan linear; an over-long local part still matches its tail.
+      needs: "@",
+      source: "[\\w.+-]{1,64}@[\\w.-]{1,253}\\.[A-Za-z]{2,63}\\b",
+      flags: "g",
+    },
+    {
+      // A password in URL userinfo: scheme://[user]:password@ (collector placeholders excepted).
+      id: "url-credential",
+      severity: "review",
+      withhold: true,
+      needs: "://",
+      source: "\\b[A-Za-z][A-Za-z0-9+.-]{0,31}://[^\\s/?#@:]{0,256}:(?!(?:<redacted>|\\$[A-Z_][A-Z0-9_]*|\\$\\{[A-Z_][A-Z0-9_]*\\})@)[^\\s/?#@]{1,256}@",
       flags: "g",
     },
     {

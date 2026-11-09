@@ -26,13 +26,26 @@ const unitLines = [
 const loopbackLine = '  local-dev.service loaded active running Dev server (source checkout ~/Projects/x, http://127.0.0.1:7456)';
 const largest = ['5324.99 MiB cuda 13.4.3-1', '386.43 MiB spotify 1:1.3.4.258-1', '197.57 MiB krita 6.0.4.1-2', '12.00 MiB linux 6.12.0-1'];
 
-test('systemd unit instance names in every services listing are not emails', () => {
+test('systemd unit instance names are informational findings, not emails', () => {
   const patch = {};
-  for (const key of ['system_running', 'user_running', 'system_enabled', 'user_enabled', 'timers', 'failed', 'user_failed']) patch[key] = unitLines;
+  const keys = ['system_running', 'user_running', 'system_enabled', 'user_enabled', 'timers', 'failed', 'user_failed'];
+  for (const key of keys) patch[key] = unitLines;
   const result = inspectPublishText(services(patch));
   assert.equal(result.code, 'ok');
   assert.equal(result.ok, true);
   assert.deepEqual(counts(result, 'email'), { review: 0, info: 0 });
+  assert.deepEqual(counts(result, 'systemd-unit'), { review: 0, info: 11 * keys.length });
+  assert.ok(result.scan.findings.some(hit => hit.id === 'systemd-unit' && hit.severity === 'info' && hit.match === 'wayland-wm@hyprland.desktop.service'));
+});
+
+test('identifying instance names stay visible to the reviewer', () => {
+  const result = inspectPublishText(services({ user_running: '  syncthing@jane.service loaded active running Syncthing\n  x@jane@example.com.service bad\n  mail@jane@example.com.service' }));
+  // `x@jane@example.com.service` has two `@`: not a unit token, so it blocks as an email.
+  assert.equal(result.code, 'privacy_blocked');
+  const ok = inspectPublishText(services({ user_running: '  syncthing@jane.service loaded active running Syncthing\n  sync@jane.example.com.service loaded active running Sync' }));
+  assert.equal(ok.code, 'ok');
+  const units = ok.scan.findings.filter(hit => hit.id === 'systemd-unit').map(hit => [hit.severity, hit.match, hit.path]);
+  assert.deepEqual(units, [['info', 'syncthing@jane.service', '$.services.user_running'], ['info', 'sync@jane.example.com.service', '$.services.user_running']]);
 });
 
 test('loopback and unspecified IPv4 are informational only', () => {
@@ -81,6 +94,8 @@ blocked('plus sign is outside the unit-name charset', services({ user_running: '
 blocked('unit suffix with trailing punctuation', services({ user_running: 'see secret@1000.service, ok' }), 'email');
 blocked('address glued to a unit token', services({ user_running: 'a@1.service/admin@example.org' }), 'email');
 blocked('unit-shaped string outside services', raw({ notes: ['secret@1000.service'] }), 'email');
+blocked('unit-shaped string when services is an array', raw({ services: ['jane@example.com.service'] }), 'email');
+blocked('unit-shaped string under an array-valued services entry', services({ system_running: ['jane@example.com.service'] }), 'email');
 blocked('unit-shaped string nested under services', services({ extra: { list: 'secret@1000.service' } }), 'email');
 blocked('unit-shaped string in a services array', services({ extra: ['secret@1000.service'] }), 'email');
 blocked('unit-shaped object key under services', services({ 'secret@1000.service': 'x' }), 'email');
@@ -102,3 +117,40 @@ blocked('largest line with a non-collector size precision', packages({ largest: 
 blocked('inventory line with an IPv4 package name', packages({ all: ['192.168.1.5 1.0-1'] }), 'ipv4');
 blocked('inventory-shaped line in an unrecognized list', packages({ other: ['spotify 1.3.4.258-1'] }), 'ipv4');
 blocked('inventory-shaped line nested deeper', packages({ largest: [['386.43 MiB spotify 1.3.4.258-1']] }), 'ipv4');
+
+// Passwords in URL userinfo block whatever the host, and the value is withheld.
+for (const host of ['127.0.0.1', 'localhost', 'db.internal']) {
+  for (const url of [`postgres://app:S3cretPassw0rd@${host}:5432/app`, `redis://:hunter2hunter2@${host}:6379`, `http://jdoe:Winter2026!@${host}:3128`]) {
+    blocked(`URL credential ${url}`, services({ user_running: `  x.service loaded active running ${url}` }), 'url-credential');
+  }
+}
+test('URL credential findings never echo the password', () => {
+  const result = inspectPublishText(raw({ notes: ['postgres://app:S3cretPassw0rd@localhost/app'] }));
+  assert.equal(result.code, 'privacy_blocked');
+  assert.ok(!JSON.stringify(result.scan.findings).includes('S3cretPassw0rd'));
+});
+test('ports, scp paths and collector placeholders are not URL credentials', () => {
+  for (const text of ['http://127.0.0.1:7456/path@x', 'https://example.org:8443/a/b@c', 'deploy@backup:/srv/data', 'https://user@localhost/',
+    'postgres://app:<redacted>@localhost:5432/app', 'postgres://app:$DB_PASSWORD@localhost/app', 'postgres://app:${DB_PASSWORD}@localhost/app']) {
+    const result = inspectPublishText(raw({ notes: [text] }));
+    assert.equal(result.code, 'ok', text);
+    assert.deepEqual(counts(result, 'url-credential'), { review: 0, info: 0 });
+  }
+});
+
+// UUIDs written with systemd's `\x2d` escape.
+blocked('cryptsetup unit with an escaped UUID', services({ system_running: '  systemd-cryptsetup@luks\\x2d3f1c2b7a\\x2d1234\\x2d5678\\x2d9abc\\x2ddef012345678.service loaded active exited Cryptography Setup' }), 'uuid');
+blocked('fsck unit with an escaped by-uuid path', services({ system_running: '  systemd-fsck@dev-disk-by\\x2duuid-3f1c2b7a\\x2d1234\\x2d5678\\x2d9abc\\x2ddef012345678.service loaded active exited File System Check' }), 'uuid');
+
+// The email rule stays linear.
+test('over-long local part still yields an email finding', () => {
+  const result = inspectPublishText(raw({ notes: [`${'x'.repeat(200)}@example.org`] }));
+  assert.equal(result.code, 'privacy_blocked');
+  assert.equal(counts(result, 'email').review, 1);
+});
+test('adversarial dotted text scans in bounded time', () => {
+  const started = Date.now();
+  const result = inspectPublishText(raw({ notes: [`${'a.'.repeat(3_750_000)}@`] }));
+  assert.equal(result.code, 'ok');
+  assert.ok(Date.now() - started < 15_000, `scan took ${Date.now() - started} ms`);
+});
