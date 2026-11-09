@@ -18,14 +18,15 @@ Host: Arch Linux workstation, Node v24.21.0, Wrangler 4.158.0.
   `docker run --rm --ipc=host -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.56.1-noble npx playwright test`.
   Two full runs of all five projects passed there (82 of 82 each), plus four
   repeats of the folder-import specs in WebKit.
-- WebKit flake on CI: in two of the four completed runs on the release PR, one
-  WebKit folder-import scenario timed out (a different scenario each time). The
-  one trace inspected shows `setInputFiles(directory)` itself taking 59 seconds
-  while the page had already rendered the imported snapshot. A likely cause,
-  from reading Playwright 1.56.1: it attaches its `input` listener concurrently
-  with the directory upload, so the event can be missed on a slow runner. This
-  is not proven. A rerun of the same commit passed, and it was not reproduced
-  locally. There are still no automatic retries.
+- Directory-upload flake on CI: in three CI runs on 2026-11-09, one
+  folder-import scenario timed out (WebKit twice, Firefox once,
+  a different scenario each time). Both traces inspected show Playwright's
+  `setInputFiles(directory)` / `fileChooser.setFiles` call never returning
+  although the page had already imported and rendered the folder. A likely
+  cause, from reading Playwright 1.56.1: it attaches its `input` listener
+  concurrently with the directory upload, so the event can be missed on a slow
+  runner. This is not proven. Reruns of the same commits passed, and it was
+  not reproduced locally.
 
 Real collector capture:
 
@@ -91,8 +92,9 @@ of which checks passed. Consent checkboxes retain native controls, with an
 explicit visible boundary on dark WebKit and keyboard Space/focus checks across
 the matrix.
 
-There are no automatic retries: failures remain visible rather than being hidden
-by a second attempt. Browser failures retain synthetic traces/screenshots. Private
+CI retries a failed browser scenario once because of that flake; a scenario
+that passes only on retry is reported as flaky in the Playwright output, not as
+a clean pass. Local runs have no retries. Browser failures retain synthetic traces/screenshots. Private
 receipt tokens are synthetic; recovery screenshots avoid displaying them.
 
 ## Execution boundaries
