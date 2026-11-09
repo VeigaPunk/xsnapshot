@@ -29,7 +29,7 @@ The same script is `public/install.sh`. It is pinned to collector release [v1.0.
 
 The browser prepares a private link/delete-token recovery receipt before uploading. Save it so an interrupted response cannot strand you without the prepared address or deletion capability. A prepared link is not confirmation that publication succeeded. See [PUBLISH_RECOVERY.md](PUBLISH_RECOVERY.md) for the protocol, privacy limits and safe recovery behavior.
 
-Choose or drop a complete `snapshots/<id>/` folder. The browser verifies the seal, artifact/config hashes and byte sizes, report, counts and identifier scan locally. Read REPORT.md and the excluded-material list, then explicitly confirm to enable publish. Only the exact original snapshot JSON is sent to `POST /api/snapshots`; report and artifact bodies remain local. A single JSON file is preview-only. There is no publish-anyway override. The server independently rejects privacy matches and stores the delete token only as a SHA-256 hash. IPv6 address forms are checked alongside IPv4, including compressed, scoped and embedded-IPv4 forms. The scan is best-effort, not a proof of anonymity; see [PRIVACY_SCAN.md](PRIVACY_SCAN.md).
+Choose or drop a complete `snapshots/<id>/` folder. The browser verifies the seal, artifact/config hashes and byte sizes, report, counts and identifier scan locally. Read REPORT.md and the excluded-material list, then explicitly confirm to enable publish. Only the exact original snapshot JSON is sent to `POST /api/snapshots`; report and artifact bodies remain local. A single JSON file is preview-only. The check has two levels. An identifier or secret match in the snapshot JSON blocks publishing, with no override; the server independently rejects the same matches and stores the delete token only as a SHA-256 hash. Identifier-shaped text in local-only `etc/` and `applied/` files does not block: each such file is listed by path, rule kind and count (never the matched text), and publishing then needs a second explicit acknowledgement. Integrity failures always block. IPv6 address forms are checked alongside IPv4, including compressed, scoped and embedded-IPv4 forms. The scan is best-effort, not a proof of anonymity; see [PRIVACY_SCAN.md](PRIVACY_SCAN.md).
 
 The viewer renders the `xsnapshot/v1` fields the collector writes: host, OS, hardware, storage, network, boot, desktop, services, packages, dev tools, docker, agents, config index, artifacts, privacy, and commands. Config file bodies stay in the local snapshot directory. They are not in `snapshot.json` and are not uploaded. An unknown `schema` is refused and not half-rendered.
 
@@ -45,7 +45,7 @@ npm test
 npm run dev
 ```
 
-Open http://127.0.0.1:8788. `wrangler pages dev` simulates the `SNAPSHOTS` R2 binding on this machine. It does not need a Cloudflare login and it does not create a remote bucket.
+Open http://127.0.0.1:8788. `wrangler pages dev` simulates the `SNAPSHOTS` R2 binding on this machine. It does not need a Cloudflare login and it does not create a remote bucket. If port 8788 is taken, set `XSNAPSHOT_PORT` (integer 1024–65535) for `npm run dev`, `npm run smoke` and `npm run test:browser`, e.g. `XSNAPSHOT_PORT=8811 npm run test:browser`. Invalid values fail. `XSNAPSHOT_BASE` overrides the smoke target URL.
 
 `npm test` includes schema/privacy/in-memory R2 tests and jsdom import/publish/delete lifecycle regressions. DOM simulation does not replace real-browser layout or Cloudflare runtime testing.
 
@@ -59,14 +59,10 @@ For real-browser tests and screenshots, install Chromium with `npx playwright in
 
 ## Deploy
 
-The intended production hostname is **xsnapshot.app**. João owns that domain.
-This is deployment configuration, not a claim that production is live. Follow
-[DEPLOY.md](DEPLOY.md) only after the separate deployment/domain approval. This
-repo does not change DNS or Cloudflare zone settings.
+The production hostname is **xsnapshot.app** (João owns the domain). The Cloudflare Pages project `xsnapshot` exists with `xsnapshot.app` and `www.xsnapshot.app` attached, and the R2 bucket `xsnapshot-snapshots` exists; no DNS change is needed. Deploys follow [DEPLOY.md](DEPLOY.md) and need João's approval each time. This repo does not change DNS or Cloudflare zone settings.
 
 ```bash
-npx wrangler r2 bucket create xsnapshot-snapshots
-npx wrangler login
+npx wrangler whoami
 npm run deploy
 ```
 
@@ -93,7 +89,7 @@ Rejected publishes: invalid UTF-8/JSON, a BOM, schema other than `xsnapshot/v1`,
 
 ## Handoff
 
-`PLAN.md` is the v0 plan, the shipped-vs-contract gap list, and the open questions. `DEPLOY.md` is the go-live runbook. The current user authorization permits merging verified work; production deployment and DNS remain separately gated. `AGENTS.md` records agent rules for this repo.
+`PLAN.md` is the v0 plan, milestones, what remains, and the open questions. `DEPLOY.md` is the go-live runbook. `VERIFICATION.md` records test, runtime and release results. Merging, production deployment and DNS changes need João's approval; on 2026-11-09 he approved merging the verified release work and deploying it to production. `AGENTS.md` records agent rules for this repo.
 
 ## License
 

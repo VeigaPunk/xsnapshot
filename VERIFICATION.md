@@ -1,15 +1,55 @@
 # Verification record
 
-## Verified baseline, 2026-11-07
+## Verified on a real host, 2026-11-09
+
+Host: Arch Linux workstation, Node v24.21.0, Wrangler 4.158.0.
+
+- `npm test`: 273 passing on `9e65c0e`. Today's changes add more tests; the
+  final count is recorded by CI on the release PR.
+- `npm run build:functions` compiles.
+- Real local Pages runtime with simulated R2 started normally on this host.
+  `npm run smoke`: 26/26 assertions passed against it.
+- Real browsers: Chromium desktop/mobile/narrow 51 passed, 0 failed; Firefox 14
+  passed, 0 failed. Both runs predate the local-file-findings spec added today;
+  that spec's result is recorded by CI on the release PR.
+- WebKit could not launch on Arch: Playwright's WebKit build needs Ubuntu
+  libraries (libicu 66, `libxml2.so.2`, `libwebp.so.6`, `libffi.so.7`). WebKit
+  coverage remains CI-only on Ubuntu 24.04.
+
+Real collector capture:
+
+- Collector `VeigaPunk/xsnapshot-pc` at the release commit
+  (`v1.0.0`, `022c6f91eaf0e84b55b2c53e92218e6c7ef39e4f`) collected a no-sudo
+  capture of this workstation: 684 artifacts, 228 redactions.
+  `xsnapshot validate` passed. A same-day rerun refused to overwrite; `--force`
+  recaptured.
+- The viewer rendered that capture (JSON about 496 KB) with no page errors and
+  no horizontal overflow.
+- Before today's fixes the site rejected that capture with `privacy_blocked`,
+  in the browser and from `POST /api/snapshots` (HTTP 400). Every hit was a
+  false positive: systemd unit instance names such as `user@1000.service`
+  matched the e-mail rule, a loopback URL in a unit description matched IPv4,
+  and version strings in `packages.largest` matched IPv4. Separately, 9 of 684
+  local `etc/`/`applied/` files contained identifier-shaped text (an upstream
+  example hex value in a config comment, a firewall tool's hex-encoded rule
+  comment, md5-like strings and an `API_KEY` placeholder in documentation
+  files).
+- After today's changes the importer reports the capture as integrity-verified,
+  the JSON gate passes with zero review findings, and 9 local files are listed
+  for acknowledgement. See `PRIVACY_SCAN.md` for the scan rules.
+
+Only Arch Linux has been captured for real. Production deployment is not part
+of this section; see `## Production release record`.
+
+## Historical CI baseline, 2026-11-07
 
 The exact website feature head `58237113a9ff9f6d291f1cd2cd9738e7f25a4468`
 (PR #19) passed 218 Node tests, the Functions build, 33 Chromium scenarios and
 23 real local Pages/R2 smoke assertions:
 https://github.com/VeigaPunk/xsnapshot/actions/runs/42351612679
 
-This is a feature-branch verification record, not a claim that the work is merged
-or deployed. Earlier milestones remain in their PR histories. The current branch
-must pass its own exact-head checks before integration.
+This was a feature-branch verification record at that time. It is kept as
+history; the 2026-11-09 section and the release PR's CI supersede it.
 
 ## Browser coverage
 
@@ -33,9 +73,12 @@ Firefox/WebKit are targeted engine checks, not the full Chromium accessibility
 and layout audit. Chromium retains inventory pagination/overflow, focused
 keyboard/contrast/high-contrast checks and gaming baseline-comparison coverage.
 A 390px WebKit run is not real iPhone/iOS Safari verification. The suite uses
-Playwright's pinned browser builds on Ubuntu 24.04, not every installed browser
-version, GPU or OS. It does not establish WCAG conformance or actual model/game
-compatibility. The exact CI run is the record of which checks passed. Consent checkboxes retain native controls, with an explicit visible boundary on dark WebKit and keyboard Space/focus checks across the matrix.
+Playwright's pinned browser builds, not every installed browser version, GPU or
+OS; WebKit runs only on CI's Ubuntu 24.04. It does not establish WCAG
+conformance or actual model/game compatibility. The exact CI run is the record
+of which checks passed. Consent checkboxes retain native controls, with an
+explicit visible boundary on dark WebKit and keyboard Space/focus checks across
+the matrix.
 
 There are no automatic retries: failures remain visible rather than being hidden
 by a second attempt. Browser failures retain synthetic traces/screenshots. Private
@@ -43,15 +86,15 @@ receipt tokens are synthetic; recovery screenshots avoid displaying them.
 
 ## Execution boundaries
 
-The development cloud host cannot start Pages due to interface/socket
-restrictions (`uv_interface_addresses` system error). No syscall shim or
-security bypass is used. CI runs local Pages and local simulated R2 without
-production credentials. Workspace-local Wrangler logs are configured by the dev
-wrapper. A browser installation/setup failure is not a passing browser test.
+The earlier `uv_interface_addresses` failure to start Pages was specific to the
+previous cloud development sandbox; on the Arch host above the local Pages
+runtime starts normally. No syscall shim or security bypass is used. CI runs
+local Pages and local simulated R2 without production credentials.
+Workspace-local Wrangler logs are configured by the dev wrapper. A browser
+installation/setup failure is not a passing browser test.
 
-Production deployment, a new real collector capture and actual game/model
-execution are not verified. Synthetic fixture success is not evidence of
-hardware compatibility, predicted FPS or successful restoration.
+Actual game/model execution is not verified. Synthetic fixture success is not
+evidence of hardware compatibility, predicted FPS or successful restoration.
 
 ## Run on a supported Linux machine
 
@@ -81,10 +124,26 @@ For the API smoke separately, run `npm run dev` in one terminal, then
 Do not target production without approval: the smoke creates and deletes
 synthetic snapshots.
 
+### Port
+
+Local tooling (`npm run dev`, `npm run test:browser`, `npm run smoke`) uses
+`XSNAPSHOT_PORT`: an integer from 1024 to 65535, default 8788. Invalid values
+fail loudly instead of falling back. `XSNAPSHOT_BASE` still overrides the smoke
+target URL.
+
+```sh
+XSNAPSHOT_PORT=8811 npm run test:browser
+```
+
 ## Remaining release gates
 
-Collector distribution needs an owner-approved license, reviewed version/source
-and provenance, a code-only package, and real Linux capture/import validation
-(see INSTALLER.md and the collector release runbook). Prepared packaging tooling
-is not a release. Production Cloudflare deployment, account/resource creation and
+Collector distribution is released: `VeigaPunk/xsnapshot-pc` `v1.0.0` under MIT,
+with `install.sh` pinned to its tag and commit (see `INSTALLER.md`). The tag is
+unsigned, and only Arch Linux has been captured for real. WebKit is verified
+only in CI. Production deployment was approved by Joao on 2026-11-09 and is
+executed per `DEPLOY.md`; future deploys, account/resource changes and
 domain/DNS changes remain separately gated.
+
+## Production release record
+
+Recorded by the release owner after deployment.

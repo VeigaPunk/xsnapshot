@@ -1,13 +1,28 @@
 # Deploying xsnapshot.app — go-live runbook
 
-> **GATE: do not run any step in this file, merge the PR, or touch DNS /
-> Cloudflare zone settings until Joao explicitly approves.** This document
+> **GATE: do not run any step in this file, merge a PR, or touch DNS /
+> Cloudflare zone settings until Joao explicitly approves.** This is a standing
+> rule for every deploy. The 2026-11-09 release was approved by Joao on
+> 2026-11-09 (merge once CI is green, then deploy to production). This document
 > exists so the go-live is a copy-paste checklist, not an improvisation.
-> Nothing here has been executed against the production account yet.
 
 Production target: **xsnapshot.app** (Joao owns the domain). Stack: Cloudflare
 Pages (static `public/` + `functions/`) + one R2 bucket bound as `SNAPSHOTS`.
 No secrets are required and none belong in the repo.
+
+State as of 2026-11-09:
+
+- Pages project `xsnapshot` exists: production branch `main`, not
+  Git-connected (direct upload).
+- Custom domains `xsnapshot.app` and `www.xsnapshot.app` are attached, plus
+  `xsnapshot.pages.dev`. The zone is on Cloudflare. No DNS or zone change is
+  needed to go live.
+- Until the 2026-11-09 release the project served an older static page for a
+  different product (deployment `87d732f3`, no Functions, no bindings). That
+  deployment is the rollback target for the first release.
+- R2 bucket `xsnapshot-snapshots` was created on 2026-11-09.
+- Wrangler is authenticated on the owner's workstation; no credentials are in
+  the repo.
 
 ## 0. Prerequisites
 
@@ -22,26 +37,31 @@ npm ci
 
 ## 1. Authenticate wrangler
 
+Check first; log in only if this fails:
+
 ```bash
+npx wrangler whoami
 npx wrangler login
 ```
 
 Alternative for CI/automation: set `CLOUDFLARE_API_TOKEN` (and optionally
 `CLOUDFLARE_ACCOUNT_ID`) in the environment — never commit them.
 
-## 2. Create the R2 bucket (once)
+## 2. Verify the R2 bucket
 
-```bash
-npx wrangler r2 bucket create xsnapshot-snapshots
-```
-
-Verify:
+The bucket exists (created 2026-11-09). Verify:
 
 ```bash
 npx wrangler r2 bucket list | grep xsnapshot-snapshots
 ```
 
-The binding already exists in `wrangler.toml`:
+Only if it is missing (new account or recreated environment):
+
+```bash
+npx wrangler r2 bucket create xsnapshot-snapshots
+```
+
+The binding is in `wrangler.toml`:
 
 ```toml
 [[r2_buckets]]
@@ -53,34 +73,48 @@ bucket_name = "xsnapshot-snapshots"
 (`pages_build_output_dir = "public"` + the binding above). `wrangler pages
 deploy` uploads its hash, so dashboard settings follow the file.
 
-## 3. Create the Pages project (once)
+## 3. Verify the Pages project and domains
+
+The project and custom domains already exist. Verify, do not recreate:
 
 ```bash
-npx wrangler pages project create xsnapshot --production-branch main
+npx wrangler pages project list        # xsnapshot, domains listed
 ```
 
-(`wrangler pages deploy` can also create the project interactively, but the
-explicit command keeps go-live non-interactive and deterministic.)
+In the dashboard, Pages project → **Custom domains** should list
+`xsnapshot.app` and `www.xsnapshot.app` as active. Only for a new account
+would the project need `npx wrangler pages project create xsnapshot
+--production-branch main` and the domains need attaching.
 
-## 4. Deploy
+## 4. Merge the release PR
 
-From the repo root, on `main`, after the PR is merged:
+Merge the release PR to `main` only after its CI is green.
 
 ```bash
 git checkout main && git pull
-npm run deploy
-# equivalent to: npx wrangler pages deploy --project-name xsnapshot
-# (directory defaults to pages_build_output_dir = "public" from wrangler.toml)
 ```
 
-First deploy gives a `*.pages.dev` URL — verify the site works there **before**
-attaching the domain:
+## 5. Preview deploy
+
+From `main`:
 
 ```bash
-curl -s https://xsnapshot.pages.dev/ | head        # landing HTML
-curl -s -X POST https://xsnapshot.pages.dev/api/snapshots \
+npx wrangler pages deploy --project-name xsnapshot --branch preview
+```
+
+Wrangler prints the preview URL. Verify there before production
+(`PREVIEW` is that URL, no trailing slash):
+
+```bash
+curl -s "$PREVIEW/" | head                                   # landing HTML
+curl -sI "$PREVIEW/install.sh" | grep -i content-type        # text/plain
+curl -s "$PREVIEW/install.sh" | bash -n && echo syntax-ok    # parses, does not run
+curl -s -X POST "$PREVIEW/api/snapshots" \
   -H 'content-type: application/json' \
-  -d @public/fixtures/sample-snapshot.json          # expect 201 + id/token
+  -d @public/fixtures/sample-snapshot.json                   # 201 + id/token
+# open $PREVIEW/s/<id> in a browser — viewer renders
+curl -s -X DELETE -H "Authorization: Bearer <delete_token>" \
+  "$PREVIEW/api/snapshots/<id>"                              # { deleted: true }
 ```
 
 If the POST returns `binding_missing`, the R2 binding did not apply — check
@@ -88,34 +122,39 @@ If the POST returns `binding_missing`, the R2 binding did not apply — check
 `SNAPSHOTS → xsnapshot-snapshots` is present (dashboard is the fallback place
 to add it; wrangler.toml should have done it).
 
-## 5. Attach xsnapshot.app (dashboard, after Joao approves)
+## 6. Production deploy
 
-Pages project → **Custom domains** → **Set up a custom domain** → enter
-`xsnapshot.app` → continue. Because the zone is on Cloudflare, it validates
-and writes the DNS records automatically.
+From the repo root, on `main`:
+
+```bash
+npm run deploy
+# equivalent to: npx wrangler pages deploy --project-name xsnapshot
+# (directory defaults to pages_build_output_dir = "public" from wrangler.toml)
+```
 
 ### Expected DNS records (document only — do not hand-edit)
 
-When the zone lives in the same Cloudflare account, Pages manages these for
-you; listing them here is for verification, not manual entry:
+The zone lives in the same Cloudflare account, so Pages manages these; listing
+them here is for verification, not manual entry:
 
 | Type | Name | Target | Notes |
 |---|---|---|---|
 | CNAME | `xsnapshot.app` (apex) | `xsnapshot.pages.dev` | Cloudflare flattens the apex CNAME automatically. |
-| CNAME | `www` | `xsnapshot.pages.dev` | Only if `www` is also attached as a custom domain — see open question in PLAN.md. |
+| CNAME | `www` | `xsnapshot.pages.dev` | `www` is attached as a custom domain, so it serves the same site. |
 
 If the domain's DNS were ever moved off Cloudflare, apex could not be a plain
 CNAME — that is a zone decision for Joao, not something to improvise.
 
-`www.xsnapshot.app`: **undecided** (PLAN.md open question). Either attach it
-as a second custom domain (serves the same site) or leave it unattached. Do
-not create records for it until Joao picks.
+`www.xsnapshot.app` is dual-hosted today. A `www` → apex redirect is optional
+future work and needs Joao.
 
-## 6. Post-attach verification
+## 7. Production verification
 
 ```bash
 curl -sI https://xsnapshot.app/ | head -5          # 200, HTML
 curl -s https://xsnapshot.app/robots.txt           # Disallow /s/ /api/
+curl -sI https://xsnapshot.app/install.sh | grep -i content-type   # text/plain
+curl -s https://xsnapshot.app/install.sh | bash -n && echo syntax-ok
 curl -s -X POST https://xsnapshot.app/api/snapshots \
   -H 'content-type: application/json' \
   -d @public/fixtures/sample-snapshot.json         # 201 { id, path, delete_token, ... }
@@ -125,28 +164,31 @@ curl -s -X DELETE -H "Authorization: Bearer <delete_token>" \
   https://xsnapshot.app/api/snapshots/<id>
 ```
 
-Also confirm `https://xsnapshot.app/install.sh` serves `text/plain` and
-`bash -n` accepts it (`_headers` sets the content type).
+`_headers` sets the `install.sh` content type. Record the deployment id and
+these results in `VERIFICATION.md` under `## Production release record`.
 
-## 7. Rollback
+## 8. Rollback
 
 - **Site code/assets:** Pages project → **Deployments** → pick the last good
-  deployment → **Rollback**. Instant; no rebuild needed. Equivalent CLI path:
-  check out the previous good commit and `npm run deploy` again.
+  deployment → **Rollback**. Instant; no rebuild needed. For the first release
+  the last good deployment is `87d732f3` (the previous product's static page,
+  not built from this repo). For later releases the CLI path also works: check
+  out the previous good commit and `npm run deploy` again.
 - **Functions/config:** same rollback — each deployment carries its own
   Functions bundle and wrangler config hash.
 - **R2 objects:** published snapshots are independent objects; deleting one
   requires its delete token (`DELETE /api/snapshots/:id`). There is no bulk
   delete surface. Bucket-level rollback is not a thing — objects are only
-  removed deliberately.
+  removed deliberately. Retention is unchanged: objects stay until deleted with
+  the token.
 - **Domain:** removing the custom domain in the dashboard stops serving it;
   DNS records Pages created can be deleted in the zone's DNS page. Both are
   Joao-only actions.
 
-## 8. What must never happen from this repo
+## 9. What must never happen from this repo
 
 - No commits of tokens, `.dev.vars`, `CLOUDFLARE_*` credentials, or delete
   tokens. `.dev.vars` is gitignored — keep it that way.
 - No `wrangler pages project delete`, no bucket deletion, no zone/DNS edits,
   no `wrangler.toml` route/zone changes without Joao.
-- No merging of PRs — merge is Joao's call.
+- No merging of PRs without Joao's approval.
