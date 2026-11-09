@@ -163,6 +163,8 @@ const RULE_LABELS = {
   "private-key": "private key",
   "json-secret": "JSON secret field",
   "secret-assign": "secret-shaped assignment",
+  "url-credential": "password in URL",
+  "systemd-unit": "systemd unit instance",
 };
 function plural(count, noun) { return `${count} ${noun}${count === 1 ? "" : "s"}`; }
 /** Local-only findings: paths, rule kinds and counts. Matched text never enters the DOM. */

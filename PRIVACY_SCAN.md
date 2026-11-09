@@ -54,12 +54,15 @@ only on the `review` count). There is no publish-anyway override.
 ### systemd unit instance names are not e-mail addresses
 
 `systemctl` listings contain template instances such as `user@1000.service` or
-`app-walker@autostart.service`, which match the e-mail shape. An e-mail match
-is skipped only when **all** of these hold:
+`app-walker@autostart.service`, which match the e-mail shape. Such a match is
+recorded as an informational `systemd-unit` finding (the whole unit name,
+shown in the review list, not blocking) instead of a `review` e-mail finding
+only when **all** of these hold:
 
-- The value is a string directly under `services` (`$.services.<key>`, the
-  collector's `systemctl` text). Object keys, nested objects/arrays under
-  `services`, and every other path keep the full e-mail rule.
+- The value is a string directly at `$.services.<key>` where `services` is an
+  object (the collector's `systemctl` text). Object keys, arrays (including a
+  `services` array), nested objects under `services`, and every other path keep
+  the full e-mail rule.
 - The match ends at whitespace or end of string, and the whole
   whitespace-delimited token (at most 255 characters, systemd's unit-name
   limit) is `name@instance.<type>`: systemd's unit-name characters
@@ -74,10 +77,13 @@ So `admin@example.org` in a unit description, `someone@corp.service-desk.io`,
 `x@corp.service.example.com`, `user+tag@1000.service`, `admin@example.target`,
 `secret@1000.service,` and any unit-shaped string outside `$.services.<key>`
 still block. No real TLD among the four exempt suffixes means an exempt token
-is not a deliverable address. Residual risk: a token such as
-`jane@example.com.service` inside a services string is accepted as a unit
-name even though a reader can see an address inside it; unit names are chosen
-by the machine owner, and the person reviewing must still read the listing.
+is not a deliverable address. Residual risk: instance names are chosen by the
+machine owner and can carry user names (`syncthing@jane.service`), VPN or
+network-profile names (`wg-quick@home-office.service`), or address-like text
+(`jane@example.com.service`). They are shown as informational findings so the
+person reviewing sees them, but they do not block publication. As for every
+rule, the review list keeps up to 8 examples per rule and severity; the count
+covers all of them, and the full listing is visible in the rendered snapshot.
 
 ### Loopback and unspecified IPv4 are informational
 
@@ -108,6 +114,27 @@ other list under `packages`, and nested arrays stay `review`. This also
 tightens the earlier rule, which made every IPv4 match in a matching
 `all/explicit/foreign` line informational.
 
+### Passwords in URLs
+
+The `url-credential` rule (`review`) flags a password in URL userinfo:
+`scheme://[user]:password@`, at any host, including `localhost` and loopback
+(`postgres://app:S3cretPassw0rd@127.0.0.1:5432/app`, `redis://:pw@localhost`).
+The finding never echoes the value. A colon before the first `/`, `?` or `#`
+is required, so `scheme://host:port/path@x` and scp-style `user@host:path` do
+not match. The collector placeholders `<redacted>`, `$VAR` and `${VAR}` as the
+whole password are allowed. User and password are each bounded to 256
+characters.
+
+### Other precision fixes
+
+- `uuid` also accepts systemd's escaped hyphen, the literal text `\x2d`, as a
+  separator, so `systemd-cryptsetup@luks\x2d<uuid>.service` and
+  `dev-disk-by\x2duuid-<uuid>` unit names block.
+- The e-mail pattern is bounded (local part 1–64, domain 1–253, final label
+  2–63 characters) so scanning is linear: an 8 MiB dotted adversarial string
+  scans in about a second instead of hours. An over-long local part still
+  matches its last 64 characters.
+
 ### Residual risk
 
 These are heuristics over text shapes, not proof of anonymity. A passing scan
@@ -124,8 +151,9 @@ pattern matched. Review the rendered snapshot before publishing.
   privacy failures that never call R2 put or echo the matched address.
 - A correctly sealed local config with raw IPv6 still fails review.
 - `test/scan-precision.test.mjs`: observed collector shapes for the three
-  exemptions publish (including through `POST /api/snapshots`), and adversarial
-  near-misses for each class still return `privacy_blocked`.
+  exemptions publish (including through `POST /api/snapshots`), adversarial
+  near-misses for each class still return `privacy_blocked`, URL credentials and
+  escaped UUIDs block, and a 7.5 MB dotted string scans in bounded time.
 - Browser/Pages scenario: a complete, correctly sealed folder is blocked locally;
   direct API submission is rejected; a corrected reimport has no inherited
   consent and stores only the exact newly reviewed JSON.

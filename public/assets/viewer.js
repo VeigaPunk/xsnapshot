@@ -18,6 +18,9 @@ const SCAN_LABELS = {
   "machine-id": "machine-id or boot-id",
   "machine-id-shape": "32-hex token",
   email: "email",
+  "url-credential": "password in URL",
+  "systemd-unit": "systemd unit instance",
+  "json-secret": "JSON secret field",
   bearer: "bearer token",
   "private-key": "private key",
   "secret-assign": "secret-shaped assignment",
@@ -153,12 +156,12 @@ function summaryBlock(data, host, hw) {
 function scanBlock(scan) {
   const clean = scan.reviewCount === 0;
   const intro = clean
-    ? "No UUID, MAC, IP address, machine-id, email, bearer, private-key, or secret-assignment patterns in this JSON. Addresses should already be placeholders such as <ip>, <ipv6>, <mac>, <uuid>, <email>, and <redacted>."
+    ? "Nothing that blocks publishing: no UUID, MAC, routable or private IP address, machine-id, email, URL password, bearer, private-key, or secret-assignment patterns in this JSON. Addresses should already be placeholders such as <ip>, <ipv6>, <mac>, <uuid>, <email>, and <redacted>."
     : "These matches block publishing. Correct the source capture, then import it again. There is no publish-anyway override.";
   const bits = [el("p", {}, [intro])];
   if (scan.infoCount) {
     bits.push(el("p", { class: "muted" }, [
-      `${scan.infoCount} four-part number${scan.infoCount === 1 ? "" : "s"} inside recognized package inventory version strings. Those are informational; network-address shapes elsewhere block publishing.`,
+      `${scan.infoCount} informational match${scan.infoCount === 1 ? "" : "es"}: IPv4-shaped package versions, loopback or unspecified IPv4 (127.0.0.0/8, 0.0.0.0), and systemd unit instance names. They do not block publishing; check instance names for user, VPN or profile names.`,
     ]));
   }
   if (scan.truncated) {
