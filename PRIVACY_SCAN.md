@@ -38,8 +38,10 @@ this lexical check. Do not weaken the gate or assume an unlisted URL is private.
 Existing published records are not automatically scanned, rewritten or deleted
 by this change; publication checks apply to new requests.
 
-The local `etc/` and `applied/` config check is unchanged by the exemptions
-below: it still refuses any finding, `info` included.
+Matches in local `etc/` and `applied/` config bodies, `info` included, are
+reported as local findings: rule and count per file, never the matched text.
+Publishing then requires an explicit acknowledgement. Those bodies are never
+uploaded. Matches in the exact snapshot JSON remain a hard block with no override.
 
 ## Precision exemptions for real collector captures
 
