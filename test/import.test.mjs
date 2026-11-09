@@ -19,8 +19,13 @@ function capture(options={}) {
  bodies.set('ARTIFACTS.sha256',[...bodies].map(([path,text])=>`${hash(text)}  ${path}`).join('\n')+'\n');
  return [...bodies].map(([path,text])=>file(path,text));
 }
+// Matched local text may only appear in the snapshot text, gate and report, never elsewhere in the result.
+function assertNoMatchedText(result, values) {
+ const {text, gate, report, ...rest} = result; const serialized = JSON.stringify(rest);
+ for (const value of values) assert.ok(!serialized.includes(value), 'matched local text leaked into the import result');
+}
 test('complete folder verifies without uploading artifact bodies',async()=>{
- const result=await importSnapshot(capture()); assert.equal(result.verified,true,JSON.stringify(result.reasons)); assert.ok(result.report.includes('Coverage')); assert.ok(!result.text.includes('safe config')); assert.equal(result.gate.ok,true);
+ const result=await importSnapshot(capture()); assert.equal(result.verified,true,JSON.stringify(result.reasons)); assert.ok(result.report.includes('Coverage')); assert.ok(!result.text.includes('safe config')); assert.equal(result.gate.ok,true); assert.deepEqual(result.localFindings,[]);
 });
 test('explicitly unavailable package inventories verify without claiming zero packages', async () => {
  const result = await importSnapshot(capture({modify(data) {
@@ -36,7 +41,7 @@ test('unknown package data must pair an explicit null list with a null count', a
  }
 });
 test('JSON-only remains preview-only',async()=>{
- const f=file('snapshot.json',JSON.stringify(fixture)); f.webkitRelativePath=''; const result=await importSnapshot([f]); assert.equal(result.verified,false); assert.equal(result.directory,false);
+ const f=file('snapshot.json',JSON.stringify(fixture)); f.webkitRelativePath=''; const result=await importSnapshot([f]); assert.equal(result.verified,false); assert.equal(result.directory,false); assert.deepEqual(result.localFindings,[]);
 });
 test('tampered report blocked by index and seal',async()=>{
  const files=capture(); files[0]=file('REPORT.md','changed report'); const result=await importSnapshot(files); assert.equal(result.verified,false); assert.ok(result.reasons.some(x=>x.includes('REPORT.md')));
@@ -47,14 +52,38 @@ test('missing artifact blocks directory publish',async()=>{
 test('unsealed extra file blocks directory publish',async()=>{
  const files=capture(); files.push(file('etc/extra','anything')); assert.equal((await importSnapshot(files)).verified,false);
 });
-test('raw config identifiers block even with valid hashes',async()=>{
- const result=await importSnapshot(capture({config:'password=abcdefghijklmnop\naddress=192.0.2.53\n'})); assert.equal(result.verified,false); assert.ok(result.reasons.some(x=>x.includes('Identifier')));
+test('raw config identifiers are local findings with ids and counts, not integrity failures',async()=>{
+ const result=await importSnapshot(capture({config:'password=abcdefghijklmnop\naddress=192.0.2.53\n'}));
+ assert.equal(result.verified,true,JSON.stringify(result.reasons)); assert.equal(result.gate.ok,true);
+ assert.ok(!result.reasons.some(x=>x.includes('Identifier')));
+ assert.deepEqual(result.localFindings,[{path:'etc/example.conf',rules:[{id:'ipv4',review:1,info:0},{id:'secret-assign',review:1,info:0}],truncated:false}]);
+ assertNoMatchedText(result,['abcdefghijklmnop','192.0.2.53','password=']);
 });
-test('raw IPv6 in a sealed local config also blocks publication',async()=>{
+test('raw IPv6 in a sealed local config is reported locally and never enters the publish text',async()=>{
  const result=await importSnapshot(capture({config:'listen=[fe80::abcd%enp4s0]:443\n'}));
- assert.equal(result.verified,false);assert.ok(result.reasons.some(x=>x.includes('Identifier')));
+ assert.equal(result.verified,true,JSON.stringify(result.reasons));
+ assert.deepEqual(result.localFindings.map(f=>f.path),['etc/example.conf']);assert.ok(result.localFindings[0].rules.some(r=>r.id==='ipv6'&&r.review>0));
  // The local config body is scanned but remains absent from snapshot.json.
  assert.ok(!result.text.includes('fe80::abcd'));
+ assertNoMatchedText(result,['fe80::abcd','enp4s0']);
+});
+test('local findings are sorted by path and integrity failures still block alongside them',async()=>{
+ const extra='uuid=123e4567-e89b-12d3-a456-426614174000\n';
+ const result=await importSnapshot(capture({config:'mail=person@example.com\n',extraBodies:[['applied/a.conf',extra]],modify(data){
+  const a=data.artifacts.find(x=>x.path==='applied/a.conf');data.config_index.push({source:'/a.conf',path:'applied/a.conf',bytes:a.bytes,snapshot_sha256:a.sha256,redactions:0});data.privacy.config_files_captured=2;
+ }}));
+ assert.equal(result.verified,true,JSON.stringify(result.reasons));
+ assert.deepEqual(result.localFindings.map(f=>[f.path,f.rules.map(r=>r.id)]),[['applied/a.conf',['uuid']],['etc/example.conf',['email']]]);
+ assertNoMatchedText(result,['123e4567','person@example.com']);
+ const tampered=capture({config:'mail=person@example.com\n'});tampered[0]=file('REPORT.md','changed report');
+ const blocked=await importSnapshot(tampered);
+ assert.equal(blocked.verified,false);assert.ok(blocked.reasons.some(x=>x.includes('REPORT.md')));assert.equal(blocked.localFindings.length,1);
+});
+test('a JSON publish-gate hit stays a blocking reason regardless of local findings',async()=>{
+ const result=await importSnapshot(capture({modify(data){data.notes='contact person@example.com';}}));
+ assert.equal(result.gate.ok,false);assert.equal(result.verified,false);
+ assert.ok(result.reasons.includes('The exact snapshot JSON did not pass the publish gate.'));
+ assert.deepEqual(result.localFindings,[]);
 });
 test('bad config metadata blocks',async()=>{
  const result=await importSnapshot(capture({modify:data=>{data.config_index[0].bytes=9;}})); assert.equal(result.verified,false);
@@ -75,8 +104,9 @@ test('invalid UTF-8 rejected rather than rewritten',async()=>{
 test('oversized folder rejected before reading files',async()=>{
  const f=file('snapshot.json','x'); f.size=65*1024*1024; f.arrayBuffer=()=>{throw Error('must not read')};await assert.rejects(importSnapshot([f]),/64 MiB/);
 });
-test('JSON config secret blocks folder publish even with clean seals',async()=>{
- const result=await importSnapshot(capture({config:'{"api_key":"abcdefghijklmnop"}'}));assert.equal(result.verified,false);
+test('JSON config secret in a local file is a local finding, not a publish-gate failure',async()=>{
+ const result=await importSnapshot(capture({config:'{"api_key":"abcdefghijklmnop"}'}));assert.equal(result.verified,true,JSON.stringify(result.reasons));
+ assert.ok(result.localFindings[0].rules.some(r=>r.id==='json-secret'&&r.review===1));assertNoMatchedText(result,['abcdefghijklmnop']);
 });
 test('snapshot bytes are read once, reused for the seal and publish body',async()=>{
  const files=capture();const json=files.find(f=>f.name==='snapshot.json');const original=json.arrayBuffer;let reads=0;json.arrayBuffer=async()=>{reads++;return original();};assert.equal((await importSnapshot(files)).verified,true);assert.equal(reads,1);
@@ -122,10 +152,10 @@ test('collector generated locale artifact need not appear in config_index', asyn
  const result = await importSnapshot(capture({extraBodies:[['etc/locale.gen.active','en_US.UTF-8 UTF-8\n']]}));
  assert.equal(result.verified, true, JSON.stringify(result.reasons));
 });
-test('generated locale artifact still passes privacy, hash and seal checks', async () => {
+test('generated locale artifact is still scanned, hashed and sealed', async () => {
  const leaked = await importSnapshot(capture({extraBodies:[['etc/locale.gen.active','password=abcdefghijklmnop\n']]}));
- assert.equal(leaked.verified, false);
- assert.ok(leaked.reasons.some(reason => reason.includes('Identifier scan')));
+ assert.equal(leaked.verified, true, JSON.stringify(leaked.reasons));
+ assert.deepEqual(leaked.localFindings.map(f=>f.path), ['etc/locale.gen.active']);
  const files = capture({extraBodies:[['etc/locale.gen.active','en_US.UTF-8 UTF-8\n']]});
  files[2] = file('etc/locale.gen.active','changed');
  const changed = await importSnapshot(files);

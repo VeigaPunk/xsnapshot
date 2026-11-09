@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
-test('inventory rows remain readable, named and fully reachable at every viewport',async({page},testInfo)=>{
+test('inventory rows remain readable, named and fully reachable at every viewport',async({page,baseURL},testInfo)=>{
  const data=JSON.parse(await readFile('public/fixtures/sample-snapshot.json','utf8'));
  // Synthetic data extends the normal sample response. Nothing is published.
  data.commands=Array.from({length:325},(_,i)=>({command:'example-tool --check component-'+String(i).padStart(3,'0'),returncode:i%2,stdout_bytes:120,stderr_bytes:0,started_at:'2026-11-05T12:00:01Z'}));
@@ -10,7 +10,7 @@ test('inventory rows remain readable, named and fully reachable at every viewpor
  await page.route('**/fixtures/sample-snapshot.json',route=>route.fulfill({json:data}));
  const errors=[],outside=[],writes=[];
  page.on('pageerror',error=>errors.push(error.message));
- page.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:8788'))outside.push(request.url());if(request.method()!=='GET')writes.push(request.url());});
+ page.on('request',request=>{if(!request.url().startsWith(baseURL))outside.push(request.url());if(request.method()!=='GET')writes.push(request.url());});
  await page.goto('/view.html?demo=1');
  const configs=page.getByRole('table',{name:'Captured config index',exact:true}),commands=page.getByRole('table',{name:'Recorded command invocations',exact:true});
  await expect(configs).toBeVisible();await expect(commands).toBeVisible();

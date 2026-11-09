@@ -2,7 +2,7 @@
 
 **Living plan (canonical UI):** [xsnapshot.app v0 project plan](https://cursor.com/canvas/store-e8681dec-b59a-4a06-97cf-e097f1b7c4b7/64fcdab6-842f-40a7-80e9-980c09709ed2)
 
-**Repo state:** `main` @ post–PR #2 (`PLAN.md` / `DEPLOY.md` / `AGENTS.md` + Windows-safe `bash -n`). Site scaffold + Functions + tests shipped in PR #1. **Do not deploy or touch DNS until João says so** — see `DEPLOY.md`.
+**Repo state (2026-11-09):** `main` @ `9e65c0e` (PRs #1–#26 merged; #26 merged 2026-11-09 with João's approval). Today's release work is integrated on `ship/v0-e2e` and reaches `main` through one release PR. Draft PR #5 is stale and superseded by the merged work. On 2026-11-09 João approved, for this release only: merging verified PRs once CI is green, deploying to production on xsnapshot.app, releasing the collector under MIT, and the local-file findings policy below. The standing rule in `AGENTS.md` (no merge / deploy / DNS without João) is unchanged for future work — see `DEPLOY.md`.
 
 This file is the implementable brief. Prefer the canvas for the product narrative; keep this file in sync when milestones move.
 
@@ -19,12 +19,12 @@ A record of a machine, not a disk image. Secrets stay out. Nothing uploads unles
 | Product | Any-user Deathstart-style PC snapshots |
 | Domain | xsnapshot.app (João owns) |
 | Product repo | VeigaPunk/xsnapshot (private; old X-archive site gone) |
-| Collector | VeigaPunk/xsnapshot-pc — `bin/xsnapshot` + `lib/xsnapshot.py` |
+| Collector | VeigaPunk/xsnapshot-pc — `bin/xsnapshot` + `lib/xsnapshot.py`; MIT, release `v1.0.0` |
 | Coord / Deathstart | VeigaPunk/xsnap_PC language only; **deathstart-app is out of v0** |
 | Stack | Cloudflare Pages + R2 + Pages Functions; wrangler; client-side render |
 | Auth | None in v0 (unlisted id + delete token) |
 | Platforms | Linux first → Windows PowerShell → macOS |
-| Deploy rule | No deploy / DNS / zone changes without João yes |
+| Deploy rule | No deploy / DNS / zone changes without João yes (2026-11-09 release approved) |
 
 ## Goals (in v0)
 
@@ -52,7 +52,7 @@ A record of a machine, not a disk image. Secrets stay out. Nothing uploads unles
 | VeigaPunk/xsnap_PC | Deathstart coordination | Product language only |
 | VeigaPunk/deathstart-app | Auth/Postgres/upload API | **Out of v0 — do not pull in** |
 
-Contract: `xsnapshot-pc/docs/WEBSITE.md` (requirements, not shipped code). Align the product to it. Known tension: João originally briefed `snapshot.json` drop; WEBSITE.md prefers full `snapshots/<id>/` directory import — see Open questions.
+Contract: `xsnapshot-pc/docs/WEBSITE.md` (requirements, not shipped code). Align the product to it. The earlier tension between a `snapshot.json` drop and full `snapshots/<id>/` directory import is settled: the complete folder is the publish unit; a single JSON file is preview-only.
 
 ## Capture format
 
@@ -85,7 +85,7 @@ User PC → Collector (xsnapshot-pc) → local snapshot.json + REPORT.md
 | `public/index.html` | Landing: install, drop zone, sample |
 | `public/view.html` | Viewer shell; `<!--SNAPSHOT-->` for Functions |
 | `public/assets/{home,viewer,schema,app.css}.js` | Ingest, render, shared validate/scan |
-| `public/install.sh` | curl\|bash → clone xsnapshot-pc, collect (LF via `.gitattributes`) |
+| `public/install.sh` | curl\|bash installer pinned to collector `v1.0.0` (LF via `.gitattributes`); see `INSTALLER.md` |
 | `functions/api/snapshots.js` + `[id].js` | Publish / get / delete |
 | `functions/s/[id].js` | HTML viewer for published id |
 | `functions/_lib/{http,store,snapshot-delete}.js` | Shared helpers |
@@ -98,23 +98,23 @@ User PC → Collector (xsnapshot-pc) → local snapshot.json + REPORT.md
 
 1. **Capture locally** — one-line install; writes under `snapshots/<date>/` with redaction. Nothing leaves the machine.
 2. **Validate** — `./bin/xsnapshot validate` (+ tests). Structure and artifact hashes must pass before any publish path.
-3. **Optional share** — drop `snapshot.json` (or directory — open Q) on the site. Viewer renders locally first. Redaction / identifier scan preview. Explicit confirm → publish.
+3. **Optional share** — drop the complete `snapshots/<id>/` folder on the site (a single `snapshot.json` is preview-only). Viewer renders locally first. Integrity checks, identifier scan of the JSON, and a list of local-only files with identifier-shaped text. Explicit REPORT review confirm, plus a second acknowledgement when local files are listed → publish.
 4. **Unlisted link** — `https://xsnapshot.app/s/<id>` + delete token. No account.
 
 ## Privacy gate (from WEBSITE.md + PRIVACY.md)
 
-Publishing should require all of:
+Publishing requires all of:
 
-- [ ] Structure + artifact hash validation passes
-- [ ] Raw-identifier scan (UUID, MAC, IPv4, machine/boot-ID, literal secrets) clean
-- [ ] Human confirmation of REPORT.md privacy section + excluded-material list
-- [ ] Gate runs on the exact bytes being published
+- [x] Structure + artifact hash validation passes (seal, index, config coverage, counts, report present; failures block)
+- [x] Raw-identifier scan (UUID, MAC, IPv4, IPv6, machine/boot-ID, literal secrets) of the published JSON clean — hard block, no override, enforced in the browser and again by the server
+- [x] Human confirmation of REPORT.md privacy section + excluded-material list
+- [x] Gate runs on the exact bytes being published (only the exact `data/snapshot.json` text is uploaded)
 
-**Implemented in the current proposal:** directory selection/drop with local seal/index/config hash review and inert REPORT.md display; JSON-only stays preview-only. Explicit human review is required in the browser, identifier matches hard-block without override, and the server independently scans the exact JSON. See `IMPLEMENTATION.md` for deliberate collector-validation differences and outstanding runtime QA.
+Two levels (owner decision, 2026-11-09): identifier-shaped text in the published JSON is a hard block; identifier-shaped text in local-only `etc/` / `applied/` files does not block, but each such file is listed by path, rule kind and count (never the matched text) and publishing requires a second explicit acknowledgement. Scan precision for real captures (systemd unit names, loopback IPv4, package versions) is documented in `PRIVACY_SCAN.md`. See `IMPLEMENTATION.md` for deliberate collector-validation differences.
 
 ## Domain and Cloudflare
 
-Wire everything possible in-repo; live DNS / account changes wait for João. Checklist lives in `DEPLOY.md` (wrangler login → R2 → Pages project → deploy → custom domain → verify curls → rollback).
+The Pages project `xsnapshot` exists with `xsnapshot.app`, `www.xsnapshot.app` and `xsnapshot.pages.dev` attached; the zone is on Cloudflare and no DNS change is needed. The R2 bucket `xsnapshot-snapshots` was created on 2026-11-09. Runbook: `DEPLOY.md` (verify → preview deploy → production deploy → verify curls → rollback).
 
 ## Milestones
 
@@ -123,43 +123,45 @@ Wire everything possible in-repo; live DNS / account changes wait for João. Che
 | M0 | Plan (this file + canvas Page) | **Done** |
 | M1 | Scaffold: landing, viewer shell, sample JSON, wrangler | **Done** (PR #1) |
 | M2 | Functions: publish / get / delete + R2; local `wrangler pages dev` smoke | **Done** (PR #1) |
-| M3 | Privacy gate UI + identifier scan aligned to xsnapshot-pc tests | **Implemented for review** — hard-block, exact-byte gate, directory seal/report checks; real Pages/browser QA pending |
-| M4 | Install line points at **tagged** xsnapshot-pc release; Linux copy verified | **Blocked** — no verified tagged release; installer fails closed rather than running default-branch HEAD |
-| M5 | João review → merge site PRs | **Done** for scaffold + handoff docs (PR #1, #2). Further feature PRs still need his yes for deploy |
-| M6 | Cloudflare Pages + R2 + xsnapshot.app DNS/TLS | **Blocked** — wait for João; run `DEPLOY.md` |
+| M3 | Privacy gate UI + identifier scan aligned to xsnapshot-pc tests | **Done** — verified in real Chromium and Firefox and against the real local Pages runtime on 2026-11-09 (`VERIFICATION.md`) |
+| M4 | Install line points at **tagged** xsnapshot-pc release; Linux copy verified | **Done** — collector `v1.0.0` (MIT); `install.sh` pinned to tag and commit (`INSTALLER.md`); real capture verified on Arch Linux |
+| M5 | João review → merge site PRs | **Done** — PRs #1–#26 merged; release PR approved to merge once CI is green |
+| M6 | Cloudflare Pages + R2 + xsnapshot.app DNS/TLS | **In progress 2026-11-09** — executed per `DEPLOY.md`; result recorded in `VERIFICATION.md` |
 | M7 | Windows PowerShell collector port | Post-v0 launch (collector repo) |
 | M8 | macOS collector port | Post-v0 launch (collector repo) |
 
-## What Claude / next agent should implement next
+## What remains
 
-Work **in this repo** unless the change belongs in `xsnapshot-pc`. Prefer small PRs. Do not deploy or edit DNS.
+Work **in this repo** unless the change belongs in `xsnapshot-pc`. Prefer small PRs. Merge, deploy and DNS still need João.
 
-1. **Decide with João (or implement the preferred path):** import unit — full `snapshots/<id>/` directory (canvas preference for fidelity) vs stay JSON-only MVP. If directory: folder/zip pick, client-side `data/snapshot.json` read, optional `ARTIFACTS.sha256` verify, REPORT.md privacy review UI — without uploading artifact bodies unless product says so.
-2. **Tighten M3 privacy gate** to match WEBSITE.md: hard-block on scan hits (or make override an explicit João-approved UX); run gate on exact publish bytes; surface REPORT.md when available.
-3. **M4:** pin `install.sh` to a tagged xsnapshot-pc release (byte-identical), keep Linux verified.
-4. Keep `npm test` + `npm run smoke` green (Node ≥ 22 for wrangler).
-5. When João says go-live: execute `DEPLOY.md` only — paste verification curls back.
+1. WebKit runs only in CI (Ubuntu 24.04); Playwright's WebKit build does not launch on Arch.
+2. Real collector captures have been verified only on Arch Linux.
+3. Collector PRs still open in `xsnapshot-pc`: #6 (portable captures) and #7 (Windows, draft).
+4. The collector tag `v1.0.0` is unsigned.
+5. Optional: redirect `www` → apex (today both are served).
+6. Retention policy (open question 4).
+7. Keep `npm test` + `npm run smoke` green (Node ≥ 22 for wrangler).
 
 ## Open questions (João)
 
-1. **Import unit** — Prefer directory for fidelity; JSON-only as MVP if needed.
-2. **Install distribution** — public xsnapshot-pc tag vs thin wrapper in product repo.
-3. **www** — redirect www → apex or dual-host.
-4. **Retention** — unlisted forever vs idle TTL (later).
-5. **Publish gate** — hard-block on identifier hits vs confirm-and-publish-anyway.
+1. **Import unit** — **Resolved:** complete folder to publish; single JSON as preview only (shipped implementation).
+2. **Install distribution** — **Resolved 2026-11-09:** public xsnapshot-pc tag `v1.0.0` under MIT; `install.sh` pinned to tag and commit.
+3. **www** — **Resolved as current state:** dual-hosted (`www.xsnapshot.app` attached alongside the apex). A redirect remains optional.
+4. **Retention** — Open. Today objects stay until deleted with the token.
+5. **Publish gate** — **Resolved 2026-11-09:** hard block for the published JSON; acknowledgement for local-only files.
 
 ## Verify
 
 ```bash
 npm ci          # Node >= 22 recommended
 npm test
-npm run dev     # http://127.0.0.1:8788
+npm run dev     # http://127.0.0.1:8788 (override with XSNAPSHOT_PORT)
 npm run smoke
 ```
 
-Deploy remains gated on João — `DEPLOY.md`.
+Deploy follows `DEPLOY.md`; future deploys remain gated on João.
 
 
 ## Current implementation receipt
 
-See `IMPLEMENTATION.md` for the directory-import choice, exact checks, test evidence and M6 blockers. Feature work remains in a draft PR; no merge, deployment or DNS action is implied.
+See `IMPLEMENTATION.md` for the dated implementation receipts and `VERIFICATION.md` for test and runtime evidence.

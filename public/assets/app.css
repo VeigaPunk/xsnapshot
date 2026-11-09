@@ -162,6 +162,11 @@ tbody tr:hover { background: #1b251d; }
 .report-review summary { font-weight: 600; font-size: .88rem; }
 .report-review pre { max-height: 32rem; overflow: auto; }
 .verified-note { color: var(--ok); font-size: .85rem; padding-left: .85rem; border-left: 2px solid #6a965c; }
+.local-findings { border: 1px solid #aa6e5c; border-radius: 8px; margin: 1rem 0; padding: .2rem .85rem .85rem; font-size: .88rem; }
+.local-findings h3 { margin: .8rem 0 .4rem; font-size: 1rem; }
+.local-findings caption { text-align: left; padding: .6rem .8rem; font-weight: 600; }
+.local-findings th[scope="row"] code { overflow-wrap: anywhere; }
+.local-findings-more { color: var(--muted); }
 .check { display: flex; align-items: flex-start; gap: .65rem; margin: 1.2rem 0; font-size: .9rem; }
 /* Keep native check/toggle behavior; dark WebKit paints a faint unchecked box. */
 input[type="checkbox"] { accent-color: var(--accent); flex-shrink: 0; width: 20px; height: 20px; margin: 3px 0 0; outline: 1px solid #8b9a91; outline-offset: 1px; }

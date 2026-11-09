@@ -3,7 +3,7 @@
 This presentation-only follow-on builds on the M3 folder/privacy implementation.
 
 - Responsive two-column hero becomes a single column on narrow screens. The visual file tree explains what stays local.
-- Import-first primary action, synthetic sample, and clearly gated installer notice.
+- Import-first primary action, synthetic sample, and a visible installer step pinned to a verified collector release.
 - Folder/JSON controls retain the existing data hooks; labels, focus states, 44 px controls and reduced-motion behavior are retained or improved.
 - Viewer navigation and long code/text content adapt to narrow viewports.
 - External font requests were removed; the page uses system fonts and local assets only.

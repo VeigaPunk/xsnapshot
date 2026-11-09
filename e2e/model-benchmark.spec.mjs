@@ -1,9 +1,9 @@
 import {test,expect} from '@playwright/test';
 import {benchmarkFixture} from '../test-support/model-benchmark-fixture.mjs';
 
-test('measured model speed distinguishes workloads and never uploads benchmark files',async({page},testInfo)=>{
+test('measured model speed distinguishes workloads and never uploads benchmark files',async({page,baseURL},testInfo)=>{
  const errors=[],outside=[],writes=[];
- page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:8788'))outside.push(request.url());if(request.method()!=='GET')writes.push(request.url());});
+ page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(!request.url().startsWith(baseURL))outside.push(request.url());if(request.method()!=='GET')writes.push(request.url());});
  await page.goto('/view.html?demo=1&goal=models');
  const section=page.locator('.model-benchmark-inspector'),input=page.getByLabel('llama-bench JSON file'),phase=page.getByLabel('Benchmark test type'),run=page.getByLabel('Recorded model test'),result=section.locator('.model-benchmark-result'),download=page.getByRole('button',{name:'Download model benchmark report'}),clear=page.getByRole('button',{name:'Clear model benchmark'});
  await expect(download).toBeDisabled();const data=benchmarkFixture();data[1].model_type='Synthetic model <not executable>';
