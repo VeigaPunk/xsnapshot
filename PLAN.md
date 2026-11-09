@@ -128,7 +128,7 @@ The Pages project `xsnapshot` exists with `xsnapshot.app`, `www.xsnapshot.app` a
 | M3 | Privacy gate UI + identifier scan aligned to xsnapshot-pc tests | **Done** — verified in real Chromium and Firefox and against the real local Pages runtime on 2026-11-09 (`VERIFICATION.md`) |
 | M4 | Install line points at **tagged** xsnapshot-pc release; Linux copy verified | **Done** — collector `v1.0.0` (MIT); `install.sh` pinned to tag and commit (`INSTALLER.md`); real capture verified on Arch Linux |
 | M5 | João review → merge site PRs | **Done** — PRs #1–#26 merged; release PR approved to merge once CI is green |
-| M6 | Cloudflare Pages + R2 + xsnapshot.app DNS/TLS | **In progress 2026-11-09** — executed per `DEPLOY.md`; result recorded in `VERIFICATION.md` |
+| M6 | Cloudflare Pages + R2 + xsnapshot.app DNS/TLS | **Done 2026-11-09** — live on `xsnapshot.app`; deployment and checks recorded in `VERIFICATION.md` |
 | M7 | Windows PowerShell collector port | Post-v0 launch (collector repo) |
 | M8 | macOS collector port | Post-v0 launch (collector repo) |
 
