@@ -18,13 +18,13 @@ const cases = [
   } },
 ];
 
-for (const fixture of cases) test(`Docker ${fixture.name} state survives local preview and exact-byte publication`, async ({ page, request }, testInfo) => {
+for (const fixture of cases) test(`Docker ${fixture.name} state survives local preview and exact-byte publication`, async ({ page, request, baseURL }, testInfo) => {
   const data = JSON.parse(await readFile('public/fixtures/sample-snapshot.json', 'utf8'));
   data.docker = fixture.docker;
   const json = JSON.stringify(data, null, 2) + '\n', prepared = await createPublication();
   const errors = [], external = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('request', req => { if (!req.url().startsWith('http://127.0.0.1:8788')) external.push(req.url()); });
+  page.on('request', req => { if (!req.url().startsWith(baseURL)) external.push(req.url()); });
   const check = async () => {
     const block = page.locator('#containers');
     await expect(block.locator('.docker-status')).toContainText(fixture.title);

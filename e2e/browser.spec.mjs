@@ -18,8 +18,8 @@ async function capture() {
 }
 async function noOverflow(page) {expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);}
 
-test('landing and native tools render responsively without external requests',async({page},testInfo)=>{
- const errors=[],external=[];page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:8788'))external.push(request.url());});
+test('landing and native tools render responsively without external requests',async({page,baseURL},testInfo)=>{
+ const errors=[],external=[];page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(!request.url().startsWith(baseURL))external.push(request.url());});
  await page.goto('/');await expect(page.locator('h1')).toHaveText('Your setup, saved.Your next move, clearer.');await noOverflow(page);await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.screenshot({path:testInfo.outputPath('landing.png'),fullPage:true});
  await page.goto('/view.html?demo=1&goal=models');await expect(page.getByRole('tab',{name:'Local AI'})).toHaveAttribute('aria-selected','true');await expect(page.locator('.calculation-result')).toContainText('Within the chosen assumptions');
  await expect(page.locator('.model-row')).toHaveCount(6);

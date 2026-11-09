@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 const csv=(ms,count=100)=>Buffer.from('frametime_ms\n'+Array(count).fill(ms).join('\n'));
-test('measured baseline comparison stays local, requires conditions and clears safely',async({page},testInfo)=>{
+test('measured baseline comparison stays local, requires conditions and clears safely',async({page,baseURL},testInfo)=>{
  const errors=[],outside=[],uploads=[];
  page.on('pageerror',error=>errors.push(error.message));
- page.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:8788'))outside.push(request.url());if(request.method()!=='GET')uploads.push(request.url());});
+ page.on('request',request=>{if(!request.url().startsWith(baseURL))outside.push(request.url());if(request.method()!=='GET')uploads.push(request.url());});
  await page.goto('/view.html?demo=1&goal=gaming');
  const file=page.getByLabel('Choose frame-time CSV'),context=page.getByLabel('Benchmark context (kept in this tab)');
  const keep=page.getByRole('button',{name:'Use current run as baseline'}),clear=page.getByRole('button',{name:'Clear benchmark runs'});

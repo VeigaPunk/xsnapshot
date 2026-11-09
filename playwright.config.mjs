@@ -1,8 +1,10 @@
 import { defineConfig } from '@playwright/test';
+import { localOrigin } from './test-support/local-origin.mjs';
+const origin = localOrigin();
 const coreFlows = /(?:browser|gguf|model-benchmark|publication-recovery|recovery-page|security|snapshot-actions|privacy-ipv6|docker-status)\.spec\.mjs$/;
 export default defineConfig({
  testDir:'./e2e',fullyParallel:false,workers:1,retries:0,timeout:30000,
- use:{baseURL:'http://127.0.0.1:8788',trace:'retain-on-failure',screenshot:'only-on-failure'},
+ use:{baseURL:origin,trace:'retain-on-failure',screenshot:'only-on-failure'},
  projects:[
   {name:'desktop',use:{browserName:'chromium',viewport:{width:1440,height:1000}}},
   {name:'mobile',use:{browserName:'chromium',viewport:{width:390,height:844},isMobile:true}},
@@ -12,6 +14,6 @@ export default defineConfig({
   {name:'firefox',testMatch:coreFlows,timeout:60000,use:{browserName:'firefox',viewport:{width:1440,height:1000}}},
   {name:'webkit',testMatch:coreFlows,timeout:60000,use:{browserName:'webkit',viewport:{width:390,height:844},isMobile:true}},
  ],
- webServer:{command:'npm run dev',url:'http://127.0.0.1:8788',reuseExistingServer:false,timeout:60000},
+ webServer:{command:'npm run dev',url:origin,reuseExistingServer:false,timeout:60000},
  reporter:[['list'],['html',{open:'never'}]],
 });

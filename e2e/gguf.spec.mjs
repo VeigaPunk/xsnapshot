@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { makeGGUF } from '../test-support/gguf-fixture.mjs';
 
-test('local GGUF inspection, replacement and report stay local at every viewport',async({page},testInfo)=>{
+test('local GGUF inspection, replacement and report stay local at every viewport',async({page,baseURL},testInfo)=>{
  const errors=[],outside=[],writes=[];
  page.on('pageerror',error=>errors.push(error.message));
- page.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:8788'))outside.push(request.url());if(request.method()!=='GET')writes.push(request.url());});
+ page.on('request',request=>{if(!request.url().startsWith(baseURL))outside.push(request.url());if(request.method()!=='GET')writes.push(request.url());});
  await page.goto('/view.html?demo=1&goal=models');
  const panel=page.locator('.gguf-inspector'),input=page.getByLabel('Local GGUF model file'),download=page.getByRole('button',{name:'Download model inspection'}),clear=page.getByRole('button',{name:'Clear model file'});
  await expect(download).toBeDisabled();await expect(clear).toBeDisabled();
