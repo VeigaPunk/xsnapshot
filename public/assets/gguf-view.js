@@ -9,13 +9,13 @@ export function createGGUFInspector(key) {
  const section=el('section',{class:'gguf-inspector','aria-labelledby':key+'-gguf-title'},[
   el('h4',{id:key+'-gguf-title'},['Inspect a model you already have']),
   el('p',{id:key+'-gguf-help'},['Choose a local GGUF to read its declared architecture and training context. At most 16 MiB is read in this browser tab, even for a large model. Nothing is uploaded or run.']),
-  el('label',{for:input.id},['Local GGUF model file']),input,
+  el('div',{class:'tool-field'},[el('label',{for:input.id},['Local GGUF model file']),input]),
   el('div',{class:'workbench-actions'},[clear,download]),status,result,
   el('p',{class:'tool-note'},['This inspector is separate from the reference-model calculator above. File size is not runtime memory, and metadata does not prove a model is safe or compatible.']),
   el('p',{},[el('a',{href:GGUF_SPEC,target:'_blank',rel:'noopener noreferrer'},['GGUF format specification'])]),
  ]);
  let generation=0,report=null;
- function reset(){report=null;download.disabled=true;result.replaceChildren();}
+ function reset(){report=null;download.disabled=true;result.replaceChildren();status.classList.remove('field-error');}
  input.addEventListener('change',async()=>{
   const current=++generation;reset();input.removeAttribute('aria-invalid');const file=input.files?.[0];
   clear.disabled=!file;if(!file){status.textContent='No model file selected.';return;}
@@ -42,7 +42,7 @@ export function createGGUFInspector(key) {
     el('li',{},['Check whether your runtime supports this architecture, tensor encodings, exact GPU and driver. A file-type code can describe mixed tensors; it is not a uniform weight precision.']),
     el('li',{},['Use the model card and runtime documentation to choose context. The declared training context is not a tested runtime limit. Measure memory and speed on your PC.']),
    ]));
-  }catch(error){if(current!==generation)return;status.textContent=error instanceof Error?error.message:'The model metadata could not be read.';input.setAttribute('aria-invalid','true');}
+  }catch(error){if(current!==generation)return;status.classList.add('field-error');status.textContent=error instanceof Error?error.message:'The model metadata could not be read.';input.setAttribute('aria-invalid','true');}
  });
  clear.addEventListener('click',()=>{generation++;reset();input.value='';input.removeAttribute('aria-invalid');clear.disabled=true;status.textContent='Model metadata cleared from this tab.';input.focus();});
  download.addEventListener('click',()=>{

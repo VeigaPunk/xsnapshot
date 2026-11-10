@@ -25,7 +25,7 @@ export function createModelBenchmarkInspector(key) {
   ]),
  ]);
  let generation=0,report=null;
- function reset(){report=null;download.disabled=true;phase.disabled=true;phase.value='all';select.disabled=true;select.replaceChildren();result.replaceChildren();}
+ function reset(){report=null;download.disabled=true;phase.disabled=true;phase.value='all';select.disabled=true;select.replaceChildren();result.replaceChildren();status.classList.remove('field-error');}
  function render(){
   const run=report?.results.find(row=>String(row.index)===select.value);
   result.replaceChildren();if(!run){if(report)result.append(el('p',{class:'tool-note'},['No recorded tests match this type. Choose another test type.']));return;}
@@ -47,7 +47,7 @@ export function createModelBenchmarkInspector(key) {
   try{
    if(file.size>MAX_MODEL_BENCHMARK_BYTES)throw Error('Benchmark JSON is limited to 2 MiB.');
    const text=await file.text();if(current!==generation)return;report=parseModelBenchmark(text);phase.disabled=false;download.disabled=false;filter();status.textContent='Imported '+report.results.length+' recorded tests. Results are not verified against this snapshot.';
-  }catch(error){if(current!==generation)return;reset();input.setAttribute('aria-invalid','true');status.textContent=error instanceof Error?error.message:'The model benchmark could not be read.';}
+  }catch(error){if(current!==generation)return;reset();input.setAttribute('aria-invalid','true');status.classList.add('field-error');status.textContent=error instanceof Error?error.message:'The model benchmark could not be read.';}
  });
  clear.addEventListener('click',()=>{generation++;reset();input.value='';input.removeAttribute('aria-invalid');clear.disabled=true;status.textContent='Model benchmark cleared from this tab.';input.focus();});
  download.addEventListener('click',()=>{

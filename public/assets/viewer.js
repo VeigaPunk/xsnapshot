@@ -47,13 +47,11 @@ function markMode(mode, data) {
 export function renderSnapshot(root, data, { mode = "local" } = {}) {
   root.replaceChildren();
   if (!data || typeof data !== "object" || Array.isArray(data)) {
-    root.append(note("This file is not a JSON object."));
+    root.append(viewerState("The snapshot is not a JSON object", "This file is not a JSON object. Choose a snapshot.json produced by the collector, or explore the synthetic sample."));
     return { ok: false, publishable: false, scan: null };
   }
   if (data.schema !== SCHEMA) {
-    root.append(note(
-      `This viewer reads schema ${SCHEMA}. This file says ${schemaLabel(data)}. Unknown schema versions are not rendered.`,
-    ));
+    root.append(viewerState("This schema cannot be displayed", `This viewer reads schema ${SCHEMA}. This file says ${schemaLabel(data)}. Unknown schema versions are not rendered.`));
     return { ok: false, publishable: false, scan: null };
   }
 
@@ -70,7 +68,7 @@ export function renderSnapshot(root, data, { mode = "local" } = {}) {
     blocks.push({
       id,
       title,
-      node: el("section", { id, class: "block" }, [el("h2", {}, [title]), present]),
+      node: el("section", { id, class: "block" }, [el("h2", { tabindex: "-1" }, [title]), present]),
     });
   };
 
@@ -98,8 +96,26 @@ export function renderSnapshot(root, data, { mode = "local" } = {}) {
     blocks.map((block) => el("a", { href: `#${block.id}` }, [block.title])),
   ]);
   const article = el("div", { class: "sections" }, blocks.map((block) => block.node));
-  root.append(el("div", { class: "layout" }, [nav, article]));
-  trackSections(nav, blocks);
+  const jump = sectionJump(blocks);
+  root.append(el("div", { class: "layout" }, [nav, jump, article]));
+  const markCurrent = trackSections([nav, jump.querySelector("nav")], blocks);
+  for (const link of root.querySelectorAll(".sidenav a, .section-jump a")) {
+    link.addEventListener("click", event => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const section = document.getElementById(link.hash.slice(1));
+      const heading = section?.querySelector("h2");
+      if (!section || !heading) return;
+      // Jump synchronously: open folds make the browser's deferred native
+      // anchor stale on long records. scrollIntoView honours scroll-padding plus
+      // the section scroll-margin, clearing the top bar and the compact menu.
+      link.closest(".section-jump")?.removeAttribute("open");
+      heading.focus({ preventScroll: true });
+      section.scrollIntoView({ behavior: "instant", block: "start" });
+      history.pushState(null, "", link.hash);
+      markCurrent();
+    });
+  }
 
   if (!validation.ok) {
     root.prepend(note(validation.errors.join(" ")));
@@ -114,33 +130,94 @@ export async function boot(root) {
     try {
       data = JSON.parse(embedded.textContent);
     } catch {
-      root.append(note("The stored snapshot JSON could not be parsed."));
+      root.append(viewerState("The stored JSON cannot be read", "The stored snapshot JSON could not be parsed. The record was not rendered. Ask the publisher for a new link, or recover a saved publication receipt.", { recovery: true }));
       return;
     }
     const shareId = location.pathname.match(/^\/s\/([0-9a-f]{32})$/)?.[1];
     const mode = shareId ? "shared" : "local";
-    markMode(mode, data);
     const rendered = renderSnapshot(root, data, { mode });
+    if (rendered.ok) markMode(mode, data);
     if (rendered.ok && shareId) root.prepend(createWorkbench({data,mode:"shared",id:shareId}));
     root.append(deletePanel());
+    revealHash(root);
     return;
   }
 
   const demo = new URLSearchParams(location.search).get("demo") === "1";
   if (!demo) {
-    root.append(note("Drop snapshot.json on the home page, or open this viewer with ?demo=1."));
+    root.append(viewerState("A machine, ready when you are", "No snapshot is loaded here. Open your snapshot.json for a local-only preview, or start with the built-in synthetic machine. Nothing uploads before you explicitly publish."));
     return;
   }
   try {
     const response = await fetch("/fixtures/sample-snapshot.json");
     if (!response.ok) throw new Error(String(response.status));
     const data = await response.json();
-    markMode("sample", data);
-    renderSnapshot(root, data, { mode: "sample" });
+    const rendered = renderSnapshot(root, data, { mode: "sample" });
+    if (rendered.ok) markMode("sample", data);
     root.prepend(createWorkbench({data,mode:"sample"}));
   } catch {
-    root.append(note("The sample fixture could not be loaded."));
+    root.replaceChildren(viewerState("The sample could not be loaded", "The sample fixture could not be loaded. Retry the sample, or open your own snapshot.json instead.", { retry: true }));
+    return;
   }
+  revealHash(root);
+}
+
+// The record renders after load (and after a fetch for the sample), so the
+// browser's own jump to a #section in the URL finds nothing. Repeat it once.
+// Section ids are plain ASCII, so the raw hash is looked up without decoding;
+// a malformed hash simply matches nothing.
+function revealHash(root) {
+  const id = location.hash.slice(1);
+  const target = id ? document.getElementById(id) : null;
+  if (target && root.contains(target) && typeof target.scrollIntoView === "function") {
+    target.scrollIntoView({ behavior: "instant", block: "start" });
+  }
+}
+
+function viewerState(title, message, { retry = false, recovery = false } = {}) {
+  const actions = [
+    el("a", { class: retry ? "button ghost" : "button", href: retry ? "/view.html?demo=1" : "/#share" }, [retry ? "Retry the sample" : "Open a snapshot"]),
+    el("a", { class: "text-link", href: retry ? "/#share" : "/view.html?demo=1" }, [retry ? "Open your JSON" : "Explore the sample"]),
+  ];
+  if (recovery) actions.push(el("a", { class: "text-link", href: "/recover.html" }, ["Recover a publication"]));
+  return el("section", { class: "viewer-state", "aria-labelledby": "viewer-state-title" }, [
+    el("p", { class: "kicker" }, ["SNAPSHOT VIEWER"]),
+    el("h2", { id: "viewer-state-title" }, [title]),
+    el("p", { class: "viewer-state-message" }, [message]),
+    el("div", { class: "viewer-state-actions" }, actions),
+  ]);
+}
+
+// A complete native disclosure replaces the clipped horizontal rail on small
+// screens. Its open list overlays the record, so Escape, an outside press and
+// focus leaving it all close it.
+function sectionJump(blocks) {
+  const summary = el("summary", {}, [
+    el("span", {}, ["Jump to a section"]),
+    el("span", { class: "muted" }, [`${blocks.length} sections`]),
+  ]);
+  const jump = el("details", { class: "section-jump" }, [
+    summary,
+    el("nav", { "aria-label": "Jump to a snapshot section" }, blocks.map((block) => el("a", { href: `#${block.id}` }, [block.title]))),
+  ]);
+  jump.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !jump.open) return;
+    event.preventDefault();
+    jump.open = false;
+    summary.focus();
+  });
+  jump.addEventListener("focusout", (event) => {
+    if (jump.open && event.relatedTarget && !jump.contains(event.relatedTarget)) jump.open = false;
+  });
+  // Registered while open only, so a closed menu costs no document listener.
+  const outside = (event) => {
+    if (!jump.contains(event.target)) jump.open = false;
+  };
+  jump.addEventListener("toggle", () => {
+    if (jump.open) document.addEventListener("pointerdown", outside, true);
+    else document.removeEventListener("pointerdown", outside, true);
+  });
+  return jump;
 }
 
 const app = document.getElementById("xsnapshot-app");
@@ -577,25 +654,50 @@ function renderDisk(node) {
   return el("div", {}, [row, children.length ? el("div", { class: "disk-children" }, children) : null]);
 }
 
-// Marks the sidenav link of the section in view (aria-current); presentation only.
-function trackSections(nav, blocks) {
+// Marks the link of the section in view (aria-current) in the sidenav and the
+// compact menu; presentation only. The section in view is the last one whose
+// top has crossed the reading line (top bar + 100px), or the last one on
+// screen once the page cannot scroll further. Scroll and resize drive it,
+// coalesced to one measurement per frame. Returns the update so a
+// programmatic jump can mark its destination immediately.
+function trackSections(navs, blocks) {
   sectionTracker?.disconnect();
   sectionTracker = null;
-  if (typeof IntersectionObserver !== "function" || !blocks.length) return;
-  const links = new Map([...nav.querySelectorAll("a")].map((link, index) => [blocks[index].node, link]));
-  const inView = new Set();
-  sectionTracker = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (entry.isIntersecting) inView.add(entry.target);
-      else inView.delete(entry.target);
-    }
-    const current = blocks.find((block) => inView.has(block.node))?.node;
-    for (const [section, link] of links) {
-      if (section === current) link.setAttribute("aria-current", "location");
-      else link.removeAttribute("aria-current");
-    }
-  }, { rootMargin: "-80px 0px -55% 0px" });
-  for (const block of blocks) sectionTracker.observe(block.node);
+  const view = typeof window === "object" ? window : null;
+  if (!view || typeof view.addEventListener !== "function" || typeof view.requestAnimationFrame !== "function" || !blocks.length) return () => {};
+  const linkLists = navs.map((nav) => [...nav.querySelectorAll("a")]);
+  let current;
+  let frame = 0;
+  const update = () => {
+    const topbarBottom = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 80;
+    const atEnd = Math.ceil(view.scrollY + view.innerHeight) >= document.documentElement.scrollHeight - 2;
+    const line = atEnd ? view.innerHeight : topbarBottom + 100;
+    const active = blocks.filter((block) => block.node.getBoundingClientRect().top <= line).at(-1) || blocks[0];
+    if (active.node === current) return;
+    current = active.node;
+    blocks.forEach((block, index) => {
+      for (const links of linkLists) {
+        if (block.node === current) links[index].setAttribute("aria-current", "location");
+        else links[index].removeAttribute("aria-current");
+      }
+    });
+  };
+  const schedule = () => {
+    if (!frame) frame = view.requestAnimationFrame(() => { frame = 0; update(); });
+  };
+  view.addEventListener("scroll", schedule, { passive: true });
+  view.addEventListener("resize", schedule, { passive: true });
+  schedule();
+  // A new import re-renders the record: drop this record's listeners first.
+  sectionTracker = {
+    disconnect() {
+      view.removeEventListener("scroll", schedule);
+      view.removeEventListener("resize", schedule);
+      if (frame) view.cancelAnimationFrame(frame);
+      frame = 0;
+    },
+  };
+  return update;
 }
 
 function deletePanel() {
@@ -619,7 +721,7 @@ function deletePanel() {
   let deleting = false;
   let deleted = false;
   const form = el("form", { class: "delete" }, [
-    el("h2", {}, ["Remove the shared copy"]),
+    el("h2", { tabindex: "-1" }, ["Remove the shared copy"]),
     el("p", { class: "muted" }, ["Anyone with the link can read this snapshot. Deleting removes the stored JSON and shared page, not copies others saved or your local files. Keep your private recovery receipt if publication was interrupted."]),
     el("label", { class: "delete-label", for: "delete-token" }, ["Delete token"]),
     input,
