@@ -37,7 +37,7 @@ async function browser(t, { url = 'https://example.test/account', handler = asyn
   const saved = new Map();
   const values = {
     document: dom.window.document, Node: dom.window.Node, location: dom.window.location,
-    history: dom.window.history, window: dom.window,
+    history: dom.window.history, window: dom.window, sessionStorage: dom.window.sessionStorage,
     navigator: { clipboard: { writeText: async () => {} } }, fetch,
   };
   for (const [key, value] of Object.entries(values)) {
@@ -137,6 +137,7 @@ test('delete opens a focused confirm, cancel returns focus, and one DELETE remov
   assert.equal(box.hidden, true);
   assert.equal(document.activeElement, open);
 
+  sessionStorage.setItem('xsnapshot:delete:' + target.id, 'synthetic-token');
   open.click();
   const confirm = row.querySelector('[data-account-delete-confirm]');
   confirm.click();
@@ -151,6 +152,7 @@ test('delete opens a focused confirm, cancel returns focus, and one DELETE remov
   assert.match(q('[data-account-usage]').textContent, /^\D*2\D+10\D/);
   assert.equal(document.activeElement, q('#account-list-title'));
   assert.ok(q('[data-account-notice]').textContent.trim().length > 0);
+  assert.equal(sessionStorage.getItem('xsnapshot:delete:' + target.id), null);
 });
 
 for (const [name, handler] of [

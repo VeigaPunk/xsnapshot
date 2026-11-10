@@ -13,6 +13,10 @@ const DELETE_UNCONFIRMED = 'The deletion could not be confirmed. The snapshot is
 const DELETE_REFUSED = 'Your session did not allow this. Nothing was deleted. Sign in again, or use the snapshot’s delete token on its page.';
 const ERASE_UNCONFIRMED = 'The account could not be confirmed deleted. Reload this page to see what is still listed.';
 const REQUEST = { cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', credentials: 'same-origin' };
+/** A snapshot deleted here must not keep its delete token, or the home page would still offer its link after a reload. */
+function forgetToken(id) {
+  try { sessionStorage.removeItem('xsnapshot:delete:' + id); } catch { /* storage unavailable */ }
+}
 
 export function mountAccount(root) {
   const view = root.querySelector('[data-account-view]');
@@ -166,6 +170,7 @@ export function mountAccount(root) {
     function removeEntry(item) {
       const row = list.querySelector(`[data-account-entry="${item.id}"]`);
       row?.remove();
+      forgetToken(item.id);
       state.snapshots = state.snapshots.filter(entry => entry.id !== item.id);
       updateUsage();
       if (!count()) renderList();
@@ -282,6 +287,7 @@ export function mountAccount(root) {
       erasing = false;
       if (removed !== null) {
         const providers = state.providers;
+        for (const entry of state.snapshots) forgetToken(entry.id);
         state = { signedIn: false, providers };
         renderSignedOut(providers);
         setNotice(`Account deleted. ${removed} ${plural(removed)} removed from this site.`);
