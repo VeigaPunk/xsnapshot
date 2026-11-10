@@ -55,11 +55,11 @@ of this section; see `## Production release record`.
 
 ## Polish round, 2026-11-10 (not merged, not deployed)
 
-Tree: branch `ship/polish` at `9062016` (base `5943c41`). Commits after it on
+Tree: branch `ship/polish` at `7b7a11b` (base `5943c41`). Commits after it on
 the branch change documents only. Host: the Arch Linux workstation above.
 Production was not touched and still serves `2ca8c8d`.
 
-- `npm test`: 366 passed, 0 failed.
+- `npm test`: 372 passed, 0 failed.
 - `npm run build:functions` compiles.
 - Chromium desktop/mobile/narrow and Firefox, run on the host with no retries:
   78 passed, 0 failed. The folder-import scenario's own `npm run smoke` run
@@ -68,14 +68,21 @@ Production was not touched and still serves `2ca8c8d`.
   (`docker run --rm --ipc=host -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.56.1-noble npx playwright test --project=webkit`):
   15 passed, 0 failed, including the new section-navigation scenario.
 
-Checked by hand against the local Pages runtime on that tree, in headless
-Chromium and in a desktop Chrome session:
+Checked by hand against the local Pages runtime, in headless Chromium and in
+a desktop Chrome session. The request checks were made on `7b7a11b`; the
+browser checks were made on `9062016` or earlier commits of this branch, and
+nothing under `public/` changed between `9062016` and `7b7a11b`.
 
 - `/nope` answers 404 with the designed document and the CSP, and no
   `X-Robots-Tag` (the document carries the robots meta). `/s/<unknown id>`
   with `Accept: text/html` answers 404 with the same document,
   `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow`;
-  with `Accept: */*` it answers `404 text/plain` "Snapshot not found.".
+  with a non-HTML `Accept` it answers `404 text/plain` "Snapshot not found.".
+- `HEAD /s/<unknown id>` with `Accept: text/html` answers 404 with the HTML
+  content type and no body. For a locally published synthetic snapshot,
+  `HEAD /s/<id>` answers 200 with no body and GET answers 200 with the page;
+  the snapshot was deleted afterwards. `PATCH /api/snapshots` answers 405 JSON
+  with `Allow: POST`.
 - `/view.html` with no data shows the empty state with both actions.
   `/view.html?demo=1#%` renders all 18 sections.
 - Scroll marker: wheel steps of 60px over the sample, comparing the marked

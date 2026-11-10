@@ -141,8 +141,9 @@ not merged and not deployed. Production still serves `2ca8c8d`.
 4. **Method answers.** `methodNotAllowed()` produces 405 JSON
    `{error:"method_not_allowed", message}` with an `Allow` header on
    `/api/snapshots` (`POST`), `/api/snapshots/<id>` and `/s/<id>`
-   (`GET, HEAD, DELETE`), plus `HEAD /s/<id>` answering like GET without a
-   body. These routes previously returned an empty 405.
+   (`GET, HEAD, DELETE`). `HEAD /s/<id>` answers with GET's status and headers
+   from object metadata, without reading the object. These routes previously
+   returned an empty 405.
 5. **Header defaults.** `securityHeaders()` now sets `Cache-Control: no-store`
    and `X-Robots-Tag: noindex, nofollow` when the caller sets neither; a
    caller that needs `private, no-store` still sets it. Every JSON error body
