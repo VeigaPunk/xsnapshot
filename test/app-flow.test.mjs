@@ -27,7 +27,10 @@ test('folder → privacy review → publish → native workbench → shared view
   async head(key){return this.get(key);},async delete(key){objects.delete(key);},
  },ASSETS:{fetch:async()=>new Response(read('view.html'),{headers:{'content-type':'text/html'}})}};
  const route=async(path,options={})=>{
-  const request=new Request(new URL(path,'https://example.test'),options);const url=new URL(request.url);calls.push({path:url.pathname,method:request.method});
+  const request=new Request(new URL(path,'https://example.test'),options);const url=new URL(request.url);
+  // The account state is not part of this flow: answer it without recording a call.
+  if(url.pathname==='/api/me')return new Response(JSON.stringify({signed_in:false,providers:[]}),{status:200,headers:{'content-type':'application/json'}});
+  calls.push({path:url.pathname,method:request.method});
   const id=url.pathname.split('/').pop();const context={request,env,params:{id}};
   if(url.pathname==='/api/snapshots'&&request.method==='POST')return publish(context);
   if(url.pathname.startsWith('/api/snapshots/'))return request.method==='DELETE'?remove(context):get(context);

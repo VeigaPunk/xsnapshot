@@ -492,6 +492,70 @@ actions, then `.recovery-delete` with a danger button. ≤ 480px
 `.recovery-controls .button` (the receipt picker) takes the full row, so
 `Clear receipt` wraps onto its own row beneath it.
 
+### 6.10c Account (`/account`, `account.css`) and the signed-in states
+An optional account keeps a list; it never gates publishing. Every lifetime
+and limit on these surfaces comes from `public/assets/account-state.js`
+(30 days without an account, 180 days kept, 10 kept), and `/api/me` is the
+only source of who is signed in. The label and every listed field are text
+nodes; nothing from the server is parsed as markup.
+
+**The page.** `account.html` loads `tokens → base → account` and
+`account.js`; it is `noindex` and `no-store` (`_headers`, like `/recover`).
+It reuses the recovery page's composition: eyebrow + `h1` + lede left, a
+`--r-card` panel right, stacked ≤ 900px. Above the grid sit one
+`role="status"` banner (`[data-account-notice]`, rendered empty and
+collapsed, focusable with `tabindex="-1"`) and an alert slot for failures (a
+freshly inserted `role="alert"` banner, as in §6.5).
+- *Signed out:* `.account-rules` (the `.recovery-rules` Label rows: 180 days,
+  10 kept, 30 days, Stored) and one ghost pill per enabled provider, in
+  provider order, each going to `/auth/<provider>?return=/account`. With no
+  provider the panel says in a neutral banner that sign-in is not available
+  here yet and that publishing still works.
+- *Signed in:* `.account-who` ("Signed in as" kicker, the label in bold,
+  provider, `Sign out` ghost pill). Below the grid, full width:
+  `.account-snapshots` with a focusable `h2`, the places-used line (when all
+  places are used it names the snapshot the next publication replaces) and
+  `.account-list`: numbered hairline rows (muted `01` counters hidden from
+  assistive tech), host as `h3`, `.account-facts` Label/value rows (Captured,
+  Published, Expires, stacked ≤ 480px), the link as a `.command-line` with
+  `Copy link`, and `Delete…`. Then `.account-danger`, a `--danger`-edged card
+  for deleting the account.
+- *Confirmation:* `Delete…` and `Delete account…` open an inline
+  `.account-confirm` (top hairline) that says what is removed, with a danger
+  pill (`.account-danger-button`, the `.delete button` colours) and `Cancel`.
+  Opening focuses the danger pill; `Cancel` or Escape closes it and returns
+  focus to the opener.
+- *Focus after actions:* a deleted snapshot → the list heading; sign-out and
+  account deletion → the notice; any failure → its status line (row or
+  confirm) or the alert. `?auth=unavailable|failed|denied` shows a notice
+  (`--warn` edge for failed and denied) and is removed from the address bar
+  with `history.replaceState`.
+
+**Publish panel, signed-in states (§6.10).** A
+`.publish-destination` block sits between the review checkbox(es) and the
+publish button, led by a "Where it goes" kicker. Unknown or signed out: one
+muted sentence (the link lasts 30 days); with providers enabled it adds the
+180-day alternative, a `Sign in ↗` text link that opens `/account` in a new
+tab, a `I signed in, check again` ghost pill and a fine line saying the
+review stays loaded. The panel checks `/api/me` again when the tab regains
+focus or becomes visible, and re-renders only this block: the record, the
+review checkbox and the receipt are untouched. Signed in: a radiogroup of two
+`.check` rows, *Keep it in your account* (default; names the oldest snapshot
+it will replace when the list is full) and *Publish without the account*.
+Only a publication kept in the account is sent with the session
+(`credentials: "same-origin"`); every other one keeps `credentials: "omit"`.
+
+**Result card.** After the link rows: an `Expires` Label row with the date
+(UTC) and its lifetime. Kept in the account: a line linking to the account
+page and, when the response carries `rotated_id`, the snapshot that was
+deleted to make room. Asked to keep but answered `owner: false`: a line that
+says it was not kept.
+
+**Shared page.** With `data-expires` on `#xsnapshot-app` the eyebrow ends
+`· expires YYYY-MM-DD` and the delete panel states the date. When `/api/me`
+lists this snapshot, the delete panel hides the token field, says why, and
+deletes with the session; a refused session puts the token field back.
+
 ### 6.11 Chrome
 - `.topbar`: sticky, `--topbar-h` 53px, `rgba(0,0,0,.72)` + `blur(12px)`,
   bottom `--line`. Nav links 13px/500 `--muted-raised`, 24px min with a
