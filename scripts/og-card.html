@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1200, initial-scale=1">
+  <title>xsnapshot social preview</title>
+  <link rel="stylesheet" href="/assets/tokens.css">
+  <link rel="stylesheet" href="/og-card.css">
+</head>
+<body>
+  <main class="card">
+    <p class="brand" translate="no"><b>x</b>snapshot<i class="brand-cursor" aria-hidden="true"></i></p>
+    <div class="card-body">
+    <section class="intro" aria-labelledby="headline">
+      <p class="eyebrow"><span class="signal" aria-hidden="true"></span>A last-known-good record of your PC</p>
+      <h1 id="headline">Your PC<span class="tuck">,</span><br><em>on the record<span class="tuck">.</span></em></h1>
+      <p class="lede">One local command. A readable checkpoint.<br>Review locally. Share only the JSON.</p>
+      <p class="domain">xsnapshot.app <span aria-hidden="true">↗</span></p>
+    </section>
+    <figure class="record" aria-label="Synthetic snapshot checkpoint">
+      <div class="record-bar"><span>snapshots/2026-11-05/</span><span class="pill">Synthetic sample</span></div>
+      <div class="record-body">
+        <p class="host" translate="no">checkpoint</p>
+        <p class="meta" translate="no">2026-11-05T12:00:00Z · xsnapshot/v1</p>
+        <dl class="counts">
+          <div><dt>Packages</dt><dd>6</dd></div>
+          <div><dt>Configs</dt><dd>3</dd></div>
+          <div><dt>Redactions</dt><dd>4</dd></div>
+        </dl>
+        <p class="kicker">Folder · sealed by ARTIFACTS.sha256</p>
+        <ul class="files" translate="no">
+          <li><code>snapshot.json</code><span class="shared">Publishable</span></li>
+          <li><code>REPORT.md</code><span>52dede9e · Local</span></li>
+          <li><code>ARTIFACTS.sha256</code><span>seal · Local</span></li>
+          <li><code>applied/.bashrc</code><span>65fb7a4b · Local</span></li>
+          <li><code>etc/hosts</code><span>e2049cf6 · Local</span></li>
+        </ul>
+      </div>
+      <figcaption>Not a real machine. Only snapshot.json can be published.</figcaption>
+    </figure>
+    </div>
+  </main>
+</body>
+</html>

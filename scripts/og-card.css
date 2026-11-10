@@ -1,0 +1,42 @@
+/* Social image composition. All reusable colors and radii are tokens; spacing
+   and type follow the scales in DESIGN.md. Regenerate with scripts/og-generate.mjs. */
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1200px; height: 630px; background: var(--bg); }
+body { color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.3333; }
+p { margin: 0; }
+.card {
+  display: flex;
+  flex-direction: column;
+  width: 1200px;
+  height: 630px;
+  padding: 16px 64px;
+  background: var(--bg);
+}
+.brand { display: flex; align-items: center; margin-bottom: 20px; font-size: 30px; line-height: 36px; letter-spacing: -0.03em; }
+.brand b { font-weight: 700; }
+.brand-cursor { display: inline-block; width: 10px; height: 20px; margin-left: 6px; background: var(--accent); }
+.card-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; flex: 1; }
+.intro { display: flex; flex-direction: column; align-items: flex-start; }
+.eyebrow { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 56px; color: var(--muted); font-size: 11px; line-height: 18px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+.signal { flex: none; width: 6px; height: 6px; margin-top: 6px; background: var(--accent); }
+h1 { width: 100%; margin: 0; font-size: 60px; line-height: 1.04; font-weight: 700; letter-spacing: -0.05em; word-spacing: -0.4em; }
+h1 em { color: var(--accent); font-weight: 400; }
+.tuck { margin-left: 0; }
+.lede { margin-top: 24px; color: var(--muted-raised); font-size: 16px; line-height: 26px; }
+.domain { margin-top: auto; font-size: 15px; line-height: 20px; font-weight: 700; }
+.domain span { color: var(--accent); }
+.record { align-self: end; margin: 0; border: 1px solid var(--line); border-radius: var(--r-card); }
+.record-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; line-height: 20px; white-space: nowrap; }
+.pill { padding: 2px 8px; border: 1px solid var(--line-control); border-radius: var(--r-chip); color: var(--text); font-size: 12px; line-height: 16px; font-weight: 500; }
+.record-body { padding: 20px; }
+.host { margin-bottom: 4px; font-size: 20px; line-height: 24px; font-weight: 700; }
+.meta { color: var(--muted); font-size: 11px; line-height: 20px; }
+.counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 20px 0; padding: 16px 0; border-block: 1px solid var(--line); }
+.counts dt { color: var(--muted); font-size: 11px; line-height: 18px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+.counts dd { margin: 0; font-size: 26px; line-height: 29px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kicker { margin-bottom: 8px; color: var(--muted); font-size: 11px; line-height: 18px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+.files { margin: 0; padding: 0 0 0 16px; list-style: none; border-left: 1px solid var(--line-control); }
+.files li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 12px; line-height: 20px; }
+.files li > span { color: var(--muted); font-size: 11px; text-align: right; }
+.files .shared { color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+figcaption { padding: 12px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; line-height: 20px; }

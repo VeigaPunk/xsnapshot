@@ -1,9 +1,16 @@
-import { MAX_BYTES, inspectPublishText, scanSnapshot } from './schema.js';
+import { MAX_BYTES, SCHEMA, inspectPublishText, scanSnapshot } from './schema.js';
 
 export const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
 export const MAX_IMPORT_FILES = 4096;
 export const MAX_IMPORT_ENTRIES = 8192;
 export const MAX_IMPORT_DEPTH = 32;
+
+/** Give a local rejection a plain user-facing sentence while retaining its reason. */
+function reject(reason, message) {
+  const error = new Error(message);
+  error.reason = reason;
+  return error;
+}
 
 /** Read directory-entry batches without unlimited traversal or stale work. */
 export async function droppedFiles(entries, { signal } = {}) {
@@ -16,7 +23,7 @@ export async function droppedFiles(entries, { signal } = {}) {
     }
     const path = prefix + entry.name;
     if (entry.isFile) {
-      if (files.length >= MAX_IMPORT_FILES) throw new Error("Choose one snapshot folder (at most 4096 files).");
+      if (files.length >= MAX_IMPORT_FILES) throw reject('too_many_files', 'Choose a snapshot folder with no more than 4096 files.');
       const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
       signal?.throwIfAborted();
       files.push({ name: file.name, size: file.size, webkitRelativePath: prefix ? path : "", arrayBuffer: () => file.arrayBuffer() });
@@ -54,8 +61,8 @@ function decode(bytes) { return new TextDecoder('utf-8', { fatal: true, ignoreBO
  */
 export async function importSnapshot(files, { signal } = {}) {
   signal?.throwIfAborted();
-  if (!files.length || files.length > MAX_IMPORT_FILES) throw new Error('Choose one snapshot folder (at most 4096 files).');
-  if (files.reduce((n, f) => n + f.size, 0) > MAX_IMPORT_BYTES) throw new Error('This folder exceeds the 64 MiB local review limit.');
+  if (!files.length || files.length > MAX_IMPORT_FILES) throw reject('too_many_files', 'Choose a snapshot folder with no more than 4096 files.');
+  if (files.reduce((n, f) => n + f.size, 0) > MAX_IMPORT_BYTES) throw reject('too_large', 'Choose a snapshot folder no larger than 64 MiB for local review.');
   const directory = files.some(f => f.webkitRelativePath);
   const entries = new Map();
   let root;
@@ -75,17 +82,24 @@ export async function importSnapshot(files, { signal } = {}) {
   const jsonPath = directory ? 'data/snapshot.json' : files[0].name;
   if (!directory && files.length !== 1) throw new Error('Choose one JSON file or one snapshot folder.');
   const jsonFile = entries.get(jsonPath);
-  if (!jsonFile || jsonFile.size > MAX_BYTES) throw new Error('Missing data/snapshot.json or JSON exceeds the 8 MiB limit.');
+  if (!jsonFile) throw reject('missing_json', 'Choose a complete snapshot folder containing data/snapshot.json, REPORT.md and ARTIFACTS.sha256.');
+  if (jsonFile.size > MAX_BYTES) throw reject('json_too_large', 'This snapshot.json is over 8 MiB, the largest size this site reads.');
   const jsonBytes = await jsonFile.arrayBuffer();
   signal?.throwIfAborted();
   const text = decode(jsonBytes);
   const gate = inspectPublishText(text);
-  if (!gate.data || !['ok', 'privacy_blocked'].includes(gate.code)) throw new Error('The selected snapshot failed structure validation: ' + gate.code + '.');
+  if (!gate.data || !['ok', 'privacy_blocked'].includes(gate.code)) {
+    const messages = {
+      invalid_json: 'This file is not readable snapshot JSON. Choose the snapshot.json written by the collector or capture a new snapshot.',
+      schema_mismatch: `This file is not an ${SCHEMA} snapshot, the only schema this site reads. Choose the snapshot.json written by the collector.`,
+    };
+    throw reject(gate.code || 'invalid_snapshot', messages[gate.code] || `This snapshot fails validation (${gate.code || 'unknown validation error'}). Recapture it with the supported collector.`);
+  }
   if (!directory) return { text, gate, directory: false, verified: false, report: '', localFindings: [], reasons: ['JSON-only preview: report and artifact files were not supplied. Choose the complete snapshot folder to publish.'] };
   const reasons = [];
   const data = gate.data;
   if (!gate.ok) reasons.push('The exact snapshot JSON did not pass the publish gate.');
-  if (!entries.has('REPORT.md') || !entries.has('ARTIFACTS.sha256')) throw new Error('A complete folder needs REPORT.md and ARTIFACTS.sha256.');
+  if (!entries.has('REPORT.md') || !entries.has('ARTIFACTS.sha256')) throw reject('missing_files', 'Include REPORT.md and ARTIFACTS.sha256 from the captured snapshot folder so the snapshot can be reviewed.');
   const hashes = new Map();
   const sizes = new Map();
   let report = '';

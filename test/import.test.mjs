@@ -101,8 +101,21 @@ test('mixed roots rejected',async()=>{
 test('invalid UTF-8 rejected rather than rewritten',async()=>{
  const f=file('snapshot.json','x');f.webkitRelativePath='';f.arrayBuffer=async()=>new Uint8Array([255]).buffer;await assert.rejects(importSnapshot([f]));
 });
+test('each import rejection carries its own reason',async()=>{
+ const single=text=>({name:'snapshot.json',size:Buffer.byteLength(text),webkitRelativePath:'',arrayBuffer:async()=>new TextEncoder().encode(text).buffer});
+ const oversized=single(JSON.stringify(fixture));oversized.size=8*1024*1024+1;oversized.arrayBuffer=()=>{throw Error('must not read');};
+ const cases=[
+  [[file('ordinary.txt','not a snapshot')],'missing_json'],
+  [[file('data/snapshot.json',JSON.stringify(fixture))],'missing_files'],
+  [[single(JSON.stringify({...fixture,schema:'xsnapshot/v2'}))],'schema_mismatch'],
+  [[single('{ broken')],'invalid_json'],
+  [Array.from({length:4097},()=>{}),'too_many_files'],
+  [[oversized],'json_too_large'],
+ ];
+ for(const [input,reason] of cases)await assert.rejects(importSnapshot(input),error=>error.reason===reason);
+});
 test('oversized folder rejected before reading files',async()=>{
- const f=file('snapshot.json','x'); f.size=65*1024*1024; f.arrayBuffer=()=>{throw Error('must not read')};await assert.rejects(importSnapshot([f]),/64 MiB/);
+ const f=file('snapshot.json','x'); f.size=65*1024*1024; f.arrayBuffer=()=>{throw Error('must not read')};await assert.rejects(importSnapshot([f]),error=>error.reason==='too_large');
 });
 test('JSON config secret in a local file is a local finding, not a publish-gate failure',async()=>{
  const result=await importSnapshot(capture({config:'{"api_key":"abcdefghijklmnop"}'}));assert.equal(result.verified,true,JSON.stringify(result.reasons));

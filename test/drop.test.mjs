@@ -18,7 +18,7 @@ test('exact file limit allows a following empty directory', async () => {
  assert.equal(files.length, MAX_IMPORT_FILES);
 });
 test('one extra file exceeds the file limit', async () => {
- await assert.rejects(droppedFiles([directory('capture', [Array.from({length:MAX_IMPORT_FILES+1}, (_, i) => leaf(`${i}.txt`))])]), /at most 4096/);
+ await assert.rejects(droppedFiles([directory('capture', [Array.from({length:MAX_IMPORT_FILES+1}, (_, i) => leaf(`${i}.txt`))])]), error => error.reason === 'too_many_files');
 });
 test('empty directories have a separate finite traversal budget', async () => {
  let visited = 0;
