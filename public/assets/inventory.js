@@ -47,7 +47,7 @@ export function createInventoryTable({headers,rows,caption,filterLabel}={}) {
  if(input)shell.append(node('label',{class:'inventory-filter-label',for:input.id},[filterLabel]),input);
  shell.append(count,node('div',{class:'table-wrap inventory-wrap'},[table]),controls);draw();
  tablePrint.set(shell,()=>{
-  const previous={query:input?.value||'',page};
+  const previous={query:input?.value||'',page,rowIndex:[...tbody.children].indexOf(document.activeElement)};
   if(input)input.value='';
   count.textContent=rows.length?`${rows.length} recorded ${rows.length===1?'row':'rows'}.`:'No matching rows (0 total).';
   tbody.replaceChildren(...rows.map(row=>node('tr',{class:'inventory-row',role:'row'},row.map((cell,column)=>node(column===0?'th':'td',{role:column===0?'rowheader':'cell'},[
@@ -58,6 +58,7 @@ export function createInventoryTable({headers,rows,caption,filterLabel}={}) {
    if(input)input.value=previous.query;
    page=previous.page;
    draw();
+   tbody.children[previous.rowIndex]?.focus();
   };
  });
  return shell;

@@ -55,15 +55,19 @@ test('an empty inventory reports its state without fabricated rows or pagination
 });
 
 test('print flattening includes every row and restores the query, page and row focus',t=>{
- const {table,input,button,search}=setup(t,[['long/path',123,'value 3'],['other',4,'other']]);
- search('value 3');
- const beforeRows=table.querySelectorAll('.inventory-row').length,beforeStatus=table.querySelector('[role=status]').textContent;
+ const {table,input,button,search}=setup(t);
+ search('value');button('Next page').click();
+ const beforeStatus=table.querySelector('[role=status]').textContent,rows=table.querySelectorAll('.inventory-row');
+ rows[7].focus();
+ assert.equal(document.activeElement,rows[7]);
  const restore=printInventories(document.querySelector('main'));
- assert.equal(table.querySelectorAll('.inventory-row').length,2,'all rows printed');
- assert.equal(table.querySelector('[role=status]').textContent,'2 recorded rows.');
+ assert.equal(table.querySelectorAll('.inventory-row').length,325,'all rows printed');
+ assert.match(table.querySelector('[role=status]').textContent,/325 recorded rows/);
  assert.ok([...table.querySelectorAll('.inventory-row')].every(row=>!row.hasAttribute('tabindex')));
+ assert.equal(document.activeElement,document.body,'the flattened focused row is replaced');
  restore();
- assert.equal(table.querySelectorAll('.inventory-row').length,beforeRows, 'restore first page row count');
+ assert.equal(table.querySelectorAll('.inventory-row').length,50, 'restore second page row count');
  assert.equal(table.querySelector('[role=status]').textContent,beforeStatus);
- assert.equal(input.value,'value 3');
+ assert.equal(input.value,'value');
+ assert.equal(document.activeElement,table.querySelectorAll('.inventory-row')[7],'recreate and focus the same table row');
 });

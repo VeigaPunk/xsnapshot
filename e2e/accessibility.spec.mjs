@@ -75,6 +75,9 @@ test('paper media omits interactive chrome and exposes the unfolded complete rec
  await page.emulateMedia({media:'print'});
  await page.evaluate(()=>dispatchEvent(new Event('beforeprint')));
  expect(before.closed).toBeGreaterThan(0);
+ for(const selector of ['.fold-brief pre','.fold pre']){
+  const style=await page.locator(selector).first().evaluate(node=>({space:getComputedStyle(node).whiteSpace,wrap:getComputedStyle(node).overflowWrap}));expect(style.space).toBe('break-spaces');expect(style.wrap).toBe('anywhere');
+ }
  expect(await page.evaluate(()=>['.topbar','.sidenav','.workbench','.section-jump','.publish','.delete','.inventory-pages'].every(selector=>[...document.querySelectorAll(selector)].every(node=>node.getClientRects().length===0)))).toBe(true);
  expect(await page.locator('body').evaluate(node=>getComputedStyle(node).backgroundColor)).toBe('rgb(255, 255, 255)');
  expect(await page.locator('.fold:not([open])').count()).toBe(0);
@@ -92,4 +95,6 @@ test('without an imported record, paper media retains the landing content',async
  for(const selector of ['.hero','#why','.boundary','#share','#install'])await expect(page.locator(selector)).toBeVisible();
  await expect(page.locator('main.wrap > section.import-grid')).toHaveCount(0);
  await page.pdf({path:testInfo.outputPath('landing.pdf'),format:'A4'});
+ const recordBox=await page.locator('.hero').evaluate(node=>{const hero=getComputedStyle(node),record=node.querySelector('.record');return{columns:hero.gridTemplateColumns,areas:hero.gridTemplateAreas,recordBreak:getComputedStyle(record).breakInside};});
+ expect(recordBox.columns).not.toContain(' ');expect(recordBox.recordBreak).toBe('auto');
 });

@@ -29,6 +29,12 @@
     padding-bottom: 56px;
   }
 }
+@media (scripting: none) {
+  /* The empty SSR shell reserves no viewport when its viewer will never mount. */
+  main.viewer:empty {
+    display: none;
+  }
+}
 
 /* actionable empty and failure states */
 .viewer-state {
@@ -643,9 +649,6 @@
   .viewer-state-actions .text-link {
     min-height: 24px;
   }
-  .specs {
-    grid-template-columns: minmax(6rem, 0.75fr) minmax(0, 1fr);
-  }
   .scan,
   .delete {
     padding: 20px 16px;
@@ -927,13 +930,16 @@
   }
   .specs > div {
     display: grid;
-    grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr);
+    grid-template-columns: 112px minmax(0, 1fr);
     padding: 0;
     border-bottom: 1px solid #000;
   }
   .specs dt,
   .specs dd {
     border-bottom: 0;
+  }
+  .specs dd {
+    min-width: 0;
   }
   .record,
   .scan,
@@ -969,7 +975,6 @@
   .record,
   .inventory-cell-value,
   .snapshot-access dd,
-  .fold pre,
   pre,
   code,
   .specs dd,
@@ -1002,6 +1007,10 @@
     overflow: visible;
   }
   .fold pre {
+    /* Preserve column spacing while keeping printed text inside the page. */
+    white-space: break-spaces;
+    overflow-wrap: anywhere;
+    word-break: normal;
     break-inside: auto;
   }
   .inventory-table {
