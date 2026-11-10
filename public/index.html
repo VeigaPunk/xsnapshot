@@ -169,8 +169,8 @@
         <div class="command"><code><span class="nw">curl -fsSL</span> <span class="nw">https://xsnapshot.app/install.sh</span> <span class="nw">| bash</span></code><button type="button" class="ghost" data-copy="curl -fsSL https://xsnapshot.app/install.sh | bash">Copy</button></div>
         <dl class="spec-list">
           <div><dt>Needs</dt><dd>Linux, <code>git</code> and Python 3.10 or newer.</dd></div>
-          <div><dt>Verifies</dt><dd>The script fetches the v1.0.0 tag and checks it against that exact commit, byte for byte, before anything runs.</dd></div>
-          <div><dt>Reads</dt><dd>Allow-listed machine information. It redacts secrets, writes local files and uploads nothing.</dd></div>
+          <div><dt>Verifies</dt><dd>The script fetches the v1.0.0 tag and checks it against that exact commit, byte for byte, before the collector runs.</dd></div>
+          <div><dt>Reads</dt><dd>Allow-listed machine information. It redacts the secrets it recognises, writes local files and uploads nothing.</dd></div>
           <div><dt>Writes</dt><dd><code>./xsnapshot-data/snapshots/&lt;date&gt;/</code>. Read its <code>REPORT.md</code> before sharing anything.</dd></div>
           <div><dt>Coverage</dt><dd>Package inventory is Arch/pacman-specific today, so other distributions get a partial inventory.</dd></div>
           <div><dt>Reruns</dt><dd>Same-day reruns keep the existing capture unless you set <code>XSNAPSHOT_FORCE=1</code>.</dd></div>

@@ -280,7 +280,7 @@ function published(body) {
   const token = document.createElement("code");
   token.textContent = body.delete_token;
   const copyLink = smallButton("Copy link", url);
-  const copyToken = smallButton("Copy token", body.delete_token);
+  const copyToken = smallButton("Copy delete token", body.delete_token);
   const copyCurl = smallButton("Copy delete command", curl);
   wrap.append(
     el("p", {}, ["Unlisted link"]),

@@ -304,7 +304,7 @@ function summaryBlock(data, host, hw, mode) {
 function scanBlock(scan) {
   const clean = scan.reviewCount === 0;
   const intro = clean
-    ? "Nothing that blocks publishing: no UUID, MAC, routable or private IP address, machine-id, email, URL password, bearer, private-key, or secret-assignment patterns in this JSON. Addresses should already be placeholders such as <ip>, <ipv6>, <mac>, <uuid>, <email>, and <redacted>."
+    ? "Nothing that blocks publishing: no UUID, MAC, routable or private IP address, machine-id, email, URL password, bearer, private-key, or secret-assignment patterns in this JSON. Addresses should already be placeholders such as <ip>, <ipv6>, <mac>, <uuid>, <email>, and <redacted>. A pattern scan is not proof of anonymity."
     : "These matches block publishing. Correct the source capture, then import it again. There is no publish-anyway override.";
   const bits = [el("p", {}, [intro])];
   if (scan.infoCount) {
