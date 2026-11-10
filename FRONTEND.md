@@ -66,23 +66,26 @@ names. No new page, framework or runtime dependency.
 - At ≤ 1000px the sidenav is replaced by `.section-jump`, a sticky native
   `<details>` reading "Jump to a section" with the section count, opening a
   two-column grid of numbered links over the record. Escape, a pointer press
-  outside and focus leaving it all close it. The section marker is now
+  outside, focus leaving it and the viewport growing past 1000px all close it.
+  The section marker is now
   measured (last block top past the top bar + 100px, last block at page end)
   and marks both navigations, at most once per frame.
 - Section links jump in code, move focus to the section heading
-  (`tabindex="-1"`, no ring) and push the hash; a `#section` is applied again
-  after the record renders, and a malformed hash is ignored.
+  (`tabindex="-1"`, no ring) and push the hash after recording the outgoing
+  scroll position, so Back and Forward return to the right place; a `#section`
+  is applied again after the record renders and focuses its heading, and a
+  malformed hash is ignored.
 - The landing head gains Open Graph metadata, `twitter:card=summary_large_image`,
   a canonical URL and a 180×180 `apple-touch-icon`; `public/og.png` and the
   icon come from `node scripts/og-generate.mjs` (DESIGN.md §6.14).
 - The hero install note is now "Pinned to collector v1.0.0. Uploads nothing."
   with "Read the script first" on its own line; no "·" separators remain.
-- Import progress banners are polite `role="status"` text and rejections are
-  `role="alert"` with a `--danger` edge and a decorative `×`. Each rejection
-  has its own sentence and a machine-readable `error.reason`
-  (`too_many_files`, `too_large`, `missing_json`, `json_too_large`,
-  `invalid_json`, `schema_mismatch`, `missing_files`). What is rejected did not
-  change.
+- Import progress is written into one polite `role="status"` region that
+  exists before the first import; rejections are a fresh `role="alert"` with a
+  `--danger` edge and a decorative `×`. Every intentional rejection has its own
+  sentence and a machine-readable `error.reason` (for example `missing_json`,
+  `schema_mismatch`, `invalid_utf8`, `file_read_failed`), so no engine text
+  reaches the page. What is rejected did not change.
 - `.check` consent labels are ≥ 44px tall (`min-height: 44px`, `padding-block:
   12px`); the native box stays 20×20 and the label is the target. `.use-list`
   links span every wrapped line with a 44px minimum. At ≤ 480px the recovery
@@ -90,7 +93,8 @@ names. No new page, framework or runtime dependency.
 - Only inline links take the 4px focus-ring corner; pill links keep their pill
   radius under keyboard focus.
 - Local tool file errors (GGUF, llama-bench, frame-time CSV, snapshot
-  comparison) show a `.field-error` and mark the input `aria-invalid`; they are
+  comparison) show a `.field-error`, mark the input `aria-invalid` and
+  reference the message with `aria-describedby`; they are
   no longer framed as a Readout. The GGUF picker uses the standard
   `.tool-field` wrapper.
 - Status pages are a new document (`public/404.html` + `public/assets/status.css`)

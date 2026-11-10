@@ -277,10 +277,14 @@ after a load take focus without a ring: they are destinations, not controls.
 
 ### 6.5 Notices
 - `.banner`: neutral notice. 1px `--line-control`, `--r-field`, `--fill`,
-  12px 16px, 13px. Never an accent left border. Import progress banners carry
-  `role="status"` (13px `--muted-raised`); a rejection carries `role="alert"`,
-  a `--danger` edge and a `×` prefix drawn by `::before` (decorative, so it is
-  not read out). No ellipsis prefix: the progress sentences end in one already.
+  12px 16px, 13px. Never an accent left border. Import progress is written
+  into one `role="status"` banner (`[data-import-progress]`, 13px
+  `--muted-raised`) that exists before the first import; empty, it collapses
+  to nothing but stays rendered, because a live region must be in the
+  accessibility tree before its text changes. A rejection is a freshly
+  inserted `role="alert"` with a `--danger` edge and a `×` prefix drawn by
+  `::before` (decorative, so it is not read out). No ellipsis prefix: the
+  progress sentences end in one already.
 - `.status`: live text, 13px `--muted`, `min-height` 20px.
 - `.scan.ok` ✓ / `.scan.warn` ×: `--r-card` box, edge `--ok` (55% mix) or
   `--danger`, glyph prefixed on the first paragraph.
@@ -351,12 +355,16 @@ Label style on `--fill`. `caption` 700, left. Rows hover `--fill`.
   Open, it shows a two-column grid of numbered links (11px tabular counters,
   44px rows, `--line` rules, `--r-field` bottom corners) laid over the record,
   so opening never shifts the page. It closes on Escape (focus returns to the
-  summary), on a pointer press outside, and when focus leaves it. Its current
+  summary), on a pointer press outside, when focus leaves it, and when the
+  viewport grows past 1000px. Its current
   section is marked like the sidenav: ink, bold, lime counter.
 - **Section links** (sidenav and jump menu) jump in code, instantly, move focus
   to the section heading (`tabindex="-1"`, no ring: it is a destination) and
-  push the URL hash. A `#section` in the URL is applied again after the record
-  renders; a malformed hash matches nothing and cannot break rendering.
+  record the outgoing scroll position before pushing the URL hash, so Back
+  returns to where the reader was and Forward to the section; activating the
+  section already in the URL adds no history entry. A `#section` in the URL is
+  applied again after the record renders and focuses that heading; a malformed
+  hash matches nothing and cannot break rendering.
 - `.block`: `24px 0 36px`, top `--line`, `h2` at Block size led by the same
   counter, so sidenav and blocks share numbers.
 - **Summary = the record** (§6.9): the viewer renders the same `.record`
@@ -415,9 +423,10 @@ the fixture.
   note stay unframed. A local file that fails to parse (GGUF, llama-bench,
   frame-time CSV, snapshot comparison) is a field correction, not a readout:
   it shows a `.field-error` ("Check:" prefix, `--danger`) and marks its input
-  `aria-invalid`, and the frame is dropped (`.benchmark-result:has(> .field-error:only-child)`
-  and `.comparison-summary:has(> .field-error:only-child)` lose padding, edge
-  and the "Readout" label). `.tool-facts`: Label `dt` over `dd` on a top
+  `aria-invalid` with `aria-describedby` pointing at the message while it is
+  invalid, and the frame is dropped (`.benchmark-result:has(> .field-error:only-child)`
+  loses padding, edge and the "Readout" label; a `.comparison-summary` without
+  `.tool-facts` is already unframed). `.tool-facts`: Label `dt` over `dd` on a top
   hairline. `.tool-note` (assumptions and sources): 12px `--muted`, prefixed
   "Note ·", always visible.
 - Model memory rows: an SVG bar (attributes only, no inline styles) scaled to
@@ -474,11 +483,14 @@ generated, not hand-drawn: `node scripts/og-generate.mjs` renders
 `scripts/og-card.html` + `scripts/og-card.css` and `scripts/og-touch-icon.svg`
 in Playwright Chromium through a throwaway loopback server rooted at
 `public/`, so `tokens.css` and the fonts load from their real `/assets/…`
-URLs. The card is the landing's own composition (wordmark, eyebrow, `h1` with
-the italic phrase, lede, domain, and the record with its counts and file
-tree); the icon is the lime crop marks and block cursor on black. The
-generator fails unless the bold and italic faces loaded and no request
-failed. `index.html` declares `og:image` 1200×630 with alt text,
+URLs. The card is built to survive chat-preview sizes: wordmark, eyebrow, `h1`
+with the italic phrase, a two-line lede, the domain, and a compact record
+(host name, the three counts, three file rows), with nothing under 22 source
+pixels. Host, date and counts are read from `public/fixtures/sample-snapshot.json`.
+The icon is the lime crop marks and block cursor on black. The generator needs
+Playwright's Chromium (`npx playwright install chromium`) and fails unless the
+bold and italic faces loaded and no request failed. `index.html` declares
+`og:image` 1200×630 with alt text,
 `twitter:card=summary_large_image`, the canonical URL and the 180×180
 `apple-touch-icon`.
 

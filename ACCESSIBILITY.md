@@ -35,8 +35,9 @@ as WCAG conformant.
   and 20 × 20 CSS pixels; the `.check` label is the click target and is at
   least 44px high (`min-height: 44px`, `padding-block: 12px`), so the visible
   box is deliberately smaller than the 24 × 24 control floor and its label
-  carries the target instead. Import progress banners are polite `role="status"`
-  text and rejections are `role="alert"` with a decorative `×` prefix, so a
+  carries the target instead. Import progress is polite `role="status"` text
+  written into a region that exists before the first import, and rejections
+  are a fresh `role="alert"` with a decorative `×` prefix, so a
   failed selection is announced without moving focus. Import lines and the
   hero's "Read the script first" link span every wrapped line with a 44px
   target. The viewer's empty and failure states are announced by heading and
