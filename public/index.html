@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>xsnapshot — your PC, on the record</title>
-  <meta name="description" content="Save a readable PC checkpoint. Explore local model memory, game requirements, measured frame times and rebuild checklists. Review locally and optionally share a link.">
+  <title>xsnapshot — your machine’s record in one link</title>
+  <meta name="description" content="One command records your hardware, operating system, packages, services and a map of your config files in a dated, hashed snapshot. Review it locally. Publish it, then paste one link into any assistant and ask about your machine. Nothing uploads until you publish.">
   <meta name="theme-color" content="#000000">
   <link rel="canonical" href="https://xsnapshot.app/">
-  <meta property="og:title" content="xsnapshot — Your PC, on the record.">
-  <meta property="og:description" content="Save a readable PC checkpoint. Explore local model memory, game requirements, measured frame times and rebuild checklists. Review locally and optionally share a link.">
+  <meta property="og:title" content="xsnapshot — Your machine changes. Your snapshot doesn’t.">
+  <meta property="og:description" content="One command records your hardware, operating system, packages, services and a map of your config files in a dated, hashed snapshot. Review it locally. Publish it, then paste one link into any assistant and ask about your machine. Nothing uploads until you publish.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://xsnapshot.app/">
   <meta property="og:image" content="https://xsnapshot.app/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="xsnapshot: Your PC, on the record. One local command, one readable checkpoint. Synthetic sample checkpoint with 6 packages, 3 configs and 4 redactions; snapshot.json is publishable, while the remaining files stay local.">
+  <meta property="og:image:alt" content="xsnapshot: Your machine changes. Your snapshot doesn’t. One command. One link to paste. Synthetic sample snapshot with 6 packages, 3 configs and 4 redactions; snapshot.json is publishable, while the remaining files stay local.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -31,9 +31,9 @@
   <header class="topbar">
     <a class="brand" href="/" aria-label="xsnapshot home" translate="no"><b>x</b>snapshot<i class="brand-cursor" aria-hidden="true"></i></a>
     <nav aria-label="Main navigation">
-      <a href="#why">Uses</a>
       <a href="#install">Install</a>
       <a href="/view?demo=1">Sample <span aria-hidden="true">↗</span></a>
+      <a href="/account">Account</a>
       <a class="button" href="#share">Open a snapshot</a>
     </nav>
   </header>
@@ -41,9 +41,9 @@
   <main class="wrap">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="signal" aria-hidden="true"></span>A last-known-good record of your PC</p>
-        <h1 id="hero-title">Your PC<span class="tuck">,</span><br> <em>on the record<span class="tuck">.</span></em></h1>
-        <p class="lede">One local command writes your hardware, packages, config index and wiring to a dated folder. Review it here. Share only the JSON, only if you choose.</p>
+        <p class="eyebrow"><span class="signal" aria-hidden="true"></span>One link to your PC’s record</p>
+        <h1 id="hero-title">Your machine changes<span class="tuck">.</span><br> <em>Your snapshot doesn’t<span class="tuck">.</span></em></h1>
+        <p class="lede">One command records your hardware, operating system, packages, services and a map of your config files in a dated, hashed snapshot. Nothing uploads until you publish. Publish it, and any assistant that can open a link can read the whole record.</p>
         <div class="hero-actions">
           <a class="button" href="#share">Open a snapshot <span aria-hidden="true">↓</span></a>
           <a class="text-link" href="/view?demo=1">Explore the sample <span aria-hidden="true">↗</span></a>
@@ -92,11 +92,49 @@
       </div>
     </section>
 
+    <section id="ask" class="ask" aria-labelledby="ask-title">
+      <div class="section-lead">
+        <p class="eyebrow">01 — Paste the link</p>
+        <h2 id="ask-title">Paste the link.<br>Ask about your PC.</h2>
+        <p>Publishing gives your snapshot its own web address. Paste it into a chat, a terminal or an editor, and write your question in the same message. An assistant that can open links reads the record and answers from it. You run no commands, copy no output and take no screenshots.</p>
+      </div>
+      <div class="ask-body">
+        <p class="kicker">One message, for example</p>
+        <pre class="ask-example"><code translate="no">https://xsnapshot.app/s/&lt;id&gt;</code>
+Will a 14B model at 4-bit fit in my VRAM?</pre>
+        <ul class="use-list">
+          <li><h3>Will this model fit in my VRAM?</h3><p>The record lists your GPU and your memory, including video memory where the system reports it.</p></li>
+          <li><h3>What do I reinstall on a fresh disk?</h3><p>The packages you installed yourself, the services you enabled and a map of the config files to restore.</p></li>
+          <li><h3>Is my kernel new enough for this driver?</h3><p>The kernel version, the boot setup and the graphics hardware are all in the record.</p></li>
+          <li><h3>What changed since my last snapshot?</h3><p>Paste both links. Each one is dated and does not change, so any difference is the machine moving on.</p></li>
+        </ul>
+      </div>
+      <p class="context-note">The assistant answers from the record, not from your machine as it is today. Check anything that matters before you act on it.</p>
+    </section>
+
+    <section id="commit" class="commit" aria-labelledby="commit-title">
+      <div class="section-lead">
+        <p class="eyebrow">02 — A fixed point</p>
+        <h2 id="commit-title">Like a commit<span class="tuck">,</span><br>for hardware and setup.</h2>
+        <p>Your machine moves on: updates land, settings drift, parts get replaced. A snapshot stays what it was on the day you took it. Take one before a big change and one after, and you have two fixed points to compare.</p>
+      </div>
+      <div class="commit-body">
+        <dl class="spec-list">
+          <div><dt>Dated</dt><dd>Each capture is a folder named for its day, with the exact capture time inside.</dd></div>
+          <div><dt>Hashed</dt><dd><code>ARTIFACTS.sha256</code> seals the other files in the folder. The record keeps a SHA-256 for each config file it maps.</dd></div>
+          <div><dt>Unchanging</dt><dd>A published snapshot is stored exactly as you published it. It cannot be edited, only deleted.</dd></div>
+          <div><dt>Comparable</dt><dd>Open one snapshot and compare another against it in the Changes tool: system fields, packages and config hashes.</dd></div>
+          <div><dt>Kept</dt><dd>Sign in and your last 10 snapshots are listed in your account. Each link stays up for 180 days.</dd></div>
+        </dl>
+        <p class="install-links"><a href="/view?demo=1&amp;goal=compare">Open the Changes&nbsp;tool&nbsp;<span aria-hidden="true">↗</span></a></p>
+      </div>
+    </section>
+
     <section id="why" class="uses" aria-labelledby="why-title">
       <div class="section-lead">
-        <p class="eyebrow">01 — Less rediscovery</p>
+        <p class="eyebrow">03 — For you, too</p>
         <h2 id="why-title">One record.<br>Five ways to use it.</h2>
-        <p>Capture a working setup before a big change. Later, use the record to reason about what you had, what you need and what to try.</p>
+        <p>You do not need an assistant to use it. Open the record here before a big change, a reinstall or after a failure, and work from what you had.</p>
       </div>
       <ul class="use-list">
         <li><h3>Check before changing.</h3><p>Review capture age, recorded memory headroom and missing hardware details before changing settings or buying parts.</p><a href="/view?demo=1&amp;goal=optimize">Explore the snapshot&nbsp;checks&nbsp;<span aria-hidden="true">↗</span></a></li>
@@ -110,7 +148,7 @@
 
     <section class="boundary" aria-labelledby="privacy-title">
       <div class="boundary-head">
-        <p class="eyebrow">02 — A clear boundary</p>
+        <p class="eyebrow">04 — A clear boundary</p>
         <h2 id="privacy-title">Keep the files.<br>Share the record.</h2>
         <p>Opening a folder here is local to your browser. Publishing is a separate, explicit step after integrity checks, an identifier scan and your review.</p>
       </div>
@@ -127,8 +165,12 @@
         <article class="is-shared">
           <p class="kicker">Only if you publish</p>
           <h3>The snapshot JSON</h3>
-          <p>Hardware, software inventory and a config index become readable through an unlisted link. No report or artifact bodies are uploaded.</p>
-          <p class="ledger-warning">Anyone with the link can read it. Unlisted does not mean private. Keep your delete token to remove the published copy.</p>
+          <p>Hardware, operating system, packages, services, desktop setup and a map of your config files become readable through an unlisted link. The config files themselves, the report and the other artifacts are not uploaded.</p>
+          <ul class="ledger-files ledger-terms">
+            <li><strong>30 days</strong><small>Published without an account. After that the link stops working.</small></li>
+            <li><strong>180 days</strong><small>Published while signed in. Your last 10 snapshots are listed in your account; an eleventh replaces the oldest.</small></li>
+          </ul>
+          <p class="ledger-warning">Anyone with the link can read it. Unlisted does not mean private. Keep your delete token to remove it before then.</p>
         </article>
       </div>
     </section>
@@ -136,12 +178,12 @@
     <section id="share" tabindex="-1" class="import" aria-labelledby="share-title">
       <div class="import-grid">
         <div class="section-lead">
-          <p class="eyebrow">03 — Start here</p>
+          <p class="eyebrow">05 — Start here</p>
           <h2 id="share-title">Open your snapshot.<br>Nothing uploads yet.</h2>
           <ol class="steps">
             <li><span>01</span><p><strong>Open locally</strong>Choose the complete snapshot folder, or try the sample.</p></li>
             <li><span>02</span><p><strong>Review carefully</strong>Check the report and scan. Identifiers in the snapshot JSON block publishing; matches in local-only files are listed for you to acknowledge.</p></li>
-            <li><span>03</span><p><strong>Choose to share</strong>Publish only the reviewed JSON for a link you can keep or share.</p></li>
+            <li><span>03</span><p><strong>Choose to share</strong>Publish only the reviewed JSON. You get one link to paste into an assistant or send to someone.</p></li>
           </ol>
         </div>
         <div class="drop" data-drop aria-describedby="import-help">
@@ -161,7 +203,7 @@
 
     <section id="install" class="install" aria-labelledby="install-title">
       <div class="section-lead">
-        <p class="eyebrow">04 — The collector · Linux first</p>
+        <p class="eyebrow">06 — The collector · Linux first</p>
         <h2 id="install-title">Capture comes before sharing.</h2>
         <p class="release-notice"><span class="release-dot" aria-hidden="true"></span>Pinned to <a href="https://github.com/VeigaPunk/xsnapshot-pc/releases/tag/v1.0.0">collector v1.0.0</a></p>
       </div>
@@ -185,11 +227,11 @@
     <div class="wrap footer-row">
       <div>
         <a class="brand" href="/" aria-label="xsnapshot home" translate="no"><b>x</b>snapshot<i class="brand-cursor" aria-hidden="true"></i></a>
-        <p>Your machine changes. Keep the context.</p>
+        <p>Paste one link instead of auditing your PC again.</p>
       </div>
       <div>
-        <nav aria-label="Footer"><a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source <span aria-hidden="true">↗</span></a><a href="/view?demo=1">Explore the sample</a><a href="#install">Install the collector</a><a href="/recover">Recover a publication</a></nav>
-        <p>Schema <code>xsnapshot/v1</code> · No accounts · No external fonts or analytics</p>
+        <nav aria-label="Footer"><a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source <span aria-hidden="true">↗</span></a><a href="/view?demo=1">Explore the sample</a><a href="#install">Install the collector</a><a href="/recover">Recover a publication</a><a href="/account">Account</a></nav>
+        <p>Schema <code>xsnapshot/v1</code> · No account needed · No external fonts or analytics</p>
       </div>
     </div>
   </footer>
