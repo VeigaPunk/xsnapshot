@@ -77,6 +77,15 @@ test('foreign browser deletion is rejected before touching storage',async()=>{
   assert.equal(response.status,403);assert.equal(reads,0);
  }
 });
+test('unparseable and null browser origins are rejected before touching storage',async()=>{
+ for(const handler of [onRequestDelete,pageDelete]){
+  for(const origin of ['null','not a url']){
+   let reads=0;
+   const response=await handler({env:{SNAPSHOTS:{get(){},head(){reads++;}}},params,request:request('DELETE',{origin})});
+   assert.equal(response.status,403);assert.equal(reads,0);
+  }
+ }
+});
 test('publication failure tells the owner to retain and reuse the recovery receipt',async()=>{
  const token='B'.repeat(43), recoveryId=(await sha256Hex(token)).slice(0,32);
  const response=await publish({env:{SNAPSHOTS:{get(){},put:failure}},request:request('POST',{
