@@ -53,7 +53,8 @@ a:hover {
   color: var(--text-strong);
   text-decoration-color: currentColor;
 }
-a:focus-visible {
+/* inline links get a soft ring corner; pills keep their own radius */
+a:not(.button):not(.skip):focus-visible {
   border-radius: 4px;
 }
 a:not(.button) > span[aria-hidden="true"] {
