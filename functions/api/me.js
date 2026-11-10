@@ -32,7 +32,7 @@ export async function onRequestDelete(context) {
     return json({ error: "origin_not_allowed", message: "Delete this account from this site's own pages." }, 403);
   }
   const session = await readSession(context.request, context.env);
-  if (!session) return json({ deleted: true, snapshots: 0 }, 200, clearedHeaders(context.request));
+  if (!session) return json({ error: "unauthorized", message: "Sign in to delete the account history." }, 401, clearedHeaders(context.request));
   const missing = requireBucket(context.env);
   if (missing) return missing;
 

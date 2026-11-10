@@ -21,14 +21,8 @@ function isEntry(entry) {
     && typeof entry.host === "string";
 }
 
-function emptyRecord(identity = {}) {
-  return {
-    v: 1,
-    provider: identity.provider || "github",
-    created_at: identity.created_at && timestamp(identity.created_at) !== null
-      ? identity.created_at : new Date(0).toISOString(),
-    snapshots: [],
-  };
+function emptyRecord(provider, now) {
+  return { v: 1, provider, created_at: now.toISOString(), snapshots: [] };
 }
 
 function sortedEntries(record, now) {
@@ -42,11 +36,11 @@ export async function readUserRecord(bucket, userKey, { now = new Date() } = {})
   const object = await bucket.get(userRecordKey(userKey));
   if (!object) return null;
   let stored;
-  try { stored = JSON.parse(await object.text()); } catch { return { record: emptyRecord(), etag: object.etag }; }
+  try { stored = JSON.parse(await object.text()); } catch { return { record: emptyRecord("", now), etag: object.etag }; }
   if (stored === null || typeof stored !== "object" || Array.isArray(stored)
     || stored.v !== 1 || typeof stored.provider !== "string" || !stored.provider
     || timestamp(stored.created_at) === null || !Array.isArray(stored.snapshots)
-    || !stored.snapshots.every(isEntry)) return { record: emptyRecord(), etag: object.etag };
+    || !stored.snapshots.every(isEntry)) return { record: emptyRecord("", now), etag: object.etag };
   return {
     record: { ...stored, snapshots: sortedEntries(stored, now) },
     etag: object.etag,
@@ -58,7 +52,7 @@ async function mutate(bucket, identity, now, change) {
   const key = userRecordKey(identity.userKey);
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const current = await readUserRecord(bucket, identity.userKey, { now });
-    const record = current ? current.record : emptyRecord({ ...identity, created_at: now.toISOString() });
+    const record = current ? current.record : emptyRecord(identity.provider || "", now);
     const before = current ? record.snapshots.slice() : [];
     if (identity.provider) record.provider = identity.provider;
     const result = change(record);
@@ -87,7 +81,7 @@ export function addUserSnapshot(bucket, identity, entry, { now = new Date() } = 
 
 export function removeUserSnapshot(bucket, userKey, id, { now = new Date() } = {}) {
   if (!isSnapshotId(id)) throw new Error("unsafe snapshot id");
-  return mutate(bucket, { userKey }, now, record => {
+  return mutate(bucket, { userKey, provider: "" }, now, record => {
     const index = record.snapshots.findIndex(item => item.id === id);
     const removed = index === -1 ? null : record.snapshots.splice(index, 1)[0];
     return { removed };
