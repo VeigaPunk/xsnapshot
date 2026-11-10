@@ -10,8 +10,8 @@ const KNOWN_KEYS = new Set([
   "notes", "artifacts",
 ]);
 
-// The sidenav section tracker (see trackSections); declared before boot() runs.
-let sectionTracker = null;
+// One controller owns every global listener belonging to the mounted record.
+let recordAbort = null;
 
 const SCAN_LABELS = {
   uuid: "UUID",
@@ -45,6 +45,8 @@ function markMode(mode, data) {
 }
 
 export function renderSnapshot(root, data, { mode = "local" } = {}) {
+  recordAbort?.abort();
+  recordAbort = null;
   root.replaceChildren();
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     root.append(viewerState("The snapshot is not a JSON object", "This file is not a JSON object. Choose a snapshot.json produced by the collector, or explore the synthetic sample."));
@@ -96,9 +98,20 @@ export function renderSnapshot(root, data, { mode = "local" } = {}) {
     blocks.map((block) => el("a", { href: `#${block.id}` }, [block.title])),
   ]);
   const article = el("div", { class: "sections" }, blocks.map((block) => block.node));
-  const jump = sectionJump(blocks);
+  const Controller = root.ownerDocument.defaultView?.AbortController || AbortController;
+  const controller = new Controller();
+  recordAbort = controller;
+  const jump = sectionJump(blocks, controller.signal);
   root.append(el("div", { class: "layout" }, [nav, jump, article]));
-  const markCurrent = trackSections([nav, jump.querySelector("nav")], blocks);
+  const markCurrent = trackSections([nav, jump.querySelector("nav")], blocks, controller);
+  const view = root.ownerDocument.defaultView;
+  // Each history entry carries its own scroll position. Chromium restores it
+  // natively on Back/Forward; Firefox does not for same-document pushState
+  // entries, so popstate re-applies it.
+  const rememberScroll = () => view.history.replaceState({ ...view.history.state, snapshotScrollY: view.scrollY }, "");
+  view.addEventListener("popstate", (event) => {
+    if (typeof event.state?.snapshotScrollY === "number") view.scrollTo({ top: event.state.snapshotScrollY, behavior: "instant" });
+  }, { signal: controller.signal });
   for (const link of root.querySelectorAll(".sidenav a, .section-jump a")) {
     link.addEventListener("click", event => {
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -110,9 +123,11 @@ export function renderSnapshot(root, data, { mode = "local" } = {}) {
       // anchor stale on long records. scrollIntoView honours scroll-padding plus
       // the section scroll-margin, clearing the top bar and the compact menu.
       link.closest(".section-jump")?.removeAttribute("open");
+      rememberScroll();
+      if (link.hash !== view.location.hash) view.history.pushState(null, "", link.hash);
       heading.focus({ preventScroll: true });
       section.scrollIntoView({ behavior: "instant", block: "start" });
-      history.pushState(null, "", link.hash);
+      rememberScroll();
       markCurrent();
     });
   }
@@ -169,8 +184,10 @@ export async function boot(root) {
 function revealHash(root) {
   const id = location.hash.slice(1);
   const target = id ? document.getElementById(id) : null;
-  if (target && root.contains(target) && typeof target.scrollIntoView === "function") {
-    target.scrollIntoView({ behavior: "instant", block: "start" });
+  const heading = target?.querySelector("h2");
+  if (target && heading && root.contains(target)) {
+    heading.focus({ preventScroll: true });
+    if (typeof target.scrollIntoView === "function") target.scrollIntoView({ behavior: "instant", block: "start" });
   }
 }
 
@@ -191,7 +208,7 @@ function viewerState(title, message, { retry = false, recovery = false } = {}) {
 // A complete native disclosure replaces the clipped horizontal rail on small
 // screens. Its open list overlays the record, so Escape, an outside press and
 // focus leaving it all close it.
-function sectionJump(blocks) {
+function sectionJump(blocks, signal) {
   const summary = el("summary", {}, [
     el("span", {}, ["Jump to a section"]),
     el("span", { class: "muted" }, [`${blocks.length} sections`]),
@@ -209,14 +226,15 @@ function sectionJump(blocks) {
   jump.addEventListener("focusout", (event) => {
     if (jump.open && event.relatedTarget && !jump.contains(event.relatedTarget)) jump.open = false;
   });
-  // Registered while open only, so a closed menu costs no document listener.
   const outside = (event) => {
-    if (!jump.contains(event.target)) jump.open = false;
+    if (jump.open && !jump.contains(event.target)) jump.open = false;
   };
-  jump.addEventListener("toggle", () => {
-    if (jump.open) document.addEventListener("pointerdown", outside, true);
-    else document.removeEventListener("pointerdown", outside, true);
-  });
+  document.addEventListener("pointerdown", outside, { capture: true, signal });
+  if (typeof window === "object" && typeof window.matchMedia === "function") {
+    window.matchMedia("(max-width: 1000px)").addEventListener("change", (event) => {
+      if (!event.matches) jump.open = false;
+    }, { signal });
+  }
   return jump;
 }
 
@@ -660,15 +678,19 @@ function renderDisk(node) {
 // screen once the page cannot scroll further. Scroll and resize drive it,
 // coalesced to one measurement per frame. Returns the update so a
 // programmatic jump can mark its destination immediately.
-function trackSections(navs, blocks) {
-  sectionTracker?.disconnect();
-  sectionTracker = null;
+function trackSections(navs, blocks, controller) {
+  const { signal } = controller;
   const view = typeof window === "object" ? window : null;
   if (!view || typeof view.addEventListener !== "function" || typeof view.requestAnimationFrame !== "function" || !blocks.length) return () => {};
   const linkLists = navs.map((nav) => [...nav.querySelectorAll("a")]);
   let current;
   let frame = 0;
   const update = () => {
+    if (blocks.some((block) => !block.node.isConnected)) {
+      controller.abort();
+      if (recordAbort === controller) recordAbort = null;
+      return;
+    }
     const topbarBottom = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 80;
     const atEnd = Math.ceil(view.scrollY + view.innerHeight) >= document.documentElement.scrollHeight - 2;
     const line = atEnd ? view.innerHeight : topbarBottom + 100;
@@ -683,20 +705,15 @@ function trackSections(navs, blocks) {
     });
   };
   const schedule = () => {
-    if (!frame) frame = view.requestAnimationFrame(() => { frame = 0; update(); });
+    if (!signal.aborted && !frame) frame = view.requestAnimationFrame(() => { frame = 0; update(); });
   };
-  view.addEventListener("scroll", schedule, { passive: true });
-  view.addEventListener("resize", schedule, { passive: true });
+  view.addEventListener("scroll", schedule, { passive: true, signal });
+  view.addEventListener("resize", schedule, { passive: true, signal });
+  signal.addEventListener("abort", () => {
+    if (frame) view.cancelAnimationFrame(frame);
+    frame = 0;
+  }, { once: true });
   schedule();
-  // A new import re-renders the record: drop this record's listeners first.
-  sectionTracker = {
-    disconnect() {
-      view.removeEventListener("scroll", schedule);
-      view.removeEventListener("resize", schedule);
-      if (frame) view.cancelAnimationFrame(frame);
-      frame = 0;
-    },
-  };
   return update;
 }
 
