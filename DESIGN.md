@@ -272,7 +272,7 @@ footer, so every destination stays reachable when they hide.
    optional `xsnapshot-repo init` / `update` of collector `v1.1.0`; the
    boundary's local column links its `docs/PRIVATE-REPO.md` in one caption line.
    The row was paid for by dropping the `Is not` row and the "Then open that
-   folder" link.
+   folder" link; "not a backup" moved into the `Reads` row.
 9. Footer.
 
 The landing is held to a budget, measured with no record loaded: at most 800

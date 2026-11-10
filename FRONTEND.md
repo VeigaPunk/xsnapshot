@@ -237,5 +237,6 @@ files it names. No new page, framework or runtime dependency.
   and the website is not involved. The boundary's local column links the
   collector's `docs/PRIVATE-REPO.md` at that tag in one caption line
   (`.ledger-note`). To stay in budget the `Is not` row and the "Then open that
-  folder" link were removed: the landing measures 4.579 screens at 1440×900 and
-  7.494 at 390×844 (limits 4.6 and 7.5), 695 words of main text at 1440.
+  folder" link were removed and "not a backup" moved into the `Reads` row: the
+  landing measures 4.58 screens at 1440×900 and 7.49 at 390×844 (limits 4.6
+  and 7.5), about 695 words of main text at 1440.
