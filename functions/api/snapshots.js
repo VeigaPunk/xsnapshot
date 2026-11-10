@@ -1,5 +1,5 @@
 import { json, methodNotAllowed, readSnapshotBody, requireBucket, requireMutationOrigin } from "../_lib/http.js";
-import { createId, createToken, putSnapshot, objectKey, metadataHash, tokenMatches } from "../_lib/store.js";
+import { createId, createToken, findSnapshot, putSnapshot, metadataHash, tokenMatches, RETENTION_DAYS } from "../_lib/store.js";
 import { isSnapshotId, sha256Hex } from "../../public/assets/schema.js";
 
 export async function onRequestPost(context) {
@@ -22,17 +22,21 @@ export async function onRequestPost(context) {
 
   const id = recoverable ? requestedId : createId();
   const deleteToken = recoverable ? requestedToken : createToken();
-  let replayed = false;
+  const now = new Date();
+  let expiresAt;
   try {
-    const stored = await putSnapshot(context.env.SNAPSHOTS, id, parsed.text, parsed.data, deleteToken, recoverable);
+    if (recoverable) {
+      const existing = await findSnapshot(context.env.SNAPSHOTS, id, { head: true });
+      if (existing) return await recoveryResponse(existing, id, parsed.text, deleteToken);
+    }
+    const stored = await putSnapshot(context.env.SNAPSHOTS, id, parsed.text, parsed.data, deleteToken, { conditional: recoverable, now });
     if (stored === null) {
       // Conditional create lost the race. Never replace an existing object or token.
-      const existing = await context.env.SNAPSHOTS.get(objectKey(id));
-      const sameToken = existing && await tokenMatches(metadataHash(existing),deleteToken);
-      const sameBytes = sameToken && existing.customMetadata?.payload_sha256 === await sha256Hex(parsed.text);
-      if (!sameBytes) return json({error:'publication_conflict',message:'This publication ID is unavailable for these bytes and token. Nothing was replaced.'},409);
-      replayed = true;
+      const existing = await findSnapshot(context.env.SNAPSHOTS, id, { head: true });
+      if (!existing) return json({error:'publication_conflict',message:'This publication ID is unavailable for these bytes and token. Nothing was replaced.'},409);
+      return await recoveryResponse(existing, id, parsed.text, deleteToken);
     }
+    expiresAt = new Date(now.getTime() + RETENTION_DAYS.anonymous * 24 * 60 * 60 * 1000).toISOString();
   } catch {
     return json({
       error: "store_failed",
@@ -42,12 +46,24 @@ export async function onRequestPost(context) {
     }, 503, {"retry-after": "30"});
   }
 
+  return publishResponse(id, deleteToken, expiresAt);
+}
+
+async function recoveryResponse(existing, id, text, token) {
+  const sameToken = await tokenMatches(metadataHash(existing.object), token);
+  const sameBytes = sameToken && existing.object.customMetadata?.payload_sha256 === await sha256Hex(text);
+  if (!sameBytes) return json({error:'publication_conflict',message:'This publication ID is unavailable for these bytes and token. Nothing was replaced.'},409);
+  return publishResponse(id, token, existing.expiresAt, true);
+}
+
+function publishResponse(id, token, expiresAt, replayed = false) {
   return json({
     id,
     path: `/s/${id}`,
-    delete_token: deleteToken,
+    delete_token: token,
     delete_path: `/api/snapshots/${id}`,
-    ...(replayed ? {replayed:true} : {}),
+    ...(replayed ? { replayed: true } : {}),
+    expires_at: expiresAt,
   }, replayed ? 200 : 201, { location: `/s/${id}` });
 }
 

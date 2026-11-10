@@ -26,7 +26,7 @@ const failure=async()=>{throw Error(diagnostic);};
 test('browser publication stays on the same origin; CLI JSON remains supported',async()=>{
  for(const [origin,status] of [['https://elsewhere.invalid',403],['null',403],['https://example.test',201],[undefined,201]]){
   let writes=0;
-  const env={SNAPSHOTS:{get(){},put(){writes++;}}};
+  const env={SNAPSHOTS:{get(){},put(){writes++;return {};}}};
   const response=await publish({env,request:request('POST',{'content-type':'application/json',...(origin?{origin}:{})})});
   assert.equal(response.status,status);assert.equal(writes,status===201?1:0);
  }
@@ -34,7 +34,7 @@ test('browser publication stays on the same origin; CLI JSON remains supported',
 test('publication requires JSON, including ordinary charset parameters',async()=>{
  for(const [type,status] of [['text/plain',415],['application/jsonp',415],['',415],['application/json',201],['Application/JSON; Charset=UTF-8',201]]){
   let stored;
-  const env={SNAPSHOTS:{get(){},put(key,body){stored=body;}}};
+  const env={SNAPSHOTS:{get(){},put(key,body){stored=body;return {};}}};
   const response=await publish({env,request:request('POST',type?{'content-type':type}:{})});
   assert.equal(response.status,status);assert.equal(stored,status===201?raw:undefined);
  }
@@ -58,7 +58,7 @@ test('deletion failures preserve recovery and never claim success',async()=>{
  const token='B'.repeat(43), tokenHash=await sha256Hex(token);
  for(const handler of [onRequestDelete,pageDelete]){
   for(const bucket of [
-   {get(){},head:failure},
+   {get(){},head:failure,delete(){}},
    {get(){},head:async()=>({customMetadata:{token_sha256:tokenHash}}),delete:failure},
   ]){
    const response=await handler({env:{SNAPSHOTS:bucket},params,request:request('DELETE',{authorization:'Bearer '+token})});
