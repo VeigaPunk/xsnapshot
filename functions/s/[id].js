@@ -19,7 +19,7 @@ export async function onRequestGet(context) {
     const found = await findSnapshot(context.env.SNAPSHOTS, id);
     if (!found) return notFound(context, false, sheetPath);
     const origin = new URL(context.request.url).origin;
-    if (sheetPath || !acceptsHtml(context.request)) return sheetResponse(found, id, origin, { vary: !sheetPath });
+    if (sheetPath || wantsSheet(context.request)) return sheetResponse(found, id, origin, { vary: !sheetPath });
     return pageResponse(context, found, id, origin);
   }, {request: context.request});
 }
@@ -63,7 +63,7 @@ export async function onRequestHead(context) {
   return storageResponse(async () => {
     const found = await findSnapshot(context.env.SNAPSHOTS, id, { head: true });
     if (!found) return notFound(context, true, sheetPath);
-    const headers = sheetPath || !acceptsHtml(context.request)
+    const headers = sheetPath || wantsSheet(context.request)
       ? sheetHeaders(id, found.expiresAt, { vary: !sheetPath })
       : successHeaders(id, found.expiresAt);
     return new Response(null, { status: 200, headers });
@@ -75,7 +75,7 @@ export function onRequest() {
 }
 
 async function notFound(context, head = false, sheetPath = false) {
-  if (!sheetPath && acceptsHtml(context.request) && context.env && context.env.ASSETS && typeof context.env.ASSETS.fetch === "function") {
+  if (!sheetPath && !wantsSheet(context.request) && context.env && context.env.ASSETS && typeof context.env.ASSETS.fetch === "function") {
     if (head) return notFoundHtml();
     for (const path of ["/404.html", "/404"]) {
       try {
@@ -109,6 +109,25 @@ function sheetTarget(params) {
   const segment = routeId(params);
   const sheetPath = typeof segment === "string" && segment.endsWith(".md");
   return { id: sheetPath ? segment.slice(0, -3) : segment, sheetPath };
+}
+
+/** The sheet goes to a client that does not accept HTML, or that names
+ * `text/markdown` at least as strongly as `text/html`. Browsers never name it. */
+function wantsSheet(request) {
+  if (!acceptsHtml(request)) return true;
+  const quality = wanted => {
+    let best = -1;
+    for (const part of (request.headers.get("accept") || "").split(",")) {
+      const [type, ...parameters] = part.trim().toLowerCase().split(";");
+      if (type.trim() !== wanted) continue;
+      const q = parameters.map(parameter => /^\s*q\s*=\s*([0-9.]+)\s*$/.exec(parameter)).find(Boolean);
+      const value = q ? Number(q[1]) : 1;
+      if (Number.isFinite(value)) best = Math.max(best, value);
+    }
+    return best;
+  };
+  const markdown = quality("text/markdown");
+  return markdown > 0 && markdown >= quality("text/html");
 }
 
 /** Plain text for clients that asked for the sheet or cannot read HTML. */

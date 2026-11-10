@@ -59,14 +59,15 @@ test('the .md URL serves the full sheet as markdown with links built from the re
 });
 
 test('the extensionless URL negotiates the sheet for non-HTML clients and the page for browsers', async () => {
-  for (const accept of [undefined, '*/*', 'application/json']) {
+  // A client that names text/markdown at least as strongly as text/html gets the sheet.
+  for (const accept of [undefined, '*/*', 'application/json', 'text/markdown, text/html, */*', 'text/markdown, text/html;q=0.9', 'text/html;q=0.8, text/markdown;q=0.9']) {
     const response = await get(bucketWith(raw), id, { accept });
     assert.equal(response.status, 200, `accept ${accept}`);
     assert.equal(response.headers.get('content-type'), 'text/markdown; charset=utf-8', `accept ${accept}`);
     assert.match(response.headers.get('vary') || '', /accept/i, `accept ${accept}`);
     assert.ok((await response.text()).startsWith('# xsnapshot of'), `accept ${accept}`);
   }
-  for (const accept of ['text/html', browserAccept]) {
+  for (const accept of ['text/html', browserAccept, 'text/html, text/markdown;q=0.5', 'text/html, text/markdown;q=0']) {
     const response = await get(bucketWith(raw), id, { accept });
     assert.equal(response.status, 200, `accept ${accept}`);
     assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8', `accept ${accept}`);
