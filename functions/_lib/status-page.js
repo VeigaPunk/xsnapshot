@@ -20,7 +20,7 @@ export const STORAGE_UNAVAILABLE_PAGE = `<!doctype html>
   <header class="topbar">
     <a class="brand" href="/" aria-label="xsnapshot home" translate="no"><b>x</b>snapshot<i class="brand-cursor" aria-hidden="true"></i></a>
     <nav aria-label="Status navigation">
-      <a href="/view.html?demo=1">Explore the sample <span aria-hidden="true">↗</span></a>
+      <a href="/view?demo=1">Explore the sample <span aria-hidden="true">↗</span></a>
       <a class="button" href="/#share">Open a snapshot</a>
     </nav>
   </header>
@@ -42,7 +42,7 @@ export const STORAGE_UNAVAILABLE_PAGE = `<!doctype html>
         <a class="brand" href="/" aria-label="xsnapshot home" translate="no"><b>x</b>snapshot<i class="brand-cursor" aria-hidden="true"></i></a>
         <p>A record, not a backup. Report and config artifact bodies stay local unless you deliberately publish the snapshot JSON.</p>
       </div>
-      <nav aria-label="Footer"><a href="/#share">Open a snapshot</a><a href="/view.html?demo=1">Explore the sample</a><a href="/recover.html">Recover a publication</a></nav>
+      <nav aria-label="Footer"><a href="/#share">Open a snapshot</a><a href="/view?demo=1">Explore the sample</a><a href="/recover">Recover a publication</a></nav>
     </div>
   </footer>
 </body>
