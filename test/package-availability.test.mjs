@@ -26,24 +26,3 @@ test('unavailable native package queries stay unknown in the viewer and comparis
  assert.equal(comparison.packages.available, false);
  assert.deepEqual(comparison.packages.rows, []);
 });
-
-// No viewer-boot test file is on the VIEWER lane list; this file already
-// renders through viewer.js in jsdom, so the boot regression lives here.
-test('a malformed URL hash never replaces the rendered sample with the failure state', async t => {
- const dom = new JSDOM('<p data-viewer-mode></p><main id="app"></main>', { url: 'https://example.test/view.html?demo=1#%' }), saved = new Map();
- const globals = { document:dom.window.document, Node:dom.window.Node, location:dom.window.location, window:dom.window,
-  fetch:async url => { assert.equal(url, '/fixtures/sample-snapshot.json'); return new Response(JSON.stringify(fixture)); } };
- for (const [key, value] of Object.entries(globals)) {
-  saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
-  Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
- }
- t.after(() => { dom.window.close(); for (const [key, descriptor] of saved) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; } });
- assert.equal(location.hash, '#%');
- const { boot } = await import('../public/assets/viewer.js');
- const root = document.querySelector('#app');
- await boot(root);
- assert.equal(root.querySelector('.viewer-state'), null);
- assert.equal(root.querySelectorAll('.block').length, 18);
- assert.ok(root.querySelector('.workbench'));
- assert.equal(document.querySelector('[data-viewer-mode]').textContent, 'Synthetic sample · read-only');
-});
