@@ -167,6 +167,7 @@ function publishPanel(imported, turn, isSample = false) {
       }
       if (response.status === 409 && body?.error === 'publication_conflict') {
         status.textContent = 'Publication conflict. No existing snapshot was replaced. Keep this receipt and contact the site operator; do not reuse it for different bytes.';
+        status.focus();
         return;
       }
       if (response.status !== 201 && !(response.status === 200 && body?.replayed === true)) throw new Error("uncertain publish response");
@@ -182,7 +183,7 @@ function publishPanel(imported, turn, isSample = false) {
         ? "The publish outcome is uncertain. Do not retry automatically. Your private recovery receipt below contains the prepared link and delete token, even if the response was lost. Open the link to check; a missing page does not prove a delayed request cannot finish."
         : "Publication could not be prepared securely. Nothing was uploaded. Reload the page before trying again.";
       // No blind retries after a network failure: they may create orphaned objects.
-      if (receipt) status.focus();
+      status.focus();
     } finally {
       publishing = false;
       for (const control of [input, folder, sample].filter(Boolean)) control.disabled = false;
@@ -211,20 +212,36 @@ const RULE_LABELS = {
 function plural(count, noun) { return `${count} ${noun}${count === 1 ? "" : "s"}`; }
 /** Local-only findings: paths, rule kinds and counts. Matched text never enters the DOM. */
 function localFindingsBlock(findings) {
-  const rows = findings.slice(0, LOCAL_FINDING_ROWS).map(finding => {
+  const rows = findings.slice(0, LOCAL_FINDING_ROWS).map((finding, index) => {
     const kinds = finding.rules.map(rule => `${RULE_LABELS[rule.id] || rule.id} (${rule.review + rule.info})`);
     if (finding.truncated) kinds.push("scanned only in part");
     const total = finding.rules.reduce((n, rule) => n + rule.review + rule.info, 0);
-    return el("tr", {}, [el("th", { scope: "row" }, [el("code", {}, [finding.path])]), el("td", {}, [kinds.join(", ")]), el("td", {}, [String(total)])]);
+    const pathId = `local-findings-row-${index}`;
+    const labelled = column => ({ role: "cell", headers: `local-findings-column-${column} ${pathId}`, "aria-labelledby": `local-findings-column-${column} ${pathId}` });
+    return el("tr", { role: "row" }, [
+      el("th", { id: pathId, scope: "row", role: "rowheader" }, [el("code", {}, [finding.path])]),
+      el("td", labelled(1), [
+        el("span", { class: "local-findings-cell-label", "aria-hidden": "true" }, ["Identifier kinds (matches): "]),
+        kinds.join(", "),
+      ]),
+      el("td", labelled(2), [
+        el("span", { class: "local-findings-cell-label", "aria-hidden": "true" }, ["Total matches: "]),
+        String(total),
+      ]),
+    ]);
   });
   const hidden = findings.length - rows.length;
   return el("section", { class: "local-findings", "aria-labelledby": "local-findings-title" }, [
     el("h3", { id: "local-findings-title" }, ["Local files with identifier-shaped text"]),
     el("p", {}, [`The identifier scan matched text in ${plural(findings.length, "local-only file")} from this folder. These files stay on this machine and are not uploaded: only snapshot.json is published. Matched values are not shown here; open the files locally if you want to check them.`]),
-    el("div", { class: "table-wrap" }, [el("table", {}, [
+    el("div", { class: "table-wrap" }, [el("table", { role: "table" }, [
       el("caption", {}, [`Local-only files with identifier-shaped text (${findings.length})`]),
-      el("thead", {}, [el("tr", {}, [el("th", { scope: "col" }, ["File"]), el("th", { scope: "col" }, ["Identifier kinds (matches)"]), el("th", { scope: "col" }, ["Total matches"])])]),
-      el("tbody", {}, rows),
+      el("thead", { role: "rowgroup" }, [el("tr", { role: "row" }, [
+        el("th", { id: "local-findings-column-0", scope: "col", role: "columnheader" }, ["File"]),
+        el("th", { id: "local-findings-column-1", scope: "col", role: "columnheader" }, ["Identifier kinds (matches)"]),
+        el("th", { id: "local-findings-column-2", scope: "col", role: "columnheader" }, ["Total matches"]),
+      ])]),
+      el("tbody", { role: "rowgroup" }, rows),
     ])]),
     hidden > 0 ? el("p", { class: "local-findings-more" }, [`and ${plural(hidden, "more file")}`]) : null,
   ]);

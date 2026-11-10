@@ -30,11 +30,11 @@ async function until(predicate) {
 async function browser(t, {viewer=false, fetch=async()=>{throw Error('unexpected network request');}}={}) {
  const dom = new JSDOM(viewer ? page('view.html') : page('index.html'), {url:viewer ? `https://example.test/s/${id}` : 'https://example.test/'});
  const saved = new Map();
- for (const [key,value] of Object.entries({document:dom.window.document, Node:dom.window.Node, location:dom.window.location, sessionStorage:dom.window.sessionStorage, navigator:{clipboard:{writeText:async()=>{}}}, fetch})) {
+ for (const [key,value] of Object.entries({document:dom.window.document, Node:dom.window.Node, location:dom.window.location, sessionStorage:dom.window.sessionStorage, navigator:{clipboard:{writeText:async()=>{}}}, fetch, crypto:globalThis.crypto})) {
   saved.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
   Object.defineProperty(globalThis,key,{value,configurable:true,writable:true});
  }
- t.after(() => {dom.window.close(); for (const [key,descriptor] of saved) {if (descriptor) Object.defineProperty(globalThis,key,descriptor); else delete globalThis[key];}});
+ t.after(() => {for (const [key,descriptor] of saved) {if (descriptor) Object.defineProperty(globalThis,key,descriptor); else delete globalThis[key];} dom.window.close();});
  const select = (selector,files) => {
   const input = document.querySelector(selector);
   Object.defineProperty(input,'files',{value:files,configurable:true});
@@ -98,10 +98,28 @@ for (const [name,reply] of [
  assert.equal(document.querySelector('.result-card'),null);assert.equal(sessionStorage.length,1);assert.ok(document.querySelector('.recovery-card a'));assert.match(document.querySelector('.recovery-card code').textContent,/^[A-Za-z0-9_-]{43}$/);
 });
 
-test('explicit pre-write validation rejection allows a deliberate retry', async t => {
- let calls=0;const ui=await browser(t,{fetch:async()=>{calls++;return response({error:'privacy_blocked',message:'Correct the source capture.'},400);}});
- await ui.load();ui.review();const publish=document.querySelector('.publish button');publish.click();
+for(const status of [400,413,415])test(`${status} pre-write validation rejection allows a deliberate retry with focused button`,async t=>{
+ let calls=0;const code=status===400?'privacy_blocked':'payload_rejected';const ui=await browser(t,{fetch:async()=>{calls++;return response({error:code,message:'Correct the source capture.'},status);}});
+ await ui.load();ui.review();const publish=document.querySelector('.publish button');publish.focus();publish.click();
  await until(()=>!publish.disabled);assert.equal(calls,1);assert.match(document.querySelector('.status').textContent,/Correct/);
+ assert.equal(document.activeElement,publish);
+});
+
+test('publication conflict is a terminal rejection that focuses its outcome',async t=>{
+ const ui=await browser(t,{fetch:async()=>response({error:'publication_conflict'},409)});
+ await ui.load();ui.review();const publish=document.querySelector('.publish button');publish.focus();publish.click();
+ await until(()=>document.querySelector('.publish > .status').textContent.includes('Publication conflict'));
+ assert.equal(publish.disabled,true);assert.equal(document.activeElement,document.querySelector('.publish > .status'));
+});
+
+test('publication preparation failure focuses its outcome and stays retry-locked',async t=>{
+ const ui=await browser(t);await ui.load();ui.review();
+ const original=Object.getOwnPropertyDescriptor(globalThis,'crypto');
+ Object.defineProperty(globalThis,'crypto',{configurable:true,value:{...globalThis.crypto,getRandomValues:()=>{if(original)Object.defineProperty(globalThis,'crypto',original);throw Error('random source unavailable');}}});
+ t.after(()=>{if(original)Object.defineProperty(globalThis,'crypto',original);});
+ const publish=document.querySelector('.publish button');publish.focus();publish.click();
+ await until(()=>document.querySelector('.publish > .status').textContent.includes('could not be prepared'));
+ assert.equal(publish.disabled,true);assert.equal(document.activeElement,document.querySelector('.publish > .status'));
 });
 
 test('a matching replay response confirms publication while a forged receipt does not',async t=>{
