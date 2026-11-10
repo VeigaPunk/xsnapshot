@@ -22,19 +22,12 @@
   font-size: 13px;
   line-height: 20px;
 }
-.viewer {
-  padding-bottom: 56px;
-}
-/* Reserve the record's working viewport until boot or the synthetic fixture
-   arrives. Both states replace the empty main, so this never adds a tall gap
-   to the designed empty, failure or no-JS shared-page presentations. */
-.viewer:empty {
-  display: block;
-  min-height: 100dvh;
-}
-.viewer:has(.viewer-state) {
-  display: block;
-  min-height: 0;
+@media screen {
+  /* The footer stays below the fold in all record states, print excluded. */
+  main.viewer {
+    min-height: 100dvh;
+    padding-bottom: 56px;
+  }
 }
 .viewer > .banner:only-child {
   margin-block: 0 56px;
@@ -764,11 +757,22 @@
   }
 }
 @media (max-width: 480px) {
-  .viewer-heading h1 {
-    font-size: clamp(36px, 9vw, 42px);
+  /* JavaScript lengthens the eyebrow once the mode is known; two lines are
+     reserved so that does not move the heading */
+  .viewer-heading .eyebrow {
+    min-height: 36px;
   }
-  .viewer-heading h1 br {
-    display: none;
+  .specs > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 8px 0;
+  }
+  .specs > div > dt,
+  .specs > div > dd {
+    padding: 0;
+  }
+  .specs > div > dt {
+    margin-bottom: 2px;
   }
 }
 @media (forced-colors: active) {
@@ -829,7 +833,7 @@
   .snapshot-access {
     display: none !important;
   }
-  main.wrap > section:not(.import):not(:has([data-stage] .layout)) {
+  body:has([data-stage] .layout) > main.wrap > section:not(.import) {
     display: none !important;
   }
   #share:has([data-stage] .layout) {
@@ -869,8 +873,7 @@
   form {
     display: none !important;
   }
-  .viewer,
-  .viewer:empty {
+  .viewer {
     display: block;
     min-height: 0;
     padding: 0;
@@ -936,6 +939,7 @@
   .specs > div {
     display: grid;
     grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr);
+    padding: 0;
     border-bottom: 1px solid #000;
   }
   .specs dt,

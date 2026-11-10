@@ -32,7 +32,7 @@ const SCAN_LABELS = {
 // Whose record this is, said plainly: the Summary pill and the page eyebrow.
 const MODES = {
   sample: { pill: "Synthetic sample", eyebrow: () => "Synthetic sample · read-only" },
-  shared: { pill: "Shared · unlisted", eyebrow: (data) => `Shared snapshot · unlisted · ${captureDate(data)}` },
+  shared: { pill: "Shared · unlisted", eyebrow: (data) => `Shared snapshot · unlisted · captured ${captureDate(data)}` },
   local: { pill: "Local preview", eyebrow: () => "Local preview · nothing uploaded" },
 };
 function captureDate(data) {
@@ -41,23 +41,13 @@ function captureDate(data) {
 }
 function markMode(mode, data) {
   const target = document.querySelector("[data-viewer-mode]");
-  const compactShared = mode === "shared" && typeof window === "object" && window.innerWidth <= 480;
-  if (target) target.textContent = compactShared ? `Shared · unlisted · ${captureDate(data)}` : MODES[mode].eyebrow(data);
-}
-function markHeading(loaded) {
-  const subject = document.querySelector("[data-viewer-subject]");
-  const lede = document.querySelector("[data-viewer-lede]");
-  if (subject) subject.textContent = loaded ? "This setup" : "A machine record";
-  if (lede) lede.textContent = loaded
-    ? "Recorded at capture time. Explore the built-in tools, keep the details close and verify changes on the machine."
-    : "Open a local snapshot or explore the synthetic sample. Nothing uploads before you explicitly publish.";
+  if (target) target.textContent = MODES[mode].eyebrow(data);
 }
 
 export function renderSnapshot(root, data, { mode = "local" } = {}) {
   recordAbort?.abort();
   recordAbort = null;
   root.replaceChildren();
-  markHeading(false);
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     root.append(viewerState("The snapshot is not a JSON object", "This file is not a JSON object. Choose a snapshot.json produced by the collector, or explore the synthetic sample."));
     return { ok: false, publishable: false, scan: null };
@@ -113,7 +103,6 @@ export function renderSnapshot(root, data, { mode = "local" } = {}) {
   recordAbort = controller;
   const jump = sectionJump(blocks, controller.signal);
   root.append(el("div", { class: "layout" }, [nav, jump, article]));
-  markHeading(true);
   markMode(MODES[mode] ? mode : "local", data);
   const markCurrent = trackSections([nav, jump.querySelector("nav")], blocks, controller);
   const view = root.ownerDocument.defaultView;
@@ -171,7 +160,6 @@ export async function boot(root) {
   }
 
   const demo = new URLSearchParams(location.search).get("demo") === "1";
-  markHeading(false);
   if (demo) root.replaceChildren();
   if (!demo) {
     if (!root.querySelector(".viewer-state")) root.append(viewerState("A machine, ready when you are", "No snapshot is loaded here. Open your snapshot.json for a local-only preview, or start with the built-in synthetic machine. Nothing uploads before you explicitly publish."));

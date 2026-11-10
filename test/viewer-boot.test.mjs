@@ -36,13 +36,9 @@ test('booting the sample with a malformed fragment still renders every section',
  assert.ok(document.querySelector('.workbench'));
 });
 
-test('neutral shell and state links use clean URLs and restore the record heading', async t => {
+test('empty-state links use clean URLs and a shared record sets its eyebrow', async t => {
  const html = readFileSync(new URL('../public/view.html',import.meta.url),'utf8');
  const dom = new JSDOM(html, { url: 'https://example.test/view' });
- const shell = dom.window.document.querySelector('[data-viewer-subject]');
- const lede = dom.window.document.querySelector('[data-viewer-lede]');
- assert.equal(shell.textContent,'A machine record');
- assert.match(lede.textContent,/Open a local snapshot/);
  const keys=['document','Node','location','window'],saved=new Map();
  for(const key of keys){saved.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{value:dom.window[key],configurable:true,writable:true});}
  t.after(() => {
@@ -57,9 +53,9 @@ test('neutral shell and state links use clean URLs and restore the record headin
  assert.equal(root.querySelector('.viewer-state-actions a').getAttribute('href'),'/#share');
  assert.equal(root.querySelector('.viewer-state-actions a[href$="demo=1"]').getAttribute('href'),'/view?demo=1');
  const { renderSnapshot } = await import('../public/assets/viewer.js');
- renderSnapshot(root,fixture,{mode:'sample'});
- assert.equal(shell.textContent,'This setup');
  assert.doesNotMatch(dom.window.document.querySelector('h1').textContent,/Your/);
+ renderSnapshot(root,fixture,{mode:'shared'});
+ assert.equal(dom.window.document.querySelector('[data-viewer-mode]').textContent,'Shared snapshot · unlisted · captured '+fixture.captured_at.slice(0,10));
 });
 
 test('viewer shell describes a record and retains noindex', () => {

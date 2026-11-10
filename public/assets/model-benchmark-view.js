@@ -10,7 +10,7 @@ export function createModelBenchmarkInspector(key) {
  const status=el('p',{id:key+'-model-benchmark-status',class:'status',role:'status','aria-live':'polite'});
  const phase=el('select',{id:key+'-model-phase',disabled:true},[['all','All test types'],...Object.entries(phases)].map(([value,label])=>el('option',{value},[label])));
  const select=el('select',{id:key+'-model-run',disabled:true});
- const result=el('div',{class:'model-benchmark-result','aria-live':'polite'},[el('p',{class:'tool-note'},['Choose a llama-bench JSON file to show its measured results here.'])]);
+ const result=el('div',{class:'model-benchmark-result','aria-live':'polite'},[el('p',{},['Choose a llama-bench JSON file to show its measured results here.'])]);
  const section=el('section',{class:'model-benchmark-inspector','aria-labelledby':key+'-model-benchmark-title'},[
   el('h4',{id:key+'-model-benchmark-title'},['See measured local model speed']),
   el('p',{id:key+'-model-benchmark-help'},['Already ran llama-bench? Open its JSON output here, up to 2 MiB. See prompt-processing and generation rates from recorded timings. Nothing is uploaded and no model is run by this site.']),
@@ -25,7 +25,7 @@ export function createModelBenchmarkInspector(key) {
   ]),
  ]);
  let generation=0,report=null;
- function reset(empty=false){report=null;download.disabled=true;phase.disabled=true;phase.value='all';select.disabled=true;select.replaceChildren();result.replaceChildren();if(empty)result.append(el('p',{class:'tool-note'},['Choose a llama-bench JSON file to show its measured results here.']));status.classList.remove('field-error');}
+ function reset(empty=false){report=null;download.disabled=true;phase.disabled=true;phase.value='all';select.disabled=true;select.replaceChildren();result.replaceChildren();if(empty)result.append(el('p',{},['Choose a llama-bench JSON file to show its measured results here.']));status.classList.remove('field-error');}
  function render(){
   const run=report?.results.find(row=>String(row.index)===select.value);
   result.replaceChildren();if(!run){if(report)result.append(el('p',{class:'tool-note'},['No recorded tests match this type. Choose another test type.']));return;}

@@ -84,3 +84,12 @@ test('paper media omits interactive chrome and exposes the unfolded complete rec
  expect(await page.locator('.fold:not([open])').count()).toBe(before.closed);
  expect(await page.locator('.inventory-count').allTextContents()).toEqual(before.counts);
 });
+
+test('without an imported record, paper media retains the landing content',async({page},testInfo)=>{
+ await page.goto('/');
+ await expect(page.locator('#why')).toBeVisible();
+ await page.emulateMedia({media:'print'});
+ for(const selector of ['.hero','#why','.boundary','#share','#install'])await expect(page.locator(selector)).toBeVisible();
+ await expect(page.locator('main.wrap > section.import-grid')).toHaveCount(0);
+ await page.pdf({path:testInfo.outputPath('landing.pdf'),format:'A4'});
+});

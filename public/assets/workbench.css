@@ -160,6 +160,8 @@
 .benchmark-result:not(:empty),
 .benchmark-comparison,
 .comparison-summary:not(:empty),
+.gguf-result:has(> .tool-facts),
+.model-benchmark-result:has(> .tool-facts),
 .game-reference:not(:empty) {
   margin: 20px 0;
   padding: 20px 24px;
@@ -199,8 +201,8 @@
 }
 .calculation-result::before,
 .benchmark-result:not(:empty)::before,
-.gguf-result:has(> :not(.tool-note))::before,
-.model-benchmark-result:has(> :not(.tool-note))::before {
+.gguf-result:has(> .tool-facts)::before,
+.model-benchmark-result:has(> .tool-facts)::before {
   content: "Readout";
   content: "Readout" / "";
   display: block;
@@ -526,8 +528,8 @@
   .benchmark-result:not(:empty),
   .benchmark-comparison,
   .comparison-summary:not(:empty),
-  .gguf-result:not(:empty),
-  .model-benchmark-result:not(:empty),
+  .gguf-result:has(> .tool-facts),
+  .model-benchmark-result:has(> .tool-facts),
   .game-reference:not(:empty) {
     padding: 16px;
   }

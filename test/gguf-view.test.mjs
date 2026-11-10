@@ -23,7 +23,7 @@ test('GGUF invalid replacement clears previous metadata and remains recoverable'
  const c=setup(t);select(c,file());await flush();assert.match(c.root.textContent,/Synthetic local model/);
  select(c,file(Buffer.alloc(24)));await flush();assert.match(c.status.textContent,/not a GGUF/);assert.equal(c.root.querySelector('.gguf-result').textContent,'');assert.equal(c.download.disabled,true);assert.equal(c.input.getAttribute('aria-invalid'),'true');
  select(c,file());await flush();assert.equal(c.input.hasAttribute('aria-invalid'),false);assert.equal(c.download.disabled,false);
- c.clear.click();assert.equal(c.root.querySelector('.gguf-result .tool-note').textContent,'Choose a GGUF file to show its declared metadata here.');assert.equal(c.clear.disabled,true);assert.equal(document.activeElement,c.input);
+ c.clear.click();assert.equal(c.root.querySelector('.gguf-result > p').textContent,'Choose a GGUF file to show its declared metadata here.');assert.equal(c.root.querySelector('.gguf-result > p').hasAttribute('class'),false);assert.equal(c.clear.disabled,true);assert.equal(document.activeElement,c.input);
 });
 test('GGUF clear and a newer selection supersede pending reads',async t=>{
  const c=setup(t);let resolve;const pending={size:24,slice:()=>({arrayBuffer:()=>new Promise(r=>resolve=r)})};

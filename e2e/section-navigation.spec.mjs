@@ -25,3 +25,13 @@ test('section navigation focuses its destination and preserves native history', 
  }
  expect(await page.evaluate(()=>history.length)).toBe(entries+1);
 });
+
+test('at narrow widths specifications stack labels above their values', async ({ page }) => {
+ await page.goto('/view.html?demo=1');
+ await expect(page.locator('#specs')).toBeVisible();
+ if(page.viewportSize().width>480)return;
+ const row=page.locator('#specs .specs > div').first();
+ await expect(row).toHaveCSS('display','grid');
+ const label=await row.locator('dt').boundingBox(),value=await row.locator('dd').boundingBox();
+ expect(value.y).toBeGreaterThanOrEqual(label.y+label.height);
+});

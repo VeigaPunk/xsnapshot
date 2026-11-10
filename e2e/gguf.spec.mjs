@@ -12,6 +12,7 @@ test('local GGUF inspection, replacement and report stay local at every viewport
  await input.setInputFiles({name:'private-model-name.gguf',mimeType:'application/octet-stream',buffer});
  await expect(panel.locator('.status')).toHaveText('Metadata inspected. The model was not run or verified.');
  await expect(panel.locator('.gguf-result')).toContainText('32,768 tokens');await expect(panel.locator('.gguf-result')).toContainText('Mostly Q4_K_M (code 15)');await expect(panel.locator('.gguf-result')).toContainText('one shard');
+ await expect(panel.locator('.gguf-result')).toHaveCSS('padding-left',(page.viewportSize().width<=720?'16':'24')+'px');await expect(panel.locator('.gguf-result')).toHaveCSS('border-top-width','1px');await expect(panel.locator('.gguf-result')).toHaveCSS('margin-top','20px');
  expect(await panel.locator('script,img').count()).toBe(0);
  await page.getByRole('tab',{name:'Gaming',exact:true}).click();await page.getByRole('tab',{name:'Local AI',exact:true}).click();await expect(download).toBeEnabled();
  await panel.scrollIntoViewIfNeeded();
@@ -23,7 +24,7 @@ test('local GGUF inspection, replacement and report stay local at every viewport
  await input.setInputFiles({name:'broken.gguf',mimeType:'application/octet-stream',buffer:Buffer.alloc(24)});
  await expect(panel.locator('.status')).toContainText('not a GGUF');await expect(panel.locator('.gguf-result')).toBeEmpty();await expect(download).toBeDisabled();await expect(input).toHaveAttribute('aria-invalid','true');
  await input.setInputFiles({name:'retry.gguf',mimeType:'application/octet-stream',buffer:makeGGUF()});await expect(download).toBeEnabled();await expect(input).not.toHaveAttribute('aria-invalid','true');
- await clear.click();await expect(input).toBeFocused();await expect(panel.locator('.gguf-result .tool-note')).toHaveCount(1);await expect(clear).toBeDisabled();
+ await clear.click();await expect(input).toBeFocused();await expect(panel.locator('.gguf-result > p')).toHaveText('Choose a GGUF file to show its declared metadata here.');await expect(panel.locator('.gguf-result > p')).toHaveCSS('color','rgb(232, 233, 230)');await expect(clear).toBeDisabled();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  expect(errors).toEqual([]);expect(outside).toEqual([]);expect(writes).toEqual([]);
 });
