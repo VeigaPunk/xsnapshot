@@ -105,8 +105,8 @@ Unchanged on purpose: at ≤ 560px the top bar still hides `Uses`, `Install` and
 
 ## Polish round two (2026-11-10)
 
-Interface changes on `ship/polish-2` (base `77e5872`, head `26dde6f`), not
-merged and not deployed. All specified in DESIGN.md and implemented in the
+Interface changes on `ship/polish-2` (base `77e5872`, tested head `fd45c79`),
+not merged and not deployed. All specified in DESIGN.md and implemented in the
 files it names. No new page, framework or runtime dependency.
 
 - Internal links use the clean form (`/view?demo=1`, `/view`, `/recover`,
@@ -117,13 +117,22 @@ files it names. No new page, framework or runtime dependency.
   so the footer starts below the fold and does not move when the record
   renders. The round measured CLS 0.322 on production `/view?demo=1` at a phone
   size before the change, and under 0.01 locally after it on `/view?demo=1`,
-  `/view` and a shared page at 412×823 and 1440×900.
+  `/view` and a shared page at 412×823 and 1440×900. With scripting off the
+  empty viewer takes no room, so a shared page's summary follows its heading.
 - A printed record is a paper sheet: white background, black ink, the record
   header, every numbered section in order, folds open, inventory tables
   expanded to all rows, long values wrapped, and the interactive chrome
   hidden. `beforeprint` opens folds and expands inventories; `afterprint`
-  restores the filter, page and fold states. With no record in the stage the
-  landing page prints its own content.
+  restores the filter, page and fold states and the focused inventory row.
+  With no record in the stage the landing page prints its own content in one
+  column.
+- Wording uses one name per thing (delete token, sample, folder), three
+  package-count messages say what is wrong instead of naming schema fields,
+  and three claims say only what the code guarantees: the installer verifies
+  the pinned commit before the collector runs, the collector redacts the
+  secrets it recognises, and a clean scan is not proof of anonymity.
+- Four selectors that nothing could match and two rules that repeated another
+  rule's declarations are removed from the stylesheets.
 - Spec lists are `dl.specs > div > dt + dd`; at ≤ 480px each pair stacks the
   label over the value, and the viewer eyebrow reserves two lines because
   JavaScript lengthens it once the mode is known.

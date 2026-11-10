@@ -113,6 +113,70 @@ CI, and a screen reader speaking the announcements (only the order of DOM
 changes was observed). Production behaviour, including the custom 404 on
 Cloudflare's edge, was checked at release; see `## Production release record`.
 
+## Polish round two, 2026-11-10 (not merged, not deployed)
+
+Tree: branch `ship/polish-2` at `fd45c79` (base `77e5872`). Commits after it on
+the branch change documents only. Host: the Arch Linux workstation above. These
+runs did not touch production, and production still serves `a9afb0c`.
+
+- `npm test`: 389 passed, 0 failed.
+- `npm run build:functions` compiles.
+- Chromium desktop/mobile/narrow and Firefox, run on the host with no retries:
+  88 passed, 0 failed, and the folder-import scenario's `npm run smoke` run
+  ended `smoke ok`.
+- WebKit, in the official Playwright 1.56.1 container (the command above with
+  `-e CI=`): 16 passed, 0 failed.
+
+Checked by hand on `fd45c79` against the local Pages runtime, in headless
+Chromium:
+
+- Layout shift, measured with a `layout-shift` observer from navigation until
+  1.5 seconds after the record rendered: 0.0011 at 412px and 0.0005 at 1440px
+  on `/view?demo=1` and on `/view`; 0.0011 at 390px and 0.0005 at 1440px on a
+  locally published sample page. Lighthouse had measured 0.322 on production's
+  sample viewer before this round.
+- Shared page with JavaScript disabled: `main.viewer` computes `display: none`
+  and the machine-readable summary starts 130px below the heading at 390px and
+  90px below it at 1440px, with the footer in the first viewport. The sample
+  was published to the local runtime (201) and deleted afterwards (200, then
+  404).
+- Print: `/view?demo=1` produces a 15-page A4 and a 16-page Letter PDF. With
+  two folds closed beforehand, all 39 folds are open at `beforeprint` and the
+  same two are closed again afterwards; the screen background is black again.
+  The landing page with no record prints 7 A4 pages.
+- The wording changes, checked on `5576665`: no horizontal overflow at 390px
+  and 1440px on `/`, `/view?demo=1` and `/nope`; the sample shows 18 sections.
+
+Measured by the lanes and reviewers of this round, on the commits they worked
+on, and not repeated on `fd45c79`:
+
+- Print geometry on a private real capture (695 files) and on the sample, A4
+  and Letter: no text block past the right margin or the page edge after the
+  fold-wrapping change. The review had measured four blocks ending past the
+  Letter page edge before it. Two successive prints of that capture restored
+  its 28 closed folds, three filters and four inventory pages. PDFs came from
+  Chromium only.
+- Scroll marker against the documented rule: 0 disagreements in 448 wheel
+  steps at 1440px and in 594 at 390px.
+- The CSS removals: computed styles of 5,946 elements on six pages at
+  1440x900 and 390x844 were identical before and after.
+- Mutation probes: 24 mutants, 18 killed, 5 survived and 1 equivalent. Seven
+  tests were added for the survivors.
+- axe-core 4.14.0 on seven pages and states at 1440x900 and 390x844: no
+  violation of impact serious or critical.
+
+Observed on production on 2026-11-10, before this round and not changed by it:
+the custom domain serves `/assets/*.css`, `/assets/*.js` and `/og.png` with
+`Cache-Control: public, max-age=14400, must-revalidate`, while HTML and the same
+files on `*.pages.dev` are `max-age=0`. `/view.html?demo=1` answers 308 to
+`/view?demo=1`; the links now point at the clean paths.
+
+Not verified by these runs: a screen reader speaking the announcements, real
+iOS Safari, WebKit outside the container, printing from Firefox or WebKit,
+and anything on production, because this round is not deployed. Two audits
+were not done: `DESIGN.md` against the stylesheets, and whether a MAC address
+written with hyphens passes the publish gate (the rule matches colons only).
+
 ## Historical CI baseline, 2026-11-07
 
 The exact website feature head `58237113a9ff9f6d291f1cd2cd9738e7f25a4468`
@@ -307,6 +371,12 @@ blocked script. No other console error was seen on `/`, `/view.html?demo=1`,
 `/recover.html` or `/nope` (the 404 page also logs its own 404 status).
 Turning Web Analytics off for the hostname remains a dashboard setting for
 João.
+
+Update, 2026-11-10 (later the same day): Web Analytics for the hostname
+`xsnapshot.app` was set to "Disable" in the Cloudflare dashboard with João's
+approval. A Chrome load of `/`, `/view?demo=1`, `/recover` and `/nope`
+afterwards showed no beacon script, no off-origin request and no console error
+apart from the 404 page's own status. `ds4cc.com` was not changed.
 
 Not verified by this release: real iOS Safari, WebKit outside CI and the
 container, a screen reader, any Linux distribution other than Arch, a real

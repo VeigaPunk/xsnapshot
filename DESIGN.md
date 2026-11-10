@@ -107,9 +107,12 @@ buttons, inputs and footer navigation. The record header and every numbered
 section print in order, folds open, inventory tables expanded to all rows and
 long values wrapped. `beforeprint` opens the folds and expands the inventories
 (`printInventories(root)` in `inventory.js` returns a restore function);
-`afterprint` restores the filter, page and fold states. On the landing page the
-rules that hide the other sections apply only when a record is rendered in the
-stage; with no record the landing prints its own content.
+`afterprint` restores the filter, page and fold states and the focused inventory
+row. Fold text keeps its column spacing and wraps inside the page
+(`white-space: break-spaces`). On the landing page the rules that hide the other
+sections apply only when a record is rendered in the stage; with no record the
+landing prints its own content, with the hero in one column and its sample
+record allowed to break across pages.
 
 ---
 
@@ -341,7 +344,9 @@ Label style on `--fill`. `caption` 700, left. Rows hover `--fill`.
 ### 6.8 Rendered snapshot (`viewer.js`)
 - `main.viewer` reserves at least the viewport height in every state on screen
   (`min-height: 100dvh`, `padding-bottom: 56px`), so the footer starts below
-  the fold and does not move when the record renders. Print is excluded.
+  the fold and does not move when the record renders. Print is excluded, and
+  so is a browser with scripting off (`@media (scripting: none)`): there the
+  empty viewer takes no room and the shared page's summary follows the heading.
 - `.viewer-heading` (view and shared pages): eyebrow + `h1` "This setup, *in
   context.*" (`clamp(36px, 4.4vw, 56px)`), muted note right. The heading never
   says "Your": a shared page shows someone else's machine. `viewer.js` writes

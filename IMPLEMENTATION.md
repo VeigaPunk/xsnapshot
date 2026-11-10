@@ -171,7 +171,7 @@ Test and runtime evidence for this round is recorded in `VERIFICATION.md`.
 ## Polish round two: edge answers, cache policy and gate tests (2026-11-10)
 
 Functions, headers, tests and mutation probes from branch `ship/polish-2` (base
-`77e5872`, head `26dde6f`). Not merged and not deployed; production still
+`77e5872`, tested head `fd45c79`). Not merged and not deployed; production still
 serves `a9afb0c` (deployment `5d6ab984`).
 
 1. **Unknown API paths.** `functions/api/[[path]].js` answers any path under
