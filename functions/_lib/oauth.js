@@ -21,6 +21,7 @@ const MAX_PROVIDER_BODY = 64 * 1024;
 const RETURN_PATHS = ["/", "/account"];
 const RANDOM_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const GOOGLE_ISSUERS = ["https://accounts.google.com", "accounts.google.com"];
+const NEUTRAL_LABELS = Object.freeze({ google: "Google account", github: "GitHub account", x: "X account", kimi: "Kimi account" });
 
 class ProviderFailure extends Error {}
 
@@ -148,8 +149,8 @@ export async function finishSignIn(request, env, provider) {
 
     const token = await exchangeCode(settings, code, flow.v, redirectUri(request, provider));
     const { subject, label } = await PROVIDERS[provider].identity(settings, token);
-    const clean = cleanLabel(label);
-    if (!subject || !clean) return fail();
+    if (!subject) return fail();
+    const clean = cleanLabel(label) || NEUTRAL_LABELS[provider];
     const session = await sessionSetCookie(request, env, { userKey: await userKeyFor(provider, subject), provider, label: clean });
     if (!session) return fail();
     return redirect(flow.r, [session, clearFlow]);

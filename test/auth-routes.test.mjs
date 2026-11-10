@@ -257,7 +257,6 @@ test('Google ID token with a wrong issuer, audience or expiry fails', async () =
     audience: { ...good, aud: 'someone-else' },
     expired: { ...good, exp: nowSeconds() - 1 },
     'missing exp': { ...good, exp: undefined },
-    'missing email': { ...good, email: undefined },
   };
   for (const [name, claims] of Object.entries(variants)) {
     const { flow, flowCookie } = await startFlow('google');
@@ -327,8 +326,6 @@ test('token and userinfo failures redirect to failed', async () => {
     'userinfo 401 with identity': (call, n) => n === 1 ? jsonResponse({ access_token: 't' }) : jsonResponse({ id: 1, login: 'victim', error: 'private' }, 401),
     'userinfo redirect': (call, n) => n === 1 ? jsonResponse({ access_token: 't' }) : new Response(null, { status: 302, headers: { location: 'https://evil.example/' } }),
     'userinfo missing id': (call, n) => n === 1 ? jsonResponse({ access_token: 't' }) : jsonResponse({ login: 'octocat' }),
-    'userinfo missing login': (call, n) => n === 1 ? jsonResponse({ access_token: 't' }) : jsonResponse({ id: 1 }),
-    'userinfo label only controls': (call, n) => n === 1 ? jsonResponse({ access_token: 't' }) : jsonResponse({ id: 1, login: '\r\n' }),
     'userinfo array': (call, n) => n === 1 ? jsonResponse({ access_token: 't' }) : jsonResponse([{ id: 1, login: 'a' }]),
   };
   for (const [name, handler] of Object.entries(failures)) {
@@ -385,12 +382,16 @@ test('Google accepts a registered-audience array with matching authorized presen
 });
 
 
-test('Google does not use an unverified email as the visible label', async () => {
-  for (const verified of [false, undefined, 'false']) {
+test('unverified Google email is never used, but a valid subject signs in with a neutral label', async () => {
+  for (const [email, verified] of [['unverified@example.test', false], ['unverified@example.test', undefined], ['unverified@example.test', 'false'], [undefined, true], [null, false], [123, false]]) {
     const { flow, flowCookie } = await startFlow('google');
-    const claims = { iss: 'https://accounts.google.com', aud: env.GOOGLE_CLIENT_ID, exp: nowSeconds() + 300, sub: '1', email: 'unverified@example.test', email_verified: verified };
+    const claims = { iss: 'https://accounts.google.com', aud: env.GOOGLE_CLIENT_ID, exp: nowSeconds() + 300, sub: '1', email, email_verified: verified };
     await withFetch(() => jsonResponse({ id_token: idToken(claims) }), async () => {
-      assertFailed(await finish('google', `?code=c&state=${flow.s}`, flowCookie));
+      const response = await finish('google', `?code=c&state=${flow.s}`, flowCookie);
+      const cookie = cookies(response)['__Host-xs_session'];
+      const session = await readSession(new Request(`${origin}/`, { headers: { cookie: `__Host-xs_session=${cookie.value}` } }), env);
+      assert.deepEqual(session, { userKey: sha('google:1'), provider: 'google', label: 'Google account' });
+      assert.ok(cookies(response)['__Host-xs_oauth'].attributes.includes('Max-Age=0'));
     });
   }
   const { flow, flowCookie } = await startFlow('google');
@@ -401,6 +402,30 @@ test('Google does not use an unverified email as the visible label', async () =>
     const session = await readSession(new Request(`${origin}/`, { headers: { cookie: `__Host-xs_session=${cookie.value}` } }), env);
     assert.equal(session.label, 'verified@example.test');
   });
+});
+
+test('missing, empty, non-string or control-only labels use provider-neutral text for valid subjects', async () => {
+  const cases = [
+    { provider: 'github', subject: '583231', expected: 'GitHub account', user: { id: 583231 } },
+    { provider: 'github', subject: '583231', expected: 'GitHub account', user: { id: 583231, login: '\r\n\u0000' } },
+    { provider: 'x', subject: '2244994945', expected: 'X account', user: { data: { id: '2244994945' } } },
+    { provider: 'x', subject: '2244994945', expected: 'X account', user: { data: { id: '2244994945', username: '\r\n\u0000' } } },
+    { provider: 'kimi', subject: 'kimi-without-label', expected: 'Kimi account', user: { sub: 'kimi-without-label' } },
+    { provider: 'kimi', subject: 'kimi-without-label', expected: 'Kimi account', user: { sub: 'kimi-without-label', name: null } },
+    { provider: 'kimi', subject: 'kimi-without-label', expected: 'Kimi account', user: { sub: 'kimi-without-label', name: {} } },
+    { provider: 'kimi', subject: 'kimi-without-label', expected: 'Kimi account', user: { sub: 'kimi-without-label', name: '\r\n\u0000' } },
+  ];
+  for (const { provider, subject, expected, user } of cases) {
+    const { flow, flowCookie } = await startFlow(provider);
+    await withFetch((call, n) => n === 1 ? jsonResponse({ access_token: 't' }) : jsonResponse(user), async () => {
+      const response = await finish(provider, `?code=c&state=${flow.s}`, flowCookie);
+      const cookie = cookies(response)['__Host-xs_session'];
+      const session = await readSession(new Request(`${origin}/`, { headers: { cookie: `__Host-xs_session=${cookie.value}` } }), env);
+      assert.deepEqual(session, { userKey: sha(`${provider}:${subject}`), provider, label: expected });
+      assert.ok(cookies(response)['__Host-xs_oauth'].attributes.includes('Max-Age=0'));
+      protectedHeaders(response);
+    });
+  }
 });
 
 
