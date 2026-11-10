@@ -46,6 +46,7 @@ export function createModelBenchmarkInspector(key) {
   if(!file){reset();status.textContent='No benchmark file selected.';return;}
   try{
    if(file.size>MAX_MODEL_BENCHMARK_BYTES)throw Error('Benchmark JSON is limited to 2 MiB.');
+   status.textContent='Reading model benchmark locally…';
    const text=await file.text();if(current!==generation)return;report=parseModelBenchmark(text);phase.disabled=false;download.disabled=false;filter();status.textContent='Imported '+report.results.length+' recorded tests. Results are not verified against this snapshot.';
   }catch(error){if(current!==generation)return;reset();input.setAttribute('aria-invalid','true');status.classList.add('field-error');status.textContent=error instanceof Error?error.message:'The model benchmark could not be read.';}
  });

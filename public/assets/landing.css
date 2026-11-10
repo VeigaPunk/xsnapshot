@@ -686,3 +686,17 @@ main.wrap > .hero {
     background: CanvasText;
   }
 }
+@media print {
+  /* Keep the illustrative record in the first page's single-column flow. */
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "copy"
+      "record"
+      "install";
+    grid-template-rows: none;
+  }
+  .hero .record {
+    break-inside: auto;
+  }
+}
