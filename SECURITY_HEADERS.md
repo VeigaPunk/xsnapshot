@@ -26,6 +26,27 @@ A storage failure on `GET /s/<id>` gives browsers a designed "temporarily unavai
 
 Unsupported methods on `/api/snapshots`, `/api/snapshots/<id>` and `/s/<id>` answer 405 JSON `{error:"method_not_allowed", message}` with `Allow` (`POST`; `GET, HEAD, DELETE` for the two id routes). Every JSON error body carries `error` and `message`; `not_found` gained `"message":"Snapshot not found."`. No error code or status changed.
 
+`functions/api/[[path]].js` answers any path under `/api/` that no route handles
+with `404` JSON `{error:"not_found", message:"API route not found."}`, the full
+security headers, `Cache-Control: no-store` and `X-Robots-Tag`, for every
+method; `HEAD` has no body. Before, the static 404 page answered with HTML. One
+known exception: a path with an empty segment such as `/api//nope` still gets
+the HTML 404.
+
+`public/_headers` sends `/assets/*` as `Cache-Control: public, max-age=0,
+must-revalidate`, while `/assets/fonts/*` keeps `public, max-age=31536000,
+immutable`. Each rule detaches the inherited value first (`! Cache-Control`) so
+exactly one value is sent.
+
+Observed on production on 2026-11-10: the custom domain serves `/assets/*.css`,
+`/assets/*.js` and `/og.png` with `Cache-Control: public, max-age=14400,
+must-revalidate`, while HTML is `max-age=0` and the same files on `*.pages.dev`
+are `max-age=0`. The four hours come from the zone's Browser Cache TTL, so after
+a deploy a returning visitor can run new HTML with old CSS and old ES modules
+for up to four hours. The setting that would make the edge honour `_headers` is
+Caching, Configuration, Browser Cache TTL, "Respect Existing Headers". It is the
+owner's decision and has not been changed.
+
 ## Verification and limits
 
 Unit tests cover explicit success/error/HEAD responses, static/dynamic policy parity, the designed 404 and 503 documents chosen by `Accept`, the 405 + `Allow` answers, and the default `Cache-Control`/`X-Robots-Tag` in `securityHeaders()`. Chromium tests at desktop, 390px and 320px verify the live headers, normal native tools, blocked inline scripts/event handlers, external scripts/images/connections, base replacement, external forms and a shared page embedded by a parent with no policy of its own. A Chromium scenario opens an unknown path and a missing share, checks the 404 status, the CSP, the robots meta, that no request text appears in the document, and that one `h1` exists. The rest of the browser suite exercises folder review, publishing, downloads, benchmarks, local GGUF inspection and receipt recovery under the policy. Test attack URLs use a reserved `.invalid` domain and are intercepted if a regression permits them; no user data or outside service is involved.
