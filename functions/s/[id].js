@@ -25,18 +25,19 @@ export async function onRequestGet(context) {
       }, 500);
     }
     const html = shell.replace("<!--SNAPSHOT-->", () => shareSummary(raw, id) + embedded);
-    return new Response(html, {
-      status: 200,
-      headers: securityHeaders({
-        "content-type": "text/html; charset=utf-8",
-        "cache-control": "private, no-store",
-        "x-content-type-options": "nosniff",
-        "x-robots-tag": "noindex, nofollow",
-        "referrer-policy": "no-referrer",
-        "link": `</api/snapshots/${id}>; rel="alternate"; type="application/json"`,
-      }),
-    });
+    return new Response(html, { status: 200, headers: successHeaders(id) });
   }, {request: context.request});
+}
+
+function successHeaders(id) {
+  return securityHeaders({
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "private, no-store",
+    "x-content-type-options": "nosniff",
+    "x-robots-tag": "noindex, nofollow",
+    "referrer-policy": "no-referrer",
+    "link": `</api/snapshots/${id}>; rel="alternate"; type="application/json"`,
+  });
 }
 
 export function onRequestDelete(context) {
@@ -44,39 +45,50 @@ export function onRequestDelete(context) {
 }
 
 export async function onRequestHead(context) {
-  const response = await onRequestGet(context);
-  return new Response(null, { status: response.status, headers: response.headers });
+  const missing = requireBucket(context.env);
+  if (missing) return new Response(null, { status: missing.status, headers: missing.headers });
+  const id = routeId(context.params);
+  if (!isSnapshotId(id)) return notFound(context, true);
+
+  return storageResponse(async () => {
+    const object = await context.env.SNAPSHOTS.head(objectKey(id));
+    return object
+      ? new Response(null, { status: 200, headers: successHeaders(id) })
+      : notFound(context, true);
+  }, { head: true, request: context.request });
 }
 
 export function onRequest() {
   return methodNotAllowed("GET, HEAD, DELETE");
 }
 
-async function notFound(context) {
-  if (acceptsHtml(context.request)) {
-    const assets = context.env && context.env.ASSETS;
-    if (assets && typeof assets.fetch === "function") {
+async function notFound(context, head = false) {
+  if (acceptsHtml(context.request) && context.env && context.env.ASSETS && typeof context.env.ASSETS.fetch === "function") {
+    if (head) return notFoundHtml();
+    for (const path of ["/404.html", "/404"]) {
       try {
-        const url = new URL("/404.html", context.request.url);
-        const response = await assets.fetch(new Request(url, {
+        const url = new URL(path, context.request.url);
+        const response = await context.env.ASSETS.fetch(new Request(url, {
           method: "GET",
           headers: { accept: "text/html" },
         }));
-        if (response.ok) {
-          return new Response(await response.text(), {
-            status: 404,
-            headers: securityHeaders({
-              "content-type": "text/html; charset=utf-8",
-              "cache-control": "private, no-store",
-            }),
-          });
-        }
+        if (response.ok) return notFoundHtml(await response.text());
       } catch {
         // Keep non-visual clients usable if the static document is unavailable.
       }
     }
   }
-  return text("Snapshot not found.", 404);
+  return text("Snapshot not found.", 404, head);
+}
+
+function notFoundHtml(body = null) {
+  return new Response(body, {
+    status: 404,
+    headers: securityHeaders({
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "private, no-store",
+    }),
+  });
 }
 
 async function loadShell(context) {
@@ -124,8 +136,8 @@ function fallbackShell() {
 </html>`;
 }
 
-function text(message, status) {
-  return new Response(message, {
+function text(message, status, head = false) {
+  return new Response(head ? null : message, {
     status,
     headers: securityHeaders({
       "content-type": "text/plain; charset=utf-8",

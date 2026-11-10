@@ -68,7 +68,7 @@ const unknownPath = "/nope";
 const missingPage = await request(`/s/${missingId}`, {headers: {accept: "text/html"}});
 check("browser missing share is designed 404", missingPage.response.status === 404
   && missingPage.text.includes('id="status-content"')
-  && missingPage.text.includes("owner can delete it at any time")
+  && missingPage.response.headers.get("content-type") === "text/html; charset=utf-8"
   && !missingPage.text.includes(missingId)
   && (missingPage.response.headers.get("cache-control") || "").includes("no-store")
   && (missingPage.response.headers.get("x-robots-tag") || "").includes("noindex")

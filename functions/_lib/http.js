@@ -141,9 +141,8 @@ export async function storageResponse(operation, {head = false, deleting = false
       ? "Could not confirm deletion. Keep your private recovery receipt and check the link again."
       : "Snapshot storage is temporarily unavailable. Please try again.";
     const response = json({error: "storage_unavailable", message}, 503, {"retry-after": "30"});
-    if (head) return new Response(null, {status: response.status, headers: response.headers});
-    if (request && acceptsHtml(request)) {
-      return new Response(STORAGE_UNAVAILABLE_PAGE, {
+    if (!deleting && request && acceptsHtml(request)) {
+      return new Response(head ? null : STORAGE_UNAVAILABLE_PAGE, {
         status: response.status,
         headers: securityHeaders({
           "content-type": "text/html; charset=utf-8",
@@ -152,6 +151,6 @@ export async function storageResponse(operation, {head = false, deleting = false
         }),
       });
     }
-    return response;
+    return head ? new Response(null, {status: response.status, headers: response.headers}) : response;
   }
 }
