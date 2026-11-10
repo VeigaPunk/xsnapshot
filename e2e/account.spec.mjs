@@ -48,6 +48,32 @@ async function shot(page, testInfo, name, target = null) {
 async function sessionCookie(context, baseURL) {
   await context.addCookies([{ name: 'xs_session', value: 'synthetic-session-for-tests', url: baseURL }]);
 }
+// Engines differ in what a route can see of a request. Chromium and Firefox show routes the
+// Cookie header. WebKit sends the cookie (a loopback server receives it) but never shows it to
+// a route: in Playwright 1.56.1 `route.request().allHeaders().cookie` is undefined there for a
+// cookie the server did receive. So, in tests only, every fetch the page makes also carries the
+// credentials mode the page asked for (`x-test-credentials`, the fetch default being
+// `same-origin`), which every engine shows. That mode is what the product decides; carrying the
+// cookie under it is the browser's job, which `account-flow.spec.mjs` proves end to end with a
+// real session on every engine.
+test.beforeEach(async ({ context }) => {
+  await context.addInitScript(() => {
+    const original = window.fetch;
+    window.fetch = function (input, init = {}) {
+      const headers = new Headers(init.headers || {});
+      headers.set('x-test-credentials', init.credentials || 'same-origin');
+      return original.call(this, input, { ...init, headers });
+    };
+  });
+});
+/** Whether the session went with a request: the credentials mode on every engine, and the
+ * Cookie header itself on the engines that show it to routes (all but WebKit, see above). */
+function expectSession(headers, browserName, sent) {
+  expect(headers['x-test-credentials']).toBe(sent ? 'same-origin' : 'omit');
+  if (browserName === 'webkit') return;
+  if (sent) expect(headers.cookie).toContain('xs_session=');
+  else expect(headers.cookie).toBeUndefined();
+}
 async function capture() {
   const folder = await mkdtemp(join(tmpdir(), 'xsnapshot-account-'));
   const data = JSON.parse(await readFile('public/fixtures/sample-snapshot.json', 'utf8'));
@@ -66,9 +92,10 @@ async function mockPublish(page, { owner, rotated = null }) {
   const seen = [];
   await page.route('**/api/snapshots', async route => {
     const request = route.request(), headers = await request.allHeaders();
-    seen.push({ cookie: headers.cookie, body: request.postData() });
+    seen.push({ headers, body: request.postData() });
     const sid = headers['x-snapshot-id'];
-    const credentialed = /xs_session=/.test(headers.cookie || '');
+    // Decided from the credentials mode, which every engine shows (see expectSession).
+    const credentialed = headers['x-test-credentials'] === 'same-origin';
     return route.fulfill({ status: 201, json: {
       id: sid, path: '/s/' + sid, delete_token: headers['x-delete-token'], delete_path: '/api/snapshots/' + sid,
       owner: owner && credentialed, rotated_id: owner && credentialed ? rotated : null,
@@ -136,7 +163,7 @@ test.describe('account page', () => {
     await expect(page.locator('li.account-entry')).toHaveCount(1);
   });
 
-  test('keyboard reaches every control with a visible ring; focus lands sensibly after each action', async ({ page, context, baseURL }, testInfo) => {
+  test('keyboard reaches every control with a visible ring; focus lands sensibly after each action', async ({ page, context, baseURL, browserName }, testInfo) => {
     await sessionCookie(context, baseURL);
     const me = await mockMe(page, signedIn(3));
     await page.goto('/account');
@@ -172,7 +199,7 @@ test.describe('account page', () => {
     await page.keyboard.press('Enter');
     await expect(row).toHaveCount(0);
     await expect(page.locator('#account-list-title')).toBeFocused();
-    expect(deleteHeaders.cookie).toContain('xs_session=');
+    expectSession(deleteHeaders, browserName, true);
     expect(deleteHeaders.authorization).toBeUndefined();
 
     // A failed delete keeps the row and moves focus to its status.
@@ -197,10 +224,10 @@ test.describe('account page', () => {
     await page.locator('[data-account-signout]').click();
     await expect(page.locator('[data-account-notice]')).toBeFocused();
     await expect(page.locator('[data-provider]')).toHaveCount(4);
-    expect(logoutHeaders.cookie).toContain('xs_session=');
+    expectSession(logoutHeaders, browserName, true);
   });
 
-  test('deleting the account sends DELETE /api/me with the session after the confirmation', async ({ page, context, baseURL }) => {
+  test('deleting the account sends DELETE /api/me with the session after the confirmation', async ({ page, context, baseURL, browserName }) => {
     await sessionCookie(context, baseURL);
     await mockMe(page, signedIn(2));
     const calls = [];
@@ -215,12 +242,12 @@ test.describe('account page', () => {
     await page.locator('[data-account-erase-confirm]').click();
     await expect(page.locator('[data-account-notice]')).toBeFocused();
     expect(calls).toHaveLength(1);
-    expect(calls[0].cookie).toContain('xs_session=');
+    expectSession(calls[0], browserName, true);
   });
 });
 
 test.describe('publishing with an account', () => {
-  test('an anonymous publication sends no cookie and shows its expiry', async ({ page, context, baseURL }, testInfo) => {
+  test('an anonymous publication sends no cookie and shows its expiry', async ({ page, context, baseURL, browserName }, testInfo) => {
     const { folder } = await capture();
     try {
       await sessionCookie(context, baseURL);
@@ -233,12 +260,12 @@ test.describe('publishing with an account', () => {
       await expect(page.locator('.result-card [data-result-expires]')).toContainText(day(30).slice(0, 10));
       await expect(page.locator('.result-card [data-result-account]')).toHaveCount(0);
       expect(seen).toHaveLength(1);
-      expect(seen[0].cookie).toBeUndefined();
+      expectSession(seen[0].headers, browserName, false);
       await shot(page, testInfo, 'result-anonymous', page.locator('.result-card'));
     } finally { await rm(folder, { recursive: true, force: true }); }
   });
 
-  test('a signed-in user can still publish without the account: no cookie travels', async ({ page, context, baseURL }) => {
+  test('a signed-in user can still publish without the account: no cookie travels', async ({ page, context, baseURL, browserName }) => {
     const { folder } = await capture();
     try {
       await sessionCookie(context, baseURL);
@@ -248,12 +275,12 @@ test.describe('publishing with an account', () => {
       await page.locator('[data-destination="anonymous"]').check();
       await page.getByRole('button', { name: 'Publish unlisted link', exact: true }).click();
       await expect(page.locator('.result-card')).toBeVisible();
-      expect(seen[0].cookie).toBeUndefined();
+      expectSession(seen[0].headers, browserName, false);
       await expect(page.locator('.result-card [data-result-account]')).toHaveCount(0);
     } finally { await rm(folder, { recursive: true, force: true }); }
   });
 
-  test('a publication kept in the account sends the session and shows expiry, account link and the replaced snapshot', async ({ page, context, baseURL }, testInfo) => {
+  test('a publication kept in the account sends the session and shows expiry, account link and the replaced snapshot', async ({ page, context, baseURL, browserName }, testInfo) => {
     const { folder } = await capture();
     try {
       await sessionCookie(context, baseURL);
@@ -269,7 +296,7 @@ test.describe('publishing with an account', () => {
       await expect(page.locator('.result-card [data-result-expires]')).toContainText(day(180).slice(0, 10));
       await expect(page.locator('.result-card [data-result-account] a[href="/account"]')).toBeVisible();
       await expect(page.locator('.result-card [data-result-rotated]')).toContainText(oldest.host);
-      expect(seen[0].cookie).toContain('xs_session=');
+      expectSession(seen[0].headers, browserName, true);
       await shot(page, testInfo, 'result-kept-in-account', page.locator('.result-card'));
     } finally { await rm(folder, { recursive: true, force: true }); }
   });
@@ -286,13 +313,16 @@ test.describe('publishing with an account', () => {
     } finally { await rm(folder, { recursive: true, force: true }); }
   });
 
-  test('a loaded snapshot survives signing in from a new tab', async ({ page, context, baseURL }) => {
+  test('a loaded snapshot survives signing in from a new tab', async ({ page, context, baseURL, browserName }) => {
     const { folder } = await capture();
     try {
       const me = await mockMe(context, signedOut(['github']));
       await openReview(page, folder);
       const record = await page.locator('#specs').textContent();
-      await context.route('**/auth/github**', route => route.fulfill({ status: 302, headers: { location: '/account' } }));
+      // The provider round trip ends on /account. WebKit cannot fulfil a route with a redirect
+      // ("Cannot fulfill with redirect status: 302" in Playwright 1.56.1), so every engine gets
+      // the same stand-in: a page that refreshes to /account at once.
+      await context.route('**/auth/github**', route => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><meta http-equiv="refresh" content="0; url=/account">' }));
       const popupPromise = page.waitForEvent('popup');
       await page.locator('[data-account-signin]').click();
       const popup = await popupPromise;
@@ -313,13 +343,13 @@ test.describe('publishing with an account', () => {
       const seen = await mockPublish(page, { owner: true });
       await page.getByRole('button', { name: 'Publish unlisted link', exact: true }).click();
       await expect(page.locator('.result-card [data-result-account]')).toBeVisible();
-      expect(seen[0].cookie).toContain('xs_session=');
+      expectSession(seen[0].headers, browserName, true);
     } finally { await rm(folder, { recursive: true, force: true }); }
   });
 });
 
 test.describe('shared page with an expiry', () => {
-  for (const owner of [true, false]) test(`as ${owner ? 'the owner' : 'a visitor'}`, async ({ page, context, request, baseURL }, testInfo) => {
+  for (const owner of [true, false]) test(`as ${owner ? 'the owner' : 'a visitor'}`, async ({ page, context, request, baseURL, browserName }, testInfo) => {
     const receipt = await createPublication();
     const json = await readFile('public/fixtures/sample-snapshot.json', 'utf8');
     expect((await request.post('/api/snapshots', { headers: publicationHeaders(receipt), data: json })).status()).toBe(201);
@@ -355,7 +385,7 @@ test.describe('shared page with an expiry', () => {
         await page.locator('[data-delete-consent]').check();
         await page.locator('.delete button').click();
         await expect(page.locator('.delete .status')).toHaveClass(/done/);
-        expect(deleteHeaders.cookie).toContain('xs_session=');
+        expectSession(deleteHeaders, browserName, true);
         expect(deleteHeaders.authorization).toBeUndefined();
       }
     } finally { await request.delete(receipt.delete_path, { headers: { authorization: 'Bearer ' + receipt.delete_token } }); }
