@@ -474,9 +474,6 @@ main.wrap > .hero {
   padding: 0;
   border: 0;
 }
-[data-stage] .block > h2:focus {
-  outline: none; /* programmatic focus after a load; the status line announces it */
-}
 
 /* ---------- 04 install ---------- */
 .install {
