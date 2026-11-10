@@ -467,6 +467,20 @@ the fixture.
   after a successful publication, an uncertain outcome, a publication
   conflict (409) and a failure to prepare the publication. After a retryable
   rejection (400, 413, 415) the button is enabled again and keeps focus.
+  The panel `h2` is `#publish-review` (`tabindex="-1"`, a destination). After
+  a successful publication the `.recovery-card` stays open, so the receipt
+  download is in view when the status says to save the link and token.
+- `.published-notice` (`landing.css`): after a reload in the tab that
+  published, the first child of `main` is a compact `--ok`-edged `--r-card`
+  notice, "Published from this tab", one hairline-separated entry per
+  publication: the link as a `.command-line` with `Copy link`, a `.fine` line
+  with the expiry (and *Kept in your account* + the account page link when it
+  was), `Copy delete token` while the token is still in this tab, and the
+  recovery page link; then `Dismiss`, which moves focus to `#share`. It reads
+  only `sessionStorage` (`xsnapshot:publications`: id, path, expiry, owner,
+  publication time; never the token) and shows an entry only while its
+  `xsnapshot:delete:<id>` token is still there, so a deletion confirmed in
+  this tab removes it.
 - `.workbench` (`workbench.css`): `--r-card` card on its own page; inside
   `.publish` it becomes a section with a top hairline. Tabs
   (`.workbench-tabs [role=tab]`) are the record's strip: 13px muted labels,
@@ -595,7 +609,11 @@ writes, in the record's file-tree type), then the title, help, two pills
 "synthetic" note. Dragging (`.hot`) → lime edge + `--accent-wash`;
 `:focus-within` → brighter edge only. After a successful import
 `.drop-status` shows a ✓ line with an `--ok` edge (polite `role=status`) and
-focus moves to the rendered record's first heading; failures do neither.
+focus moves to the rendered record's first heading; the line ends with one
+text link, "Go to the publish review ↓", that scrolls to the panel and focuses
+`#publish-review`. Failures do neither: the rejection alert in the stage is
+scrolled into view (`block: "nearest"`) without taking focus. A folder with
+no files is a rejection like any other; a cancelled dialog changes nothing.
 
 ### 6.13 Status pages (`public/404.html`, `status.css`)
 One designed, script-free document for a request outcome: the top bar, then
