@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { authConfigured, readSession, sessionClearCookie, sessionSetCookie } from '../functions/_lib/session.js';
+import { authConfigured, base64urlDecodeText, cleanLabel, readSession, readSignedCookie, sessionClearCookie, sessionSetCookie, timingSafeEqual } from '../functions/_lib/session.js';
 
 const secret = 'test-only-session-secret-0123456789abcdef';
 const env = { SESSION_SECRET: secret };
@@ -26,6 +26,36 @@ test('authConfigured requires a session secret of at least 32 characters', () =>
   assert.equal(authConfigured({ SESSION_SECRET: 'x'.repeat(31) }), false);
   assert.equal(authConfigured({}), false);
   assert.equal(authConfigured(undefined), false);
+});
+
+test('session creation rejects identity values that would reassign or corrupt a signed account', async () => {
+  const request = new Request('https://example.test/');
+  const cases = {
+    shortUserKey: { ...identity, userKey: 'a'.repeat(63) },
+    longUserKey: { ...identity, userKey: 'a'.repeat(65) },
+    prototypeProvider: { ...identity, provider: '__proto__' },
+    constructorProvider: { ...identity, provider: 'constructor' },
+    emptyLabel: { ...identity, label: '' },
+    controlOnlyLabel: { ...identity, label: '\n\r\t' },
+    unknownProvider: { ...identity, provider: 'not-a-provider' },
+  };
+  for (const [name, invalid] of Object.entries(cases)) await assert.rejects(sessionSetCookie(request, env, invalid), TypeError, name);
+});
+
+test('exp is valid only in the future, including exact-second expiry', async () => {
+  const before = Math.floor(Date.now() / 1000);
+  const current = forge({ u: identity.userKey, p: 'github', n: '@octo', exp: before });
+  assert.equal(await readSession(request('https://example.test/', `__Host-xs_session=${current}`), env), null);
+});
+
+test('signed payload shape, key exactness and decoder grammar reject invalid encodings', async () => {
+  assert.equal(await readSession(request('https://example.test/', `__Host-xs_session=${forge(null, { raw: 'WzEsMiwz' })}`), env), null);
+  assert.equal(await readSession(request('https://example.test/', `__Host-xs_session=${forge({ u: 'a'.repeat(63), p: 'github', n: '@octo', exp: now() + 60 })}`), env), null);
+  assert.equal(await readSignedCookie(request('https://example.test/', `__Host-xs_session=${forge(null, { raw: 'WzEsMiwz' })}`), env, 'xs_session'), null);
+  const parts = forge({ u: identity.userKey, p: 'github', n: '@octo', exp: now() + 60 }).split('.');
+  assert.equal(await readSession(request('https://example.test/', `__Host-xs_session=v1.${parts[1]}.A`), env), null);
+  assert.throws(() => base64urlDecodeText('A%41'), /malformed base64url/);
+  assert.equal(base64urlDecodeText('eyJvayI6dHJ1ZX0'), '{"ok":true}');
 });
 
 test('https session cookie round-trips with __Host- name and secure attributes', async () => {
@@ -109,6 +139,40 @@ test('tampered, expired, mis-signed, malformed or oversized cookies yield no ses
   assert.equal(await readSession(request('https://example.test/'), env), null, 'no cookie header');
   assert.equal(await readSession(request('https://example.test/', '%%%; ;=;__Host-xs_session'), env), null, 'garbage header');
   assert.equal(await readSession(undefined, env), null, 'no request');
+});
+
+test('cookie values up to the 4096 limit are accepted; 4097 rejected before parsing', async () => {
+  const valid = { u: identity.userKey, p: 'github', n: '@octo', exp: now() + 60 };
+  let largest;
+  for (let padding = 2890; padding < 2920; padding += 1) {
+    const candidate = forge({ ...valid, pad: 'x'.repeat(padding) });
+    if (candidate.length <= 4096 && candidate.length > (largest?.length || 0)) largest = candidate;
+  }
+  assert.equal(largest?.length, 4095, 'largest representable length at the limit');
+  assert.deepEqual(await readSession(request('https://example.test/', `__Host-xs_session=${largest}`), env), identity);
+  assert.equal(await readSession(request('https://example.test/', `__Host-xs_session=${largest}xA`), env), null);
+  const cookie = split(await sessionSetCookie(new Request('https://example.test/'), env, { ...identity, label: '😀'.repeat(64) }));
+  assert.ok(cookie.value.length < 1024, 'maximum code-point label with multi-byte UTF-8 remains a quarter of the cookie limit');
+});
+
+test('markup, extended labels and an old signing secret behave as signed data', async () => {
+  const markup = '<img src=x onerror=alert(1)>';
+  const cookie = split(await sessionSetCookie(new Request('https://example.test/'), env, { ...identity, label: markup }));
+  assert.deepEqual(await readSession(request('https://example.test/', `__Host-xs_session=${cookie.value}`), env), { ...identity, label: markup }, 'markup remains signed inert text; the separate output renderer must escape it');
+  assert.equal(cleanLabel('e\u0301'.repeat(64)), 'e\u0301'.repeat(32));
+  assert.equal(cleanLabel('e\u0301'.repeat(65)), 'e\u0301'.repeat(32));
+  assert.equal(cleanLabel('😀'.repeat(65)), '😀'.repeat(64));
+  assert.equal(await readSession(request('https://example.test/', `__Host-xs_session=${forge({ u: identity.userKey, p: 'github', n: '@octo', exp: now() + 60 }, { key: 'older-test-secret-0123456789abcdef' })}`), env), null);
+});
+
+test('HMAC comparison accepts identical values and rejects changed or malformed inputs', () => {
+  const a = 'A'.repeat(43), b = 'B'.repeat(43);
+  assert.equal(timingSafeEqual(a, a), true);
+  assert.equal(timingSafeEqual(a, b), false);
+  assert.equal(timingSafeEqual('', ''), true);
+  assert.equal(timingSafeEqual('', 'A'), false);
+  assert.equal(timingSafeEqual(null, ''), false);
+  assert.equal(timingSafeEqual({}, {}), false);
 });
 
 test('labels are stripped of control characters and capped at 64 characters', async () => {

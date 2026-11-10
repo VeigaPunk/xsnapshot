@@ -33,11 +33,14 @@ export async function startFakeOAuth({
       const query = url.searchParams;
       let target;
       try { target = new URL(query.get('redirect_uri')); } catch { return send(400, { error: 'invalid_request' }); }
+      if (target.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(target.hostname)) return send(400, { error: 'invalid_request' });
       if (query.get('response_type') !== 'code' || query.get('client_id') !== clientId || !query.get('state')
           || query.get('code_challenge_method') !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(query.get('code_challenge') || '')) {
         return send(400, { error: 'invalid_request' });
       }
       target.searchParams.set('state', query.get('state'));
+      target.searchParams.delete('error');
+      target.searchParams.delete('error_description');
       if (deny) {
         target.searchParams.set('error', 'access_denied');
         target.searchParams.set('error_description', 'fake provider says the user refused');

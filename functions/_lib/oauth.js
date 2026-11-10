@@ -50,7 +50,8 @@ const PROVIDERS = {
         accept: "application/vnd.github+json",
         "user-agent": "xsnapshot.app",
       });
-      return { subject: stableId(user.id), label: typeof user.login === "string" && user.login ? `@${user.login}` : "" };
+      const login = cleanLabel(user.login);
+      return { subject: stableId(user.id), label: login ? `@${login}` : "" };
     },
   },
   x: {
@@ -66,7 +67,8 @@ const PROVIDERS = {
     async identity(settings, token) {
       const body = await userInfo("https://api.x.com/2/users/me", token);
       const data = isObject(body.data) ? body.data : {};
-      return { subject: stableId(data.id), label: typeof data.username === "string" && data.username ? `@${data.username}` : "" };
+      const username = cleanLabel(data.username);
+      return { subject: stableId(data.id), label: username ? `@${username}` : "" };
     },
   },
   kimi: {
@@ -123,6 +125,8 @@ export async function startSignIn(request, env, provider) {
   query.set("code_challenge", await challengeFor(verifier));
   query.set("code_challenge_method", "S256");
   if (settings.scope) query.set("scope", settings.scope);
+  // RFC 3986 query separators use %20; URLSearchParams emits form-style '+' instead.
+  target.search = target.search.replace(/\+/g, "%20");
   return redirect(target.href, [flow]);
 }
 
@@ -183,20 +187,40 @@ async function googleIdentity(settings, token) {
   if (typeof token.id_token !== "string") throw new ProviderFailure();
   const parts = token.id_token.split(".");
   if (parts.length !== 3) throw new ProviderFailure();
+  const header = JSON.parse(base64urlDecodeText(parts[0]));
+  if (!isObject(header) || header.alg !== "RS256") throw new ProviderFailure();
   const claims = JSON.parse(base64urlDecodeText(parts[1]));
   if (!isObject(claims) || !GOOGLE_ISSUERS.includes(claims.iss)) throw new ProviderFailure();
   const audience = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-  if (!audience.includes(settings.clientId)) throw new ProviderFailure();
+  if (audience.length !== 1 || audience[0] !== settings.clientId) throw new ProviderFailure();
+  if (claims.azp !== undefined && claims.azp !== settings.clientId) throw new ProviderFailure();
   if (typeof claims.exp !== "number" || claims.exp <= Date.now() / 1000) throw new ProviderFailure();
-  return { subject: stableId(claims.sub), label: typeof claims.email === "string" ? claims.email : "" };
+  // OIDC Core 3.1.3.7(6): the direct TLS token response authenticates Google; do not forward this token elsewhere.
+  return { subject: stableId(claims.sub), label: claims.email_verified === true && typeof claims.email === "string" ? claims.email : "" };
 }
 
 /** Any non-success, redirect, oversized or non-object JSON answer is a failure. */
 async function providerJson(url, init) {
   const response = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS) });
   if (!response.ok) throw new ProviderFailure();
-  const text = await response.text();
-  if (text.length > MAX_PROVIDER_BODY) throw new ProviderFailure();
+  const declared = Number(response.headers.get("content-length"));
+  if (declared > MAX_PROVIDER_BODY) {
+    await response.body?.cancel();
+    throw new ProviderFailure();
+  }
+  if (!response.body) throw new ProviderFailure();
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let length = 0, text = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    length += value.byteLength;
+    if (length > MAX_PROVIDER_BODY) { await reader.cancel(); throw new ProviderFailure(); }
+    // Decode only after the byte limit has been checked for this chunk.
+    text += decoder.decode(value, { stream: true });
+  }
+  text += decoder.decode();
   const body = JSON.parse(text);
   if (!isObject(body) || Object.hasOwn(body, "error")) throw new ProviderFailure();
   return body;
