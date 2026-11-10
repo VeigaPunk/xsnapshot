@@ -101,7 +101,7 @@ blocked('unit-shaped string in a services array', services({ extra: ['secret@100
 blocked('unit-shaped object key under services', services({ 'secret@1000.service': 'x' }), 'email');
 
 // IPv4 near-misses.
-for (const address of ['10.1.2.3', '172.16.5.4', '172.31.255.1', '192.168.0.1', '169.254.1.1', '100.64.0.1', '224.0.0.251', '8.8.8.8', '128.0.0.1', '126.255.255.255', '0.0.0.1', '127.000.000.001', '127.0.0.01']) {
+for (const address of ['10.1.2.3', '172.16.5.4', '172.31.255.1', '192.168.0.1', '169.254.1.1', '100.64.0.1', '224.0.0.251', '8.8.8.8', '128.0.0.1', '126.255.255.255', '0.0.0.1', '0.255.255.255', '127.000.000.001', '127.0.0.01']) {
   blocked(`ipv4 ${address} in services`, services({ user_running: `  x.service loaded active running http://${address}:7456` }), 'ipv4');
 }
 blocked('routable address next to loopback', services({ user_running: `${loopbackLine} 192.168.1.10` }), 'ipv4');
