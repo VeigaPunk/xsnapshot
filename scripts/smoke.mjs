@@ -166,12 +166,16 @@ check("publish returns id and token", published.response.status === 201
   && typeof published.json.delete_token === "string"
   && published.json.delete_token.length >= 40
   && published.json.path === `/s/${published.json.id}`);
+check("publish returns a 30-day expiry", typeof published.json.expires_at === "string"
+  && new Date(published.json.expires_at).getTime() - Date.now() >= 29 * 24 * 60 * 60 * 1000
+  && new Date(published.json.expires_at).getTime() - Date.now() <= 30 * 24 * 60 * 60 * 1000);
 
 const id = published.json.id;
 const token = published.json.delete_token;
 const stored = await request(`/api/snapshots/${id}`);
 check("stored bytes match the upload", stored.response.status === 200 && stored.text === fixtureText);
 check("stored response is unlisted", (stored.response.headers.get("x-robots-tag") || "").includes("noindex"));
+check("raw JSON returns its expiry", stored.response.headers.get("x-snapshot-expires") === published.json.expires_at);
 
 const page = await request(`/s/${id}`);
 check("viewer contains the snapshot", page.response.status === 200
@@ -180,6 +184,8 @@ check("viewer contains the snapshot", page.response.status === 200
   && page.text.includes("xsnapshot/v1")
   && page.text.includes('id="xsnapshot-data"'));
 check("delete token is not in the page", !page.text.includes(token));
+check("shared page exposes its expiry", page.response.headers.get("x-snapshot-expires") === published.json.expires_at
+  && page.text.includes(`id="xsnapshot-app" data-expires="${published.json.expires_at}"`));
 
 const hostile = JSON.parse(fixtureText);
 hostile.notes = ["</script><b>owned</b>"];

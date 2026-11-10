@@ -70,5 +70,5 @@ test('comparison parsing rejects duplicate keys, invalid schema and oversized fi
  assert.throws(()=>parseComparisonText(JSON.stringify({...fixture,schema:'other'})));
  assert.throws(()=>parseComparisonText(' '.repeat(MAX_COMPARISON_BYTES+1)));
  const source=JSON.stringify(fixture).replace('"schema":','"schema":"xsnapshot/v1","sch\\u0065ma":');
- assert.throws(()=>parseComparisonText(source),/duplicate_key/);
+ assert.throws(()=>parseComparisonText(source),error=>error.code==='duplicate_key');
 });

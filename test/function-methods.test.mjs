@@ -109,8 +109,8 @@ test('registered collection and item errors remain specific beside the API catch
 test('share HEAD reads only metadata and equals GET status and headers', async () => {
   for (const [name, found, idValue, accept, expectedHeadCalls] of [
     ['found', true, id, 'text/html', 1],
-    ['missing-html', false, id, 'text/html', 1],
-    ['missing-plain', false, id, 'application/json', 1],
+    ['missing-html', false, id, 'text/html', 2],
+    ['missing-plain', false, id, 'application/json', 2],
     ['invalid-html', false, 'not-an-id', 'text/html', 0],
     ['invalid-plain', false, 'not-an-id', 'application/json', 0],
   ]) {
@@ -118,7 +118,7 @@ test('share HEAD reads only metadata and equals GET status and headers', async (
     const context = { env, params: { id: idValue } };
     const get = await share.onRequestGet({ ...context, request: request('GET', accept) });
     const head = await share.onRequestHead({ ...context, request: request('HEAD', accept) });
-    assert.equal(calls.get, idValue === id ? 1 : 0, name);
+    assert.equal(calls.get, idValue === id ? (found ? 1 : 2) : 0, name);
     assert.equal(calls.bytes, found ? 42 : 0, name);
     assert.equal(calls.assets, accept === 'text/html' ? 1 : 0, name);
     assert.equal(head.status, get.status, name);

@@ -17,9 +17,9 @@ p { margin: 0; }
 .brand-cursor { display: inline-block; width: 16px; height: 32px; margin-left: 8px; background: var(--accent); }
 .card-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; flex: 1; }
 .intro { display: flex; flex-direction: column; align-items: flex-start; }
-.eyebrow { display: flex; align-items: center; gap: 10px; margin-bottom: 40px; color: var(--muted-raised); font-size: 22px; line-height: 30px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+.eyebrow { display: flex; align-items: center; gap: 10px; margin-bottom: 30px; color: var(--muted-raised); font-size: 22px; line-height: 30px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
 .signal { flex: none; width: 12px; height: 12px; background: var(--accent); }
-h1 { width: 100%; margin: 0; font-size: 68px; line-height: 1.04; font-weight: 700; letter-spacing: -0.05em; word-spacing: -0.4em; }
+h1 { width: 100%; margin: 0; font-size: 60px; line-height: 1.04; font-weight: 700; letter-spacing: -0.05em; word-spacing: -0.4em; }
 h1 em { color: var(--accent); font-weight: 400; }
 .tuck { margin-left: -0.2em; }
 .lede { margin-top: 24px; color: var(--muted-raised); font-size: 32px; line-height: 44px; text-wrap: pretty; }

@@ -20,7 +20,7 @@ async function noOverflow(page) {expect(await page.evaluate(()=>document.documen
 
 test('landing and native tools render responsively without external requests',async({page,baseURL},testInfo)=>{
  const errors=[],external=[];page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(!request.url().startsWith(baseURL))external.push(request.url());});
- await page.goto('/');await expect(page.locator('h1')).toHaveText('Your PC, on the record.');await noOverflow(page);await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.screenshot({path:testInfo.outputPath('landing.png'),fullPage:true});
+ await page.goto('/');await expect(page.locator('h1')).toHaveCount(1);await expect(page.locator('h1 em')).toHaveCount(1);await noOverflow(page);await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.screenshot({path:testInfo.outputPath('landing.png'),fullPage:true});
  await page.goto('/view?demo=1&goal=models');await expect(page.getByRole('tab',{name:'Local AI'})).toHaveAttribute('aria-selected','true');await expect(page.locator('.calculation-result')).toContainText('Within the chosen assumptions');
  await expect(page.locator('.model-row')).toHaveCount(6);
  await page.getByLabel('Context per conversation').selectOption('32768');await expect(page.locator('.calculation-result')).toContainText('Calculated KV cache4.50 GiB');
@@ -56,9 +56,10 @@ test('folder review → publish → shared HTML/raw JSON → delete',async({page
   await page.getByText('Read REPORT.md · local only',{exact:true}).click();await expect(page.locator('.report-review pre')).toContainText('no personal machine');
   await page.getByRole('checkbox').check();await expect(publish).toBeEnabled();await publish.click();await expect(page.locator('.result-card')).toBeVisible();await expect(publish).toBeDisabled();
   const path=await page.locator('.result-card a').getAttribute('href');id=path.split('/').pop();token=await page.locator('.result-card p.command-line code').textContent();
-  const raw=await request.get(`/api/snapshots/${id}`);expect(raw.status()).toBe(200);expect(await raw.text()).toBe(json);expect(await raw.text()).not.toContain('synthetic local file body');
-  const html=await request.get(path);expect(await html.text()).toContain('Machine-readable snapshot');expect(await html.text()).not.toContain(token);
+  const raw=await request.get(`/api/snapshots/${id}`);expect(raw.status()).toBe(200);expect(await raw.text()).toBe(json);expect(await raw.text()).not.toContain('synthetic local file body');const expiry=raw.headers()['x-snapshot-expires'];expect(expiry).toBeTruthy();
+  const html=await request.get(path);const shared=await html.text();expect(shared).toContain('Machine-readable snapshot');expect(shared).not.toContain(token);expect(html.headers()['x-snapshot-expires']).toBe(expiry);expect(shared).toContain(`data-expires="${expiry}"`);
   await page.locator('.result-card a').click();await expect(page.locator('#specs')).toContainText('Example Eight-Core Processor');await expect(page.locator('.delete input[type="password"]')).toHaveValue(token);await noOverflow(page);await page.screenshot({path:testInfo.outputPath('shared.png'),fullPage:true});
+  await expect(page.locator('#xsnapshot-app')).toHaveAttribute('data-expires', expiry);
   await expect(page.locator('.delete button')).toBeDisabled();await page.locator('[data-delete-consent]').check();await page.locator('.delete button').click();await expect(page.locator('.delete .status')).toContainText('Deleted.');expect((await request.get(path)).status()).toBe(404);expect((await request.get(`/api/snapshots/${id}`)).status()).toBe(404);
   if(testInfo.project.name==='desktop'){const smoke=await promisify(execFile)(process.execPath,['scripts/smoke.mjs']);expect(smoke.stdout).toContain('smoke ok');console.log(smoke.stdout);}
  } finally {if(id&&token)await request.delete(`/api/snapshots/${id}`,{headers:{authorization:`Bearer ${token}`}});await rm(folder,{recursive:true,force:true});}

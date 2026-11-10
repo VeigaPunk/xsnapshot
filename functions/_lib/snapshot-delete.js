@@ -1,6 +1,6 @@
 import { isSnapshotId } from "../../public/assets/schema.js";
 import { json, readDeleteToken, requireBucket, requireMutationOrigin, storageResponse } from "./http.js";
-import { metadataHash, objectKey, tokenMatches } from "./store.js";
+import { findSnapshot, metadataHash, removeSnapshot, tokenMatches } from "./store.js";
 
 export async function deleteSnapshot(context, id) {
   const origin = requireMutationOrigin(context.request);
@@ -10,11 +10,11 @@ export async function deleteSnapshot(context, id) {
   if (!isSnapshotId(id)) return json({ error: "not_found", message: "Snapshot not found." }, 404);
 
   return storageResponse(async () => {
-    const object = await context.env.SNAPSHOTS.head(objectKey(id));
-    if (!object) return json({ error: "not_found", message: "Snapshot not found." }, 404);
+    const found = await findSnapshot(context.env.SNAPSHOTS, id, { head: true });
+    if (!found) return json({ error: "not_found", message: "Snapshot not found." }, 404);
 
     const token = readDeleteToken(context.request);
-    const matches = await tokenMatches(metadataHash(object), token);
+    const matches = await tokenMatches(metadataHash(found.object), token);
     if (!matches) {
       return json({
         error: "unauthorized",
@@ -22,7 +22,7 @@ export async function deleteSnapshot(context, id) {
       }, 401);
     }
 
-    await context.env.SNAPSHOTS.delete(objectKey(id));
+    await removeSnapshot(context.env.SNAPSHOTS, id);
     return json({ deleted: true, id });
   }, {deleting: true});
 }
