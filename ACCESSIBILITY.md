@@ -101,7 +101,7 @@ other browsers or the states it did not open.
 
 ## Accounts and readable links (2026-11-10)
 
-- The home top bar's secondary destinations are `Install`, `Sample ↗` and
+- The home top bar's secondary destinations are `Install`, `Example ↗` and
   `Account`, rather than `Uses`. At the small top-bar breakpoint these hide
   without removing the publish action, Account stays in the footer, and the
   body still exposes installation and the sample.

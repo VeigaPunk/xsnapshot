@@ -283,9 +283,10 @@ function publishPanel(imported, turn, isSample = false) {
       anonymous.checked = choice === "anonymous";
       const who = me.label || `${providerName(me.provider)} account`;
       const accountText = [`Keep it in your account, signed in as ${who} (${providerName(me.provider)}). It stays up ${OWNED_DAYS} days and is listed on your account page.`];
+      if (me.username) accountText.push(` It will also be at ${location.host}/${me.username}/latest, open to anyone who knows the name.`);
       if (isFull(me)) {
         const oldest = oldestSnapshot(me);
-        accountText.push(` Your account already holds ${me.limit}, so publishing this one deletes the oldest: ${oldest?.host || "host not recorded"}, published ${oldest?.publishedAt || ""}.`);
+        if (oldest) accountText.push(` Your account already holds ${me.limit}, so publishing this one deletes the oldest: ${oldest.host || "host not recorded"}, published ${oldest.publishedAt || ""}.`);
       }
       const accountLabel = el("label", { class: "check" }, [account, ...accountText]);
       const anonymousLabel = el("label", { class: "check" }, [anonymous, `Publish without the account. The link lasts ${ANONYMOUS_DAYS} days and is not listed.`]);
@@ -457,6 +458,16 @@ function published(body, outcome, { keep, me }) {
   const copyLink = smallButton("Copy link", url);
   const copyToken = smallButton("Copy delete token", body.delete_token);
   const copyCurl = smallButton("Copy delete command", curl);
+  // Kept in an account with a username: its newest-snapshot address comes first.
+  if (outcome.owner && me?.username) {
+    const path = `/${me.username}/latest`;
+    const address = new URL(path, location.origin).href;
+    wrap.append(
+      el("p", {}, ["Your address"]),
+      el("p", { class: "command-line", "data-result-address": "" }, [el("a", { href: path }, [address]), smallButton("Copy address", address)]),
+      el("p", { class: "muted" }, ["Anyone who knows the name can open it. It shows your newest kept snapshot, so it moves on when you publish again."]),
+    );
+  }
   wrap.append(
     el("p", {}, ["Unlisted link"]),
     el("p", { class: "command-line" }, [link, copyLink]),

@@ -81,9 +81,14 @@ Security Policy, Referrer-Policy or the other policies above:
 Both use `v1.<base64url(JSON)>.<base64url(HMAC-SHA256 over "v1." + payload)>`.
 Auth and account endpoints use `Cache-Control: no-store` and
 `X-Robots-Tag: noindex, nofollow`. Shared HTML and Markdown remain
-`private, no-store` and noindex. `noindex` is not access control: an unlisted
-snapshot remains fetchable by any client with its link; `robots.txt` no longer
-disallows `/s/` or `/api/`.
+`private, no-store` and noindex, at `/s/<id>` and at the username addresses
+(`/<name>`, `/<name>/latest`, `/<name>/lkg`, `/<name>/<YYYY-MM-DD>` and their
+`.md` forms) alike; those addresses are Function responses with the same
+security headers as `/s/<id>`, and `public/_routes.json` keeps every static
+file out of the Function, so `_headers` still applies to them unchanged.
+`noindex` is not access control: an unlisted snapshot remains fetchable by any
+client with its link, and a username address by anyone who knows or guesses
+the name; `robots.txt` no longer disallows `/s/` or `/api/`.
 
 Session cookies are stateless. Sign-out clears the cookie in the requesting
 browser and is restricted by the same-origin rule below. A copied cookie keeps
@@ -94,7 +99,8 @@ existing session and flow signatures. No server-side session index exists.
 
 A present foreign `Origin` is refused on mutations. Session-authorised changes
 also require an explicitly same-origin `Origin`, not merely the cookie:
-`POST /auth/logout`, `DELETE /api/me`, and owner-session deletion at
+`POST /auth/logout`, `DELETE /api/me`, `PUT`/`DELETE /api/me/username`,
+`PUT /api/me/pins`, and owner-session deletion at
 `DELETE /api/snapshots/:id` or `DELETE /s/:id`. A missing `Origin` is allowed
 only for token-authorised deletion or a non-session/anonymous publication.
 The publish gate itself is unchanged for both destinations.
@@ -105,11 +111,11 @@ Browser credential choices are explicit:
 |---|---|
 | Home `POST /api/snapshots` | `same-origin` only when signed in and the explicit account destination is selected; otherwise `omit` |
 | `GET /api/me` checks | `same-origin` |
-| Account owner deletion, account deletion and sign-out | `same-origin` |
+| Account owner deletion, account deletion, sign-out, username and pointer changes | `same-origin` |
 | Viewer owner-session deletion | `same-origin`, after the own list contains the id |
 | Viewer or recovery deletion using the Bearer delete token | `omit` |
 
-Account labels and snapshot display values are inserted as text, not HTML.
+Account labels, usernames and snapshot display values are inserted as text, not HTML.
 
 ### Tab storage
 
@@ -123,3 +129,6 @@ snapshot; it is not a session credential. The separate
 body. The reload notice uses it only while corresponding tab token exists.
 Account-page deletion forgets the tab token for the affected ids; sign-out does
 not delete local recovery tokens.
+The account page remembers "Skip for now" on the username block as
+`xsnapshot:username-skipped` in `localStorage`; it holds no name or account
+data.

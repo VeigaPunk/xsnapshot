@@ -32,7 +32,7 @@
     <a class="brand" href="/" aria-label="xsnapshot home" translate="no"><b>x</b>snapshot<i class="brand-cursor" aria-hidden="true"></i></a>
     <nav aria-label="Main navigation">
       <a href="#install">Install</a>
-      <a href="/view?demo=1">Sample <span aria-hidden="true">↗</span></a>
+      <a href="/veigapunk/2026-11-10">Example <span aria-hidden="true">↗</span></a>
       <a href="/account">Account</a>
       <a class="button" href="#share">Open a snapshot</a>
     </nav>
@@ -46,43 +46,43 @@
         <p class="lede">One command records your PC in a dated snapshot. Nothing uploads until you publish. Then any assistant can read it from one link.</p>
         <div class="hero-actions">
           <a class="button" href="#share">Open a snapshot <span aria-hidden="true">↓</span></a>
-          <a class="text-link" href="/view?demo=1">Explore the sample <span aria-hidden="true">↗</span></a>
+          <a class="text-link" href="/veigapunk/2026-11-10">A real snapshot <span aria-hidden="true">↗</span></a>
         </div>
       </div>
 
       <figure class="record" aria-labelledby="record-caption">
         <div class="record-bar">
-          <span class="record-path" translate="no">snapshots/2026-11-05/</span>
-          <span class="pill">Synthetic sample</span>
+          <span class="record-path" translate="no">snapshots/2026-11-10/</span>
+          <span class="pill">Real machine</span>
         </div>
         <div class="record-body">
-          <p class="record-host" translate="no">checkpoint</p>
-          <p class="meta" translate="no">2026-11-05T12:00:00Z · xsnapshot/v1 · xsnapshot-pc 1.0.0</p>
+          <p class="record-host" translate="no">plazir27</p>
+          <p class="meta" translate="no">2026-11-10T09:41:56-03:00 · xsnapshot/v1 · xsnapshot-pc 1.0.0</p>
           <dl class="record-specs">
-            <div><dt>OS</dt><dd>Example Linux 1</dd></div>
-            <div><dt>Kernel</dt><dd>6.12.0-example</dd></div>
-            <div><dt>CPU</dt><dd>Example Eight-Core Processor</dd></div>
-            <div><dt>Memory</dt><dd>16.0 GiB</dd></div>
-            <div><dt>GPU</dt><dd>Example GPU</dd></div>
+            <div><dt>OS</dt><dd>Arch Linux</dd></div>
+            <div><dt>Kernel</dt><dd>7.2.11-arch1-1</dd></div>
+            <div><dt>CPU</dt><dd>AMD Ryzen 9 9950X 16-Core Processor</dd></div>
+            <div><dt>Memory</dt><dd>30.3 GiB</dd></div>
+            <div><dt>GPU</dt><dd>NVIDIA GeForce RTX 5070</dd></div>
           </dl>
           <dl class="record-counts">
-            <div><dt>Packages</dt><dd>6</dd></div>
-            <div><dt>Configs</dt><dd>3</dd></div>
-            <div><dt>Redactions</dt><dd>4</dd></div>
+            <div><dt>Packages</dt><dd>1537</dd></div>
+            <div><dt>Configs</dt><dd>674</dd></div>
+            <div><dt>Redactions</dt><dd>259</dd></div>
           </dl>
           <div class="record-files">
             <p class="kicker">Folder · sealed by ARTIFACTS.sha256</p>
             <ul class="file-list" translate="no">
               <li class="is-shared"><code>snapshot.json</code><span class="file-hash">JSON</span><span class="file-scope">Publishable</span></li>
-              <li><code>REPORT.md</code><span class="file-hash">52dede9e</span><span class="file-scope">Local</span></li>
+              <li><code>REPORT.md</code><span class="file-hash">05eb0e57</span><span class="file-scope">Local</span></li>
               <li><code>ARTIFACTS.sha256</code><span class="file-hash">seal</span><span class="file-scope">Local</span></li>
-              <li><code>applied/.bashrc</code><span class="file-hash">65fb7a4b</span><span class="file-scope">Local</span></li>
-              <li><code>etc/hosts</code><span class="file-hash">e2049cf6</span><span class="file-scope">Local</span></li>
-              <li><code>etc/os-release</code><span class="file-hash">269c6090</span><span class="file-scope">Local</span></li>
+              <li><code>applied/.bashrc</code><span class="file-hash">ce445c23</span><span class="file-scope">Local</span></li>
+              <li><code>etc/hosts</code><span class="file-hash">74179b40</span><span class="file-scope">Local</span></li>
+              <li><code>etc/os-release</code><span class="file-hash">71ff7a6e</span><span class="file-scope">Local</span></li>
             </ul>
           </div>
         </div>
-        <figcaption id="record-caption">Synthetic sample from <code>fixtures/sample-snapshot.json</code>. Not a real machine.</figcaption>
+        <figcaption id="record-caption">A real machine, captured 2026-11-10.</figcaption>
       </figure>
 
       <div class="hero-install">
@@ -143,7 +143,7 @@ I just reinstalled. Help me set this PC up like it was here.</pre>
           <li><a href="/view?demo=1&amp;goal=rebuild">Rebuild&nbsp;checklist&nbsp;<span aria-hidden="true">↗</span></a><p>Your inventory as a reinstall plan.</p></li>
           <li><a href="/view?demo=1&amp;goal=gaming">Games and frame&nbsp;times&nbsp;<span aria-hidden="true">↗</span></a><p>Requirements, and FPS from your own CSV.</p></li>
         </ul>
-        <p class="context-note">Estimates are not guarantees. Each tool says what still needs checking.</p>
+        <p class="context-note">Estimates, not guarantees.</p>
       </div>
     </section>
 
@@ -165,10 +165,10 @@ I just reinstalled. Help me set this PC up like it was here.</pre>
         <article class="is-shared">
           <p class="kicker">Only if you publish</p>
           <h3>The snapshot JSON</h3>
-          <p>Hardware, system, packages, services, desktop and a map of your config files: paths, sizes and hashes, not contents.</p>
+          <p>Hardware, packages, services; config hashes, not contents.</p>
           <ul class="ledger-files ledger-terms">
             <li><strong>30 days</strong><small>Without an account. Then it stops working.</small></li>
-            <li><strong>180 days</strong><small>Signed in. Your account lists the last 10; the 11th replaces the oldest.</small></li>
+            <li><strong>180 days</strong><small>Signed in; last 10 listed, the 11th replaces the oldest. A username adds <code>/&lt;name&gt;/latest</code>, public to anyone who knows it.</small></li>
           </ul>
           <p class="ledger-warning">Unlisted is not private: anyone with the link can read it. Your delete token removes it sooner.</p>
         </article>
@@ -229,7 +229,7 @@ I just reinstalled. Help me set this PC up like it was here.</pre>
         <p>Paste one link instead of auditing your PC again.</p>
       </div>
       <div>
-        <nav aria-label="Footer"><a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source <span aria-hidden="true">↗</span></a><a href="/view?demo=1">Explore the sample</a><a href="#install">Install the collector</a><a href="/recover">Recover a publication</a><a href="/account">Account</a></nav>
+        <nav aria-label="Footer"><a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source <span aria-hidden="true">↗</span></a><a href="/veigapunk/2026-11-10">Explore a real snapshot</a><a href="#install">Install the collector</a><a href="/recover">Recover a publication</a><a href="/account">Account</a></nav>
         <p>Schema <code>xsnapshot/v1</code> · No account needed · No external fonts or analytics</p>
       </div>
     </div>

@@ -3,6 +3,8 @@ import { enabledProviders } from "../_lib/oauth.js";
 import { readSession, sessionClearCookie } from "../_lib/session.js";
 import { findSnapshot, removeSnapshot, RETENTION_DAYS, HISTORY_LIMIT } from "../_lib/store.js";
 import { deleteUserRecord, readUserRecord } from "../_lib/users.js";
+import { heldUsername, releaseAllUsernames } from "../_lib/usernames.js";
+import { captureDay } from "../../public/assets/username.js";
 
 function failed() {
   return json({ error: "storage_unavailable", message: "Account storage is temporarily unavailable. Please try again." }, 503, { "retry-after": "30" });
@@ -15,6 +17,7 @@ export async function onRequestGet(context) {
   if (missing) return missing;
   try {
     const current = await readUserRecord(context.env.SNAPSHOTS, session.userKey);
+    const username = await heldUsername(context.env.SNAPSHOTS, session.userKey, current?.record);
     return json({
       signed_in: true,
       provider: session.provider,
@@ -22,7 +25,9 @@ export async function onRequestGet(context) {
       limit: HISTORY_LIMIT,
       retention_days: RETENTION_DAYS.owned,
       providers: enabledProviders(context.env),
-      snapshots: (current?.record.snapshots || []).map(entry => ({ ...entry, path: `/s/${entry.id}` })),
+      username,
+      pins: current?.record.pins || { lkg: null, front: null },
+      snapshots: (current?.record.snapshots || []).map(entry => ({ ...entry, path: `/s/${entry.id}`, capture_date: captureDay(entry) || null })),
     });
   } catch { return failed(); }
 }
@@ -38,7 +43,11 @@ export async function onRequestDelete(context) {
 
   try {
     const current = await readUserRecord(context.env.SNAPSHOTS, session.userKey);
-    if (!current) return json({ deleted: true, snapshots: 0 }, 200, clearedHeaders(context.request));
+    if (!current) {
+      // No record, but a claim may still be held (an interrupted claim): free it.
+      await releaseAllUsernames(context.env.SNAPSHOTS, session.userKey);
+      return json({ deleted: true, snapshots: 0 }, 200, clearedHeaders(context.request));
+    }
     const entries = current.record.snapshots || [];
     for (const entry of entries) {
       const found = await findSnapshot(context.env.SNAPSHOTS, entry.id, { head: true });
@@ -53,6 +62,9 @@ export async function onRequestDelete(context) {
       cleared = await deleteUserRecord(context.env.SNAPSHOTS, session.userKey, { etag: current.etag });
     }
     if (!cleared) return failed();
+    // The record is gone, so every address already answers 404; free every name too.
+    // Best-effort: a name left held stays this identity's to claim and release again.
+    try { await releaseAllUsernames(context.env.SNAPSHOTS, session.userKey); } catch { /* see above */ }
     return json({ deleted: true, snapshots: entries.length }, 200, clearedHeaders(context.request));
   } catch { return failed(); }
 }

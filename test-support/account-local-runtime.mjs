@@ -46,17 +46,19 @@ function redact(text, secrets) {
   return output;
 }
 
-/** Starts the fake provider and the isolated local runtime. */
+/** Starts the fake provider and the isolated local runtime. `user` is the
+ * synthetic identity the fake provider reports (its `name` becomes the label). */
 export async function startAccountLocalRuntime({
   port = ACCOUNT_RUNTIME_PORT,
   providerPort = 0,
   scratchDir = ACCOUNT_SCRATCH_DIR,
+  user = FAKE_PROVIDER_USER,
 } = {}) {
   await mkdir(scratchDir, { recursive: true });
   const persistTo = await mkdtemp(join(scratchDir, 'e2e-r2-'));
   await mkdir(join(persistTo, 'logs'), { recursive: true });
 
-  const provider = await startFakeOAuth({ port: providerPort, user: FAKE_PROVIDER_USER });
+  const provider = await startFakeOAuth({ port: providerPort, user });
 
   const bindings = {
     SESSION_SECRET: FAKE_SESSION_SECRET,
@@ -125,7 +127,7 @@ export async function startAccountLocalRuntime({
 
   return {
     base,
-    provider: { origin: provider.origin, user: FAKE_PROVIDER_USER },
+    provider: { origin: provider.origin, user },
     persistTo,
     close,
   };

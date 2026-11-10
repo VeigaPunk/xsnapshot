@@ -1,7 +1,8 @@
 import {
   ANONYMOUS_DAYS, HISTORY_LIMIT, OWNED_DAYS,
-  announceAccountChange, fetchMe, oldestSnapshot, providerName,
+  announceAccountChange, datedAddresses, fetchMe, oldestSnapshot, providerName, servedBy,
 } from './account-state.js';
+import { checkUsername, suggestUsername } from './username.js';
 
 const AUTH_NOTICES = {
   unavailable: 'That sign-in option is not available on this site.',
@@ -13,6 +14,18 @@ const DELETE_UNCONFIRMED = 'The deletion could not be confirmed. The snapshot is
 const DELETE_REFUSED = 'Your session did not allow this. Nothing was deleted. Sign in again, or use the snapshot’s delete token on its page.';
 const ERASE_UNCONFIRMED = 'The account could not be confirmed deleted. Reload this page to see what is still listed.';
 const REQUEST = { cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', credentials: 'same-origin' };
+const USERNAME_ERRORS = {
+  invalid_username: 'Use 2 to 30 lower-case letters, digits and single hyphens, starting and ending with a letter or digit.',
+  reserved_username: 'That name is reserved for the site. Choose another.',
+  username_taken: 'That name is already taken. Choose another.',
+};
+/** Skipping the first-run block is remembered in this browser; the form stays on the page. */
+const SKIP_KEY = 'xsnapshot:username-skipped';
+let skippedThisView = false;
+function skippedUsername() {
+  if (skippedThisView) return true;
+  try { return localStorage.getItem(SKIP_KEY) === '1'; } catch { return false; }
+}
 /** A snapshot deleted here must not keep its delete token, or the home page would still offer its link after a reload. */
 function forgetToken(id) {
   try { sessionStorage.removeItem('xsnapshot:delete:' + id); } catch { /* storage unavailable */ }
@@ -27,7 +40,22 @@ export function mountAccount(root) {
   // The list and the danger card span the page, below the two-column grid.
   const sections = el('div', { class: 'account-sections' });
   root.querySelector('.account-grid').after(sections);
+  // The first-run username block sits above everything else until it is used or skipped.
+  const firstRun = el('div', { class: 'account-first-run-slot' });
+  root.querySelector('.account-grid').before(firstRun);
   let state = null, turn = 0, loading = false, known = null;
+
+  const copyButton = (href, attribute, label) => {
+    const button = el('button', { type: 'button', class: 'ghost', [attribute]: '' }, [label]);
+    button.addEventListener('click', async () => {
+      let copied = true;
+      try { await navigator.clipboard.writeText(href); } catch { copied = false; }
+      button.textContent = copied ? 'Copied' : 'Copy failed';
+      copyStatus.textContent = copied ? `Link copied: ${href}` : `The link could not be copied: ${href}`;
+      setTimeout(() => { button.textContent = label; }, 1200);
+    });
+    return button;
+  };
 
   // Other tabs learn about a change of the signed-in state, not about a render.
   const note = signedIn => {
@@ -69,6 +97,7 @@ export function mountAccount(root) {
     const current = ++turn;
     alertSlot.replaceChildren();
     sections.replaceChildren();
+    firstRun.replaceChildren();
     view.replaceChildren(checking());
     const next = await fetchMe();
     if (current !== turn) return;
@@ -105,6 +134,7 @@ export function mountAccount(root) {
       nodes.push(el('a', { class: 'text-link', href: '/#share' }, ['Open a snapshot']));
     }
     sections.replaceChildren();
+    firstRun.replaceChildren();
     view.replaceChildren(...nodes);
   }
 
@@ -148,6 +178,7 @@ export function mountAccount(root) {
 
     view.replaceChildren(who);
     sections.replaceChildren(snapshots, danger);
+    let nameSection = null;
 
     const count = () => state.snapshots.length;
     const plural = n => (n === 1 ? 'snapshot' : 'snapshots');
@@ -157,7 +188,7 @@ export function mountAccount(root) {
       usage.textContent = `${n} of ${state.limit} places used. Each stays up ${state.retentionDays} days from the day it was published.`;
       if (n >= state.limit) {
         const oldest = oldestSnapshot(state);
-        usage.append(` All ${state.limit} are used: publishing another deletes the oldest, ${oldest.host || 'host not recorded'}, published ${oldest.publishedAt}.`);
+        if (oldest) usage.append(` All ${state.limit} are used: publishing another deletes the oldest without an address pointer, ${oldest.host || 'host not recorded'}, published ${oldest.publishedAt}.`);
       }
     }
 
@@ -184,6 +215,8 @@ export function mountAccount(root) {
       updateUsage();
       if (!count()) renderList();
       setNotice(`Deleted ${item.host || 'Host not recorded'}. Its link no longer works.`);
+      for (const pointer of ['lkg', 'front']) if (state.pins[pointer] === item.id) state.pins[pointer] = null;
+      if (state.username) { renderUsername(); renderList(); }
       title.focus();
     }
 
@@ -200,7 +233,7 @@ export function mountAccount(root) {
         status,
       ]);
       const href = new URL(item.path, location.origin).href;
-      const copy = el('button', { type: 'button', class: 'ghost', 'data-account-copy': '' }, ['Copy link']);
+      const copy = copyButton(href, 'data-account-copy', 'Copy link');
       let deleting = false;
 
       const show = open => {
@@ -215,13 +248,7 @@ export function mountAccount(root) {
         event.preventDefault();
         show(false);
       });
-      copy.addEventListener('click', async () => {
-        let copied = true;
-        try { await navigator.clipboard.writeText(href); } catch { copied = false; }
-        copy.textContent = copied ? 'Copied' : 'Copy failed';
-        copyStatus.textContent = copied ? `Link copied: ${href}` : `The link could not be copied: ${href}`;
-        setTimeout(() => { copy.textContent = 'Copy link'; }, 1200);
-      });
+      const pinStatus = el('p', { class: 'status', role: 'status', tabindex: '-1', 'data-account-pin-status': '' });
       confirm.addEventListener('click', async () => {
         if (deleting) return;
         deleting = true;
@@ -242,6 +269,10 @@ export function mountAccount(root) {
         status.focus();
       });
 
+      const dated = datedAddresses(state).get(item.id);
+      const addressRow = dated
+        ? el('p', { class: 'command-line', 'data-account-dated': '' }, [el('a', { href: dated }, [new URL(dated, location.origin).href]), copyButton(new URL(dated, location.origin).href, 'data-account-address-copy', 'Copy address')])
+        : null;
       return el('li', { class: 'account-entry', 'data-account-entry': item.id }, [
         el('h3', {}, [host]),
         el('dl', { class: 'account-facts' }, [
@@ -249,14 +280,253 @@ export function mountAccount(root) {
           fact('Published', item.publishedAt || 'not recorded'),
           fact('Expires', item.expiresAt || 'not recorded'),
         ]),
+        addressRow,
         el('p', { class: 'command-line' }, [el('a', { href: item.path }, [href]), copy]),
+        state.username ? pinControls(item, pinStatus) : null,
+        pinStatus,
         openButton,
         box,
-      ]);
+      ].filter(Boolean));
     }
+
+    /** "Mark as last known good" and "Show at <host>/<name>/": toggles; pressing a set one returns it to latest. */
+    function pinControls(item, status) {
+      const controls = [
+        ['lkg', 'Mark as last known good', `/${state.username}/lkg`],
+        ['front', `Show at ${location.host}/${state.username}/`, `/${state.username}`],
+      ].map(([pointer, label]) => {
+        const pressed = state.pins[pointer] === item.id;
+        const button = el('button', { type: 'button', class: 'ghost', 'aria-pressed': String(pressed), 'data-account-pin': pointer }, [label]);
+        button.addEventListener('click', () => setPin(pointer, pressed ? null : item.id, item, status));
+        return button;
+      });
+      const pinned = ['lkg', 'front'].filter(pointer => state.pins[pointer] === item.id);
+      const note = pinned.length
+        ? el('p', { class: 'muted', 'data-account-pinned': '' }, [
+          `Served at ${pinned.map(pointer => pointer === 'lkg' ? `/${state.username}/lkg` : `/${state.username}`).join(' and ')}. `,
+          `An eleventh publication does not replace it, but it still expires on ${item.expiresAt || 'its date'}.`,
+        ])
+        : null;
+      return el('div', { class: 'account-pins' }, [el('div', { class: 'account-confirm-actions' }, controls), note].filter(Boolean));
+    }
+
+    let pinning = false;
+    async function setPin(pointer, id, item, status) {
+      if (pinning) return;
+      pinning = true;
+      clearNotice();
+      status.textContent = 'Saving…';
+      let pins = null, message = 'The choice could not be saved. Nothing changed. Try again.';
+      try {
+        const response = await fetch('/api/me/pins', { ...REQUEST, method: 'PUT', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify({ [pointer]: id }) });
+        const body = await response.json().catch(() => ({}));
+        if (response.status === 200 && body?.pins && typeof body.pins === 'object') pins = body.pins;
+        else if (response.status === 401 || response.status === 403) message = 'Your session did not allow this. Nothing changed. Sign in again.';
+        else if (response.status === 409) message = 'That snapshot is no longer in your account. Reload this page.';
+      } catch { /* A lost response is not a saved choice. */ }
+      pinning = false;
+      if (!pins) { status.textContent = message; status.focus(); return; }
+      for (const name of ['lkg', 'front']) state.pins[name] = state.snapshots.some(entry => entry.id === pins[name]) ? pins[name] : null;
+      renderUsername();
+      renderList();
+      updateUsage();
+      const address = pointer === 'lkg' ? `/${state.username}/lkg` : `/${state.username}`;
+      setNotice(id ? `${address} now shows ${item.host || 'Host not recorded'}, captured ${item.snapshotId || 'date not recorded'}.` : `${address} now shows your latest snapshot.`);
+      list.querySelector(`[data-account-entry="${item.id}"] [data-account-pin="${pointer}"]`)?.focus();
+    }
+
+    function describe(id) {
+      const item = state.snapshots.find(entry => entry.id === id);
+      return item ? `${item.host || 'Host not recorded'}, captured ${item.snapshotId || 'date not recorded'}` : '';
+    }
+
+    /** The username section: first-run block, the form when skipped, or the name and its addresses. */
+    function renderUsername() {
+      const next = state.username ? usernameSet() : usernameForm({ first: !skippedUsername() });
+      nameSection?.remove();
+      nameSection = next;
+      if (!state.username && !skippedUsername()) firstRun.replaceChildren(next);
+      else { firstRun.replaceChildren(); sections.prepend(next); }
+    }
+
+    function usernameForm({ first = false, current = '' } = {}) {
+      const section = el('section', { class: `account-username${first ? ' account-first-run' : ''}`, 'aria-labelledby': 'account-username-title', 'data-account-username': first ? 'first-run' : 'unset' });
+      const heading = el('h2', { id: 'account-username-title', tabindex: '-1' }, [first ? 'Choose your username' : 'Username']);
+      const form = claimForm({ initial: current || suggestUsername(state.label), submit: 'Claim username' });
+      section.append(
+        heading,
+        el('p', {}, ['Anyone who knows the name can open the snapshots kept in this account.']),
+        form,
+      );
+      if (first) {
+        const skip = el('button', { type: 'button', class: 'ghost', 'data-account-username-skip': '' }, ['Skip for now']);
+        skip.addEventListener('click', () => {
+          skippedThisView = true;
+          try { localStorage.setItem(SKIP_KEY, '1'); } catch { /* storage unavailable: skipped for this view only */ }
+          renderUsername();
+          nameSection.querySelector('h2')?.focus();
+        });
+        section.append(el('div', { class: 'account-username-skip' }, [skip, el('p', { class: 'fine' }, ['You can choose it later on this page.'])]));
+      }
+      return section;
+    }
+
+    function usernameSet() {
+      const name = state.username;
+      const section = el('section', { class: 'account-username', 'aria-labelledby': 'account-username-title', 'data-account-username': 'set' });
+      const rows = [
+        ['front', `/${name}`, 'Root'],
+        ['latest', `/${name}/latest`, 'Latest'],
+        ['lkg', `/${name}/lkg`, 'Last known good'],
+      ].map(([address, path, label]) => {
+        const href = new URL(path, location.origin).href;
+        const id = servedBy(state, address);
+        const chosen = address !== 'latest' && state.pins[address];
+        const serves = id ? `Shows ${describe(id)}${chosen ? '' : ' (latest)'}.` : 'Nothing is kept yet, so it answers “not found”.';
+        return el('div', { 'data-account-address': address }, [
+          el('dt', {}, [label]),
+          el('dd', {}, [
+            el('p', { class: 'command-line' }, [el('a', { href: path }, [href]), copyButton(href, 'data-account-address-copy', 'Copy address')]),
+            el('p', { class: 'muted' }, [serves]),
+          ]),
+        ]);
+      });
+      const changeOpen = el('button', { type: 'button', class: 'ghost', 'data-account-username-change': '', 'aria-expanded': 'false', 'aria-controls': 'account-username-change' }, ['Change…']);
+      const removeOpen = el('button', { type: 'button', class: 'account-danger-button', 'data-account-username-remove': '', 'aria-expanded': 'false', 'aria-controls': 'account-username-remove' }, ['Remove…']);
+      const changeBox = el('div', { class: 'account-confirm', hidden: '', id: 'account-username-change' }, [
+        el('p', {}, ['Every address under the current name stops working as soon as the new one is saved. Each snapshot’s fixed /s/ link keeps working until you delete that snapshot.']),
+        claimForm({ initial: name, submit: 'Change username' }),
+      ]);
+      const removeConfirm = el('button', { type: 'button', class: 'account-danger-button', 'data-account-username-remove-confirm': '' }, ['Remove username']);
+      const removeCancel = el('button', { type: 'button', class: 'ghost' }, ['Cancel']);
+      const removeStatus = el('p', { class: 'status', role: 'status', tabindex: '-1' });
+      const removeBox = el('div', { class: 'account-confirm', hidden: '', id: 'account-username-remove' }, [
+        el('p', {}, [`Remove ${name}? Every address under it stops working at once and the name becomes free for anyone. Each snapshot’s fixed /s/ link keeps working until you delete that snapshot.`]),
+        el('div', { class: 'account-confirm-actions' }, [removeConfirm, removeCancel]),
+        removeStatus,
+      ]);
+      const toggle = (box, opener, open, focus) => {
+        box.hidden = !open;
+        opener.setAttribute('aria-expanded', String(open));
+        (open ? focus : opener).focus();
+      };
+      changeOpen.addEventListener('click', () => toggle(changeBox, changeOpen, changeBox.hidden, changeBox.querySelector('input')));
+      removeOpen.addEventListener('click', () => toggle(removeBox, removeOpen, true, removeConfirm));
+      removeCancel.addEventListener('click', () => toggle(removeBox, removeOpen, false));
+      for (const [box, opener] of [[changeBox, changeOpen], [removeBox, removeOpen]]) {
+        box.addEventListener('keydown', event => {
+          if (event.key !== 'Escape' || box.hidden) return;
+          event.preventDefault();
+          toggle(box, opener, false);
+        });
+      }
+      let removing = false;
+      removeConfirm.addEventListener('click', async () => {
+        if (removing) return;
+        removing = true;
+        clearNotice();
+        removeConfirm.disabled = true; removeCancel.disabled = true;
+        removeStatus.textContent = 'Removing…';
+        let removed = false, message = 'The username could not be confirmed removed. Reload this page to check.';
+        try {
+          const response = await fetch('/api/me/username', { ...REQUEST, method: 'DELETE', headers: { accept: 'application/json' } });
+          const body = await response.json().catch(() => ({}));
+          if (response.status === 200 && body?.username === null) removed = true;
+          else if (response.status === 401 || response.status === 403) message = 'Your session did not allow this. Nothing changed. Sign in again.';
+        } catch { /* A lost response is not a confirmed removal. */ }
+        removing = false;
+        if (!removed) {
+          removeConfirm.disabled = false; removeCancel.disabled = false;
+          removeStatus.textContent = message;
+          removeStatus.focus();
+          return;
+        }
+        state.username = null;
+        renderUsername();
+        renderList();
+        setNotice(`Username ${name} removed. Its addresses no longer work; your /s/ links still do.`);
+        notice.focus();
+      });
+      section.append(
+        el('h2', { id: 'account-username-title', tabindex: '-1' }, ['Your username']),
+        el('p', { class: 'account-label' }, [el('strong', { 'data-account-username-name': '' }, [name])]),
+        el('p', { class: 'muted' }, ['Anyone who knows the name can open these addresses; they ask search engines not to index them. Anyone who opened one also has the fixed /s/ link to that snapshot, and only deleting the snapshot stops it. Each kept snapshot also has a dated address, listed with it below.']),
+        el('dl', { class: 'account-facts account-addresses' }, rows),
+        el('div', { class: 'account-confirm-actions' }, [changeOpen, removeOpen]),
+        changeBox,
+        removeBox,
+      );
+      return section;
+    }
+
+    /** Claims or changes the name. Availability is learned only by trying. */
+    function claimForm({ initial, submit: submitLabel }) {
+      const input = el('input', {
+        id: `account-username-input-${submitLabel === 'Claim username' ? 'claim' : 'change'}`, type: 'text', name: 'username',
+        autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', maxlength: '30', 'data-account-username-input': '',
+      });
+      input.value = initial;
+      const previewId = `${input.id}-preview`, errorId = `${input.id}-error`;
+      input.setAttribute('aria-describedby', previewId);
+      const preview = el('p', { class: 'fine', id: previewId, 'data-account-username-preview': '' });
+      const error = el('p', { class: 'field-error', id: errorId, hidden: '' });
+      const button = el('button', { type: 'submit', 'data-account-username-submit': '' }, [submitLabel]);
+      const status = el('p', { class: 'status', role: 'status', tabindex: '-1' });
+      const form = el('form', { class: 'account-username-form', novalidate: '' }, [
+        el('label', { for: input.id }, ['Username']), input, error, preview, button, status,
+      ]);
+      const update = () => {
+        const checked = checkUsername(input.value);
+        preview.textContent = `Your address: ${location.host}/${checked.name || '<name>'}/latest`;
+      };
+      const fail = text => {
+        error.textContent = text;
+        error.hidden = false;
+        input.setAttribute('aria-invalid', 'true');
+        input.setAttribute('aria-describedby', `${errorId} ${previewId}`);
+        input.focus();
+      };
+      input.addEventListener('input', () => {
+        error.hidden = true;
+        input.removeAttribute('aria-invalid');
+        input.setAttribute('aria-describedby', previewId);
+        update();
+      });
+      update();
+      let saving = false;
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (saving) return;
+        const checked = checkUsername(input.value);
+        if (checked.error) { fail(USERNAME_ERRORS[checked.error]); return; }
+        saving = true;
+        clearNotice();
+        button.disabled = true;
+        status.textContent = 'Saving…';
+        let claimed = null, message = 'The username could not be saved. Nothing changed. Try again.';
+        try {
+          const response = await fetch('/api/me/username', { ...REQUEST, method: 'PUT', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify({ username: checked.name }) });
+          const body = await response.json().catch(() => ({}));
+          if (response.status === 200 && body?.username === checked.name) claimed = body.username;
+          else if (Object.hasOwn(USERNAME_ERRORS, body?.error)) { saving = false; button.disabled = false; status.textContent = ''; fail(USERNAME_ERRORS[body.error]); return; }
+          else if (response.status === 401 || response.status === 403) message = 'Your session did not allow this. Nothing changed. Sign in again.';
+        } catch { /* A lost response is not a confirmed claim. */ }
+        saving = false;
+        button.disabled = false;
+        if (!claimed) { status.textContent = message; status.focus(); return; }
+        state.username = claimed;
+        renderUsername();
+        renderList();
+        setNotice(`Your username is ${claimed}. The snapshots kept here are at ${location.host}/${claimed}/latest.`);
+        notice.focus();
+      });
+      return form;
+    }
+
 
     updateUsage();
     renderList();
+    renderUsername();
 
     let erasing = false;
     const eraseShow = open => {
