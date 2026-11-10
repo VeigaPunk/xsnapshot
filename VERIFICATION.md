@@ -207,10 +207,11 @@ written with hyphens passes the publish gate (the rule matches colons only).
 ## Accounts, the readable sheet and the new landing page, 2026-11-10 (not merged, not deployed)
 
 Tree: branch `feat/accounts`, stacked on `ship/polish-2`. Runs were made on
-`c28d4dc`; commits after it change documents only. Host: the Arch Linux
-workstation above. Nothing here touched production or a real sign-in provider.
+`44e7654`; commits after it change documents only. Host: the Arch Linux
+workstation above. Nothing here touched production.
 
-- `npm test`: 564 passed, 0 failed.
+- `npm test`: 564 passed, 0 failed, also with `TZ` set to UTC,
+  America/Sao_Paulo and Asia/Tokyo.
 - `npm run build:functions` compiles.
 - Chromium desktop/mobile/narrow and Firefox, run on the host with no retries:
   191 passed, 0 failed, and `npm run smoke` inside the folder-import scenario
@@ -218,6 +219,24 @@ workstation above. Nothing here touched production or a real sign-in provider.
 - WebKit, in the official Playwright 1.56.1 container: 41 passed, 0 failed.
   The account, account-flow, sheet and journey scenarios run on Firefox and
   WebKit as well as Chromium.
+
+CI on PR #33 at `b876eb0`: 564 Node tests passed; across the five browser
+projects 230 scenarios passed and 2 were flaky, both on WebKit, both timing
+out at 60 seconds and passing on retry: the account publication scenario
+inside the folder upload (`setInputFiles` with a directory, the flake
+described above) and the section-navigation scenario waiting for the section
+menu's link. Each repeated 25 times in the WebKit container passed 25 times.
+The first CI run on this PR had failed one unit test that built its clock
+from local time; it is fixed and the suite passes in three time zones.
+https://github.com/VeigaPunk/xsnapshot/actions/runs/42876110821
+
+One real provider was exercised, locally: a GitHub OAuth app registered for
+this purpose ("xsnapshot (local test)", loopback callback only). In the
+owner's Chrome, "Continue with GitHub" on the local build went to GitHub's
+authorize page (public data only), came back to `/account` signed in as the
+GitHub login, a publication was kept in that account for 180 days and listed,
+a delete with the session answered 200 with the link at 404, and sign-out
+worked.
 
 Sign-in was exercised only against `test-support/fake-oauth.mjs`, a loopback
 OAuth 2.0 provider wired to the generic (Kimi) provider slot through a
@@ -295,8 +314,9 @@ worked on:
 
 Not verified, and required before this can be called working in production:
 
-- No sign-in was made at Google, GitHub or X. Their flows are built from
-  documentation and tested against mocked answers.
+- No sign-in was made at Google or X. Their flows are built from
+  documentation and tested against mocked answers. GitHub was exercised only
+  with a loopback callback, not with the production callback.
 - Kimi's endpoints are not known; only the generic provider against the
   loopback fake was exercised.
 - Cloudflare CPU time on production. The publish check costs about 37 ms of
@@ -304,10 +324,8 @@ Not verified, and required before this can be called working in production:
   (read in the dashboard on 2026-11-10), whose limit is 30 s per request, so
   the 10 ms limit of the Free plan does not apply; still, no real-size
   snapshot has been published to production.
-- One real provider. A GitHub OAuth app for local testing was registered
-  ("xsnapshot (local test)", loopback callback only), but GitHub asks its
-  owner to confirm access before it issues a client secret, so no real
-  sign-in was run.
+- Production itself: no provider is configured there and nothing from this
+  branch is deployed.
 - Expiry over real time: tests move the clock; nothing waited 30 or 180 days.
   No R2 lifecycle rule exists.
 - Whether any particular assistant's fetcher reads a shared link correctly.
