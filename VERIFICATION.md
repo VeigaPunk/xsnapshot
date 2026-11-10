@@ -165,6 +165,18 @@ on, and not repeated on `fd45c79`:
 - axe-core 4.14.0 on seven pages and states at 1440x900 and 390x844: no
   violation of impact serious or critical.
 
+CI on PR #32 at `a306c66`: 389 Node tests passed; across all five browser
+projects 103 scenarios passed and 1 was flaky. The flaky one was WebKit's
+redirect-refusal scenario (`e2e/snapshot-actions.spec.mjs:25`): after the click
+on "Publish unlisted link" the status paragraph stayed empty for the 5-second
+assertion, and the scenario passed on retry. The failure snapshot shows the
+review checkbox checked and the button focused and enabled, so the click
+handler, whose first statement sets that text, either did not run or returned
+at its guard. The cause is not established. The same scenario repeated 30
+times in the WebKit container passed 30 times on this branch and 30 times on
+`main` at `77e5872`, so the failure was not reproduced on either tree.
+https://github.com/VeigaPunk/xsnapshot/actions/runs/42842514672
+
 Observed on production on 2026-11-10, before this round and not changed by it:
 the custom domain serves `/assets/*.css`, `/assets/*.js` and `/og.png` with
 `Cache-Control: public, max-age=14400, must-revalidate`, while HTML and the same
