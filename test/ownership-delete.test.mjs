@@ -78,3 +78,39 @@ test('wrong tokens are rejected before a malformed owner record is rewritten', a
   const right = await requestFor(env, 'api', ownPublication.id, { token: ownPublication.delete_token });
   assert.equal(right.status, 200); assert.ok(!env.SNAPSHOTS.objects.has(`owned/${ownPublication.id}.json`));
 });
+
+test('malformed snapshot delete ids return 404 before any storage lookup', async () => {
+  for (const route of ['api', 'page']) {
+    let reads = 0;
+    const env = { SNAPSHOTS: { get: async () => { reads++; }, head: async () => { reads++; } } };
+    const response = await requestFor(env, route, 'invalid');
+    assert.equal(response.status, 404);
+    assert.equal((await response.json()).error, 'not_found');
+    assert.equal(reads, 0);
+  }
+});
+
+test('signed-out or session-less deletes of an absent id remain not found on both routes', async () => {
+  for (const route of ['api', 'page']) {
+    const response = await requestFor({ SNAPSHOTS: memoryBucket(), SESSION_SECRET: secret }, route, 'f'.repeat(32), { headers: { origin } });
+    assert.equal(response.status, 404);
+    assert.equal((await response.json()).error, 'not_found');
+  }
+});
+
+test('snapshot delete reports an absent R2 binding without claiming storage failure', async () => {
+  for (const route of ['api', 'page']) {
+    const response = await requestFor({}, route, 'f'.repeat(32));
+    assert.equal(response.status, 500);
+    assert.equal((await response.json()).error, 'binding_missing');
+  }
+});
+
+test('token deletion tolerates malformed stored owner metadata and does not rewrite another account', async () => {
+  const bucket = memoryBucket();
+  await putSnapshot(bucket, 'f'.repeat(32), raw, data, token, { owner: 'not-a-user-key' });
+  const response = await requestFor({ SNAPSHOTS: bucket }, 'api', 'f'.repeat(32), { token });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { deleted: true, id: 'f'.repeat(32) });
+  assert.ok(!bucket.objects.has(`owned/${'f'.repeat(32)}.json`));
+});

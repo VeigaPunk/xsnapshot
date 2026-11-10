@@ -40,7 +40,7 @@ test('signed-in history includes safe descriptive fields, paths and drops expire
   const { ctx, bucket } = await context();
   await addUserSnapshot(bucket, identity, entry(1));
   await addUserSnapshot(bucket, identity, entry(2));
-  await addUserSnapshot(bucket, identity, entry(3, '2026-01-01T00:00:00.000Z'));
+  await addUserSnapshot(bucket, identity, entry(3, '1970-01-02T00:00:00.000Z'), { now: new Date(0) });
   const response = await onRequestGet(ctx); const body = await response.json();
   assert.equal(response.status, 200); assert.equal(body.signed_in, true);
   assert.equal(body.provider, identity.provider); assert.equal(body.label, identity.label);
@@ -53,6 +53,22 @@ test('account history storage failures never leak storage details', async () => 
   const { ctx } = await context({ bucket: { get: async () => { throw secret; } } });
   const response = await onRequestGet(ctx);
   assert.equal(response.status, 503); assert.deepEqual(await response.json(), { error: 'storage_unavailable', message: 'Account storage is temporarily unavailable. Please try again.' });
+});
+
+test('account history drops an expired entry that was already stored, rather than filtering at write time', async () => {
+  const { ctx, bucket } = await context();
+  await addUserSnapshot(bucket, identity, entry(1));
+  await addUserSnapshot(bucket, identity, entry(3, '1970-01-02T00:00:00.000Z'), { now: new Date(0) });
+  const response = await onRequestGet(ctx);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).snapshots, [{ ...entry(1), path: `/s/${entry(1).id}` }]);
+});
+
+test('signed-in me without R2 answers binding_missing without storage access', async () => {
+  const { ctx } = await context({ bucket: null });
+  const response = await onRequestGet(ctx);
+  assert.equal(response.status, 500);
+  assert.deepEqual(await response.json(), { error: 'binding_missing', message: 'R2 binding SNAPSHOTS is not configured. See the README.' });
 });
 
 test('account deletion requires a present same-origin Origin, including signed-out', async () => {
@@ -91,8 +107,31 @@ test('a successful account deletion removes own objects and preserves foreign ob
   const response = await onRequestDelete(ctx);
   assert.equal(response.status, 200); assert.deepEqual(await response.json(), { deleted: true, snapshots: 3 });
   assert.match(response.headers.get('set-cookie'), /^__Host-xs_session=; Max-Age=0;/);
-  assert.deepEqual([...bucket.objects.keys()].sort(), [`owned/${entry(3).id}.json`, `owned/${entry(9).id}.json`].sort());
   assert.equal(bucket.objects.has(key), false);
+  assert.deepEqual([...bucket.objects.keys()].sort(), [`owned/${entry(3).id}.json`, `owned/${entry(9).id}.json`].sort());
+});
+
+test('signed-in account deletion without R2 answers binding_missing before accessing storage', async () => {
+  const { ctx } = await context({ method: 'DELETE', headers: { origin }, bucket: null });
+  const response = await onRequestDelete(ctx);
+  assert.equal(response.status, 500);
+  assert.deepEqual(await response.json(), { error: 'binding_missing', message: 'R2 binding SNAPSHOTS is not configured. See the README.' });
+});
+
+test('account deletion filters expired stored entries and reports only unexpired listed entries', async () => {
+  const { ctx, bucket } = await context({ method: 'DELETE', headers: { origin } });
+  await addUserSnapshot(bucket, identity, entry(1));
+  await addUserSnapshot(bucket, identity, entry(3, '1970-01-02T00:00:00.000Z'), { now: new Date(0) });
+  const response = await onRequestDelete(ctx);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { deleted: true, snapshots: 1 });
+});
+
+test('signed-out account deletion does not emit an invalid cookie outside HTTPS or loopback HTTP', async () => {
+  const request = new Request('http://example.test/api/me', { method: 'DELETE', headers: { origin: 'http://example.test' } });
+  const response = await onRequestDelete({ env: { SNAPSHOTS: memoryBucket(), SESSION_SECRET: secret }, request });
+  assert.equal(response.status, 401);
+  assert.equal(response.headers.has('set-cookie'), false);
 });
 
 test('signed-out deletion clears the cookie without needing a bucket and other methods are refused', async () => {

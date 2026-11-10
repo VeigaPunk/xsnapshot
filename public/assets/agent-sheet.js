@@ -40,6 +40,16 @@ function field(out, label, value) {
   generic(label, value, out);
 }
 
+/** Known-section scalar: keep the human label for primitives; route nested objects to generic at path. */
+function knownScalar(out, label, path, value) {
+  if (value === undefined) return;
+  if (isScalar(value)) {
+    bullet(out, label, value);
+    return;
+  }
+  generic(path, value, out);
+}
+
 /** The value as an object, or the generic renderer when it is not one. */
 function objectOr(out, label, value) {
   if (value && typeof value === "object" && !Array.isArray(value)) return value;
@@ -391,12 +401,16 @@ function operatingSystem(out, data) {
 function diskLine(node, depth) {
   const disk = asObject(node);
   const mounts = Array.isArray(disk.mountpoints) ? disk.mountpoints.filter((item) => typeof item === "string" && item !== "") : [];
-  const parts = [disk.name, disk.size, disk.type, disk.fstype, disk.model, disk.tran]
-    .filter((item) => item !== null && item !== undefined && item !== "")
-    .map((item) => String(item));
+  const known = ["name", "size", "type", "fstype", "model", "tran", "rota", "mountpoints", "children"];
+  const parts = [];
+  for (const key of ["name", "size", "type", "fstype", "model", "tran"]) {
+    const item = disk[key];
+    if (item === null || item === undefined || item === "") continue;
+    if (isScalar(item)) parts.push(String(item));
+    else parts.push(`${key}=${jsonText(item)}`);
+  }
   if (typeof disk.rota === "boolean") parts.push(`rota=${disk.rota}`);
   if (mounts.length) parts.push(`mounted ${mounts.join(", ")}`);
-  const known = ["name", "size", "type", "fstype", "model", "tran", "rota", "mountpoints", "children"];
   const extra = Object.keys(disk)
     .filter((key) => !known.includes(key))
     .map((key) => `${key}=${jsonText(disk[key])}`);
@@ -569,13 +583,24 @@ function containers(out, data) {
   const body = [];
   push(body, `- Capture status: ${vocabulary(DOCKER_SUMMARY, docker.capture_status, "not recorded")}`);
   if (docker.transport !== undefined) {
-    const local = docker.transport === "local-unix-socket-only" ? " · local Unix socket only; remote contexts omitted" : "";
-    push(body, `- Transport: ${inline(docker.transport)}${local}`);
+    if (isScalar(docker.transport)) {
+      const local = docker.transport === "local-unix-socket-only" ? " · local Unix socket only; remote contexts omitted" : "";
+      push(body, `- Transport: ${inline(docker.transport)}${local}`);
+    } else {
+      generic("docker.transport", docker.transport, body);
+    }
   }
   if (docker.daemon_identity_verified !== undefined) {
-    push(body, `- Daemon identity verified: ${inline(docker.daemon_identity_verified === true ? "yes" : docker.daemon_identity_verified === false ? "no" : docker.daemon_identity_verified)}`);
+    const verified = docker.daemon_identity_verified;
+    if (verified === true) {
+      push(body, `- Daemon identity verified: ${inline("yes")}`);
+    } else if (verified === false) {
+      push(body, `- Daemon identity verified: ${inline("no")}`);
+    } else {
+      knownScalar(body, "Daemon identity verified", "docker.daemon_identity_verified", verified);
+    }
   }
-  if (docker.socket_kind !== undefined) push(body, `- Socket kind: ${inline(docker.socket_kind)}`);
+  knownScalar(body, "Socket kind", "docker.socket_kind", docker.socket_kind);
 
   if (docker.info !== undefined) {
     const infoBody = [];

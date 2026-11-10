@@ -2,6 +2,15 @@
 
 **Living plan (canonical UI):** [xsnapshot.app v0 project plan](https://cursor.com/canvas/store-e8681dec-b59a-4a06-97cf-e097f1b7c4b7/64fcdab6-842f-40a7-80e9-980c09709ed2)
 
+
+## Accounts, retention and readable links (2026-11-10)
+
+The product now allows an optional account history; publishing without one is unchanged in purpose and gives a 30-day link. A signed-in owner has a 10-entry list, 180 days per owned snapshot, and oldest-first rotation when another is published beyond the limit. Sign-in providers are Google, GitHub, X and a generic OAuth provider for Kimi once its endpoints are known. This uses signed stateless cookies and R2 user records, not a fleet dashboard, account linking, a session database or an external identity SDK.
+
+Expiry is stored on new objects, checked on reads and best-effort deleted then; a pre-release object with no expiry never expires unless the owner separately chooses a lifecycle rule. Deleting with the original token works for either owned or anonymous storage; owner-session deletion additionally needs an exactly same-origin Origin. Signed-in users may delete their listed account with the same-origin session. Owner secrets remain outside the repository. Setup, optional lifecycle effects and the release's required real-provider/real-size verification are in `DEPLOY.md`.
+
+The link itself is now useful to a client that does not run JavaScript: a complete Markdown sheet renders every known section and generic unknown keys without parsing recorded data as markup. HTML pages retain the viewer and an escaped brief sheet; no third-party request, analytics beacon, never-expiring lifetime or config-body publication is promised. Retention, storage and the exact cookies are in `ACCOUNTS.md`; the route contract and environment variables are in `README.md`; the reader and credential rules are in `SECURITY_HEADERS.md`. This direction remains gated on configuring at least one provider and passing the owner's deployment checks before release.
+
 **Repo state (2026-11-10):** `main` @ `77e5872`; production serves `a9afb0c` (deployment `5d6ab984`, the 2026-11-10 polish release; the previous deployment `6ab943b2` of `2ca8c8d` is the rollback target). PRs #1–#31 are merged on `main`; later commits on `main` record the release and change documents only. Polish round two sits on `ship/polish-2` (base `77e5872`, head `26dde6f`): not merged and not deployed. On 2026-11-09 João approved, for that release only: merging verified PRs once CI is green, deploying to production on xsnapshot.app, releasing the collector under MIT, and the local-file findings policy below. On 2026-11-10 João approved merging and deploying the polish round (PR #30). The standing rule in `AGENTS.md` (no merge / deploy / DNS without João) is unchanged for future work — see `DEPLOY.md`.
 
 This file is the implementable brief. Prefer the canvas for the product narrative; keep this file in sync when milestones move.
@@ -22,23 +31,23 @@ A record of a machine, not a disk image. Secrets stay out. Nothing uploads unles
 | Collector | VeigaPunk/xsnapshot-pc — `bin/xsnapshot` + `lib/xsnapshot.py`; MIT, release `v1.0.0` |
 | Coord / Deathstart | VeigaPunk/xsnap_PC language only; **deathstart-app is out of v0** |
 | Stack | Cloudflare Pages + R2 + Pages Functions; wrangler; client-side render |
-| Auth | None in v0 (unlisted id + delete token) |
+| Auth | Optional account history (Google, GitHub, X and generic Kimi when configured) alongside unlisted id + delete token; publishing needs no account |
 | Platforms | Linux first → Windows PowerShell → macOS |
 | Deploy rule | No deploy / DNS / zone changes without João yes (2026-11-09 release approved) |
 
-## Goals (in v0)
+## Goals (current release)
 
 - One-line install that runs the allow-listed Linux collector offline
 - Local `snapshot.json` + `REPORT.md` with secrets redacted before write
 - Optional drop-to-share with redaction preview → unlisted link + delete token
 - Client-side viewer for specs, components, configs, wiring, packages
-- Pages + R2 storage only; no accounts
+- Pages + R2 storage only; optional accounts using signed cookies and user records, no session database
 - In-repo wrangler + DNS/domain handoff so a less-integrated agent can go live
 
-## Non-goals (out of v0)
+## Non-goals
 
 - Snapshot diffs / fleet dashboards
-- Accounts, better-auth, Postgres, TanStack Start (deathstart-app path)
+- Fleet dashboards, account linking and a session database (the integrated OAuth account history follows the accounts contract)
 - Server-side collection or reading the visitor machine
 - Analytics identity or auto-publish
 - Invented quotas or metrics
@@ -75,8 +84,8 @@ User PC → Collector (xsnapshot-pc) → local snapshot.json + REPORT.md
 
 - Landing `/` — install command, local-first copy, share CTA
 - Viewer — client-side from JSON; inert text rendering only
-- API — `POST` publish → unguessable id + delete token; `GET /s/:id`; `DELETE` with token
-- Storage — R2 object per snapshot; no Postgres
+- API — `POST` publish → unguessable id + delete token; optional account history via `/api/me`; `GET /s/:id`; `DELETE` with token or matching owner session and Origin
+- Storage — R2 object per snapshot, separate owned/owned-by-session and anonymous keys with expiry; user records in the same bucket, no Postgres
 
 ### File map (shipped)
 
@@ -94,6 +103,11 @@ User PC → Collector (xsnapshot-pc) → local snapshot.json + REPORT.md
 | `public/og.png`, `public/apple-touch-icon.png` | 1200×630 social card and 180×180 touch icon, generated by `node scripts/og-generate.mjs` |
 | `functions/api/snapshots.js` + `snapshots/[id].js` | Publish / get / delete; 405 with `Allow` for other methods |
 | `functions/api/[[path]].js` | JSON 404 for any `/api/` path no route handles, for every method |
+| `public/assets/{account,account-state}.js` + `public/account.html` + `public/assets/account.css` | Account history, provider choices, owner/session deletion, cookie-aware publish destination and accessible confirmation flows |
+| `public/assets/agent-sheet*.js` | Deterministic full/brief Markdown sheet with known sections, generic unknown keys and data-safe fences/inline text |
+| `functions/auth/[provider].js`, `functions/auth/[provider]/callback.js`, `functions/auth/logout.js` | Generic + built-in provider sign-in redirects/session clear with origin checking |
+| `functions/api/me.js` | Own-account history and account deletion; no anonymous index |
+| `functions/_lib/{session,oauth,users}.js` | Signed cookies, provider clients/identity, conditional own-list writes and rotation |
 | `functions/s/[id].js` | HTML viewer for published id; designed 404 for browser clients |
 | `functions/_lib/{http,store,snapshot-delete,security,status-page,share-summary}.js` | Shared helpers, header defaults, the 503 document and the no-JS share summary |
 | `scripts/{smoke,wrangler-local}.mjs`, `scripts/og-{generate,card.html,card.css,touch-icon.svg}` | Smoke contract, local runtime, social-card generation |
@@ -107,7 +121,9 @@ User PC → Collector (xsnapshot-pc) → local snapshot.json + REPORT.md
 1. **Capture locally** — one-line install; writes under `snapshots/<date>/` with redaction. Nothing leaves the machine.
 2. **Validate** — `./bin/xsnapshot validate` (+ tests). Structure and artifact hashes must pass before any publish path.
 3. **Optional share** — drop the complete `snapshots/<id>/` folder on the site (a single `snapshot.json` is preview-only). Viewer renders locally first. Integrity checks, identifier scan of the JSON, and a list of local-only files with identifier-shaped text. Explicit REPORT review confirm, plus a second acknowledgement when local files are listed → publish.
-4. **Unlisted link** — `https://xsnapshot.app/s/<id>` + delete token. No account.
+4. **Unlisted link** — `https://xsnapshot.app/s/<id>` + delete token. No account is required; without one it lives 30 days.
+5. **Optional account history** — with a configured provider, publication adds an own 10-entry list and a 180-day lifetime. Anonymous remains available with 30 days. Owned objects are `owned/<id>.json`; anonymous objects use `snapshots/<id>.json`, each with an expiry checked on reads.
+6. **A readable link** — `/s/<id>.md` and non-HTML `Accept` clients get the full Markdown sheet. HTML retains the viewer and a brief no-JavaScript sheet; unlisted shared responses stay noindex.
 
 ## Privacy gate (from WEBSITE.md + PRIVACY.md)
 
@@ -147,7 +163,7 @@ Work **in this repo** unless the change belongs in `xsnapshot-pc`. Prefer small 
 3. Collector PRs still open in `xsnapshot-pc`: #6 (portable captures) and #7 (Windows, draft).
 4. The collector tag `v1.0.0` is unsigned.
 5. Optional: redirect `www` → apex (today both are served).
-6. Retention policy (open question 4).
+6. Production real-size publishing on the actual Workers plan and real sign-in for each configured provider, before this release ships; optional pre-release anonymous lifecycle cleanup is João's decision.
 7. Keep `npm test` + `npm run smoke` green (Node ≥ 22 for wrangler).
 
 ## Open questions (João)
@@ -155,7 +171,7 @@ Work **in this repo** unless the change belongs in `xsnapshot-pc`. Prefer small 
 1. **Import unit** — **Resolved:** complete folder to publish; single JSON as preview only (shipped implementation).
 2. **Install distribution** — **Resolved 2026-11-09:** public xsnapshot-pc tag `v1.0.0` under MIT; `install.sh` pinned to tag and commit.
 3. **www** — **Resolved as current state:** dual-hosted (`www.xsnapshot.app` attached alongside the apex). A redirect remains optional.
-4. **Retention** — Open. Today objects stay until deleted with the token.
+4. **Retention** — **Resolved 2026-11-10:** new anonymous objects live 30 days, owned snapshots 180 days; expiry is read-enforced and best-effort deleted. Each user keeps 10 and a newer publication rotates the oldest. Historic objects without expiry never expire except if João explicitly chooses an anonymous-prefix R2 lifecycle rule.
 5. **Publish gate** — **Resolved 2026-11-09:** hard block for the published JSON; acknowledgement for local-only files.
 6. **Browser Cache TTL** — Open. The zone's four-hour Browser Cache TTL makes the custom domain serve `/assets/*` with `max-age=14400` even though `public/_headers` asks for `max-age=0, must-revalidate` (observed on production 2026-11-10), so a returning visitor can run new HTML with old CSS and ES modules for up to four hours. The setting is Caching → Configuration → Browser Cache TTL → "Respect Existing Headers"; it has not been changed.
 

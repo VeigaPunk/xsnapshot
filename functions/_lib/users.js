@@ -88,6 +88,23 @@ export function removeUserSnapshot(bucket, userKey, id, { now = new Date() } = {
   });
 }
 
-export function deleteUserRecord(bucket, userKey) {
-  return bucket.delete(userRecordKey(userKey));
+/** ETag-conditional clear followed by physical record removal. R2 cannot
+ * condition its delete; a concurrent publication after the successful clear is
+ * the documented residual window. Never delete after a failed conditional put.
+ */
+export async function deleteUserRecord(bucket, userKey, { etag } = {}) {
+  const key = userRecordKey(userKey);
+  if (etag === undefined || etag === null) {
+    await bucket.delete(key);
+    return true;
+  }
+  const written = await bucket.put(key, JSON.stringify({
+    v: 1, provider: "", created_at: new Date(0).toISOString(), snapshots: [],
+  }), {
+    onlyIf: { etagMatches: etag },
+    httpMetadata: { contentType: "application/json; charset=utf-8" },
+  });
+  if (written === null) return false;
+  await bucket.delete(key);
+  return true;
 }

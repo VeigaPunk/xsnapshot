@@ -111,6 +111,52 @@ test('expired objects are missing on every route, HEAD and DELETE and are cleane
   }
 });
 
+test('findSnapshot treats expires_at equal to Date.now as missing on get and head', async () => {
+  const realNow = Date.now;
+  try {
+    for (const prefix of ['owned', 'snapshots']) {
+      for (const head of [false, true]) {
+        const bucket = memoryBucket();
+        const key = `${prefix}/${id}.json`;
+        const fixed = realNow() + 1;
+        Date.now = () => fixed;
+        bucket.objects.set(key, {
+          text: raw,
+          options: { customMetadata: { expires_at: new Date(fixed).toISOString(), token_sha256: await sha256Hex(token) } },
+        });
+        assert.equal(await findSnapshot(bucket, id, { head }), null);
+        assert.equal(bucket.objects.has(key), false);
+      }
+    }
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('findSnapshot best-effort deletes the expired key on get and head', async () => {
+  for (const prefix of ['owned', 'snapshots']) {
+    for (const head of [false, true]) {
+      const bucket = memoryBucket();
+      const key = `${prefix}/${id}.json`;
+      const expiresAt = new Date(Date.now() - 1).toISOString();
+      bucket.objects.set(key, {
+        text: raw,
+        options: { customMetadata: { expires_at: expiresAt, token_sha256: await sha256Hex(token) } },
+      });
+      let deleteCalls = 0;
+      const originalDelete = bucket.delete.bind(bucket);
+      bucket.delete = async (deleteKey) => {
+        if (deleteKey !== key) return;
+        deleteCalls += 1;
+        return originalDelete(deleteKey);
+      };
+      assert.equal(await findSnapshot(bucket, id, { head }), null);
+      assert.ok(deleteCalls > 0);
+      assert.equal(bucket.objects.has(key), false);
+    }
+  }
+});
+
 test('legacy objects with no expiry never expire or expose expiry metadata', async () => {
   const bucket = memoryBucket();
   bucket.objects.set(`snapshots/${id}.json`, { text: raw, options: { customMetadata: { token_sha256: await sha256Hex(token) } } });

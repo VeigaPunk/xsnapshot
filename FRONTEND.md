@@ -100,8 +100,8 @@ names. No new page, framework or runtime dependency.
 - Status pages are a new document (`public/404.html` + `public/assets/status.css`)
   that shares `tokens.css` and `base.css` with the rest of the site.
 
-Unchanged on purpose: at ≤ 560px the top bar still hides `Uses`, `Install` and
-`Sample`; all three destinations stay reachable from the page body.
+At ≤ 560px the top bar's secondary links hide. They now point to `Install`,
+the sample and `Account`, rather than the old `Uses` link.
 
 ## Polish round two (2026-11-10)
 
@@ -158,3 +158,36 @@ files it names. No new page, framework or runtime dependency.
   `public/favicon.svg` by `node scripts/og-generate.mjs`; the SVG stays the
   primary icon link. `public/sitemap.xml` lists only `https://xsnapshot.app/`
   and `robots.txt` gains a `Sitemap:` line.
+
+## Accounts and the assistant-readable sheet (2026-11-10)
+
+- The landing explains the published record as a dated, hashed, unchanging
+  reference that any assistant with link access can read. It does not claim
+  permanent retention, published config bodies or an actual git repository.
+  The former footer retention wording became "No account needed"; account
+  navigation leads to the new `/account` page.
+- `/account` presents configured Google, GitHub, X and generic Kimi options,
+  or an immediately available anonymous path when no provider is enabled. When
+  signed in, the page shows the neutral/provider-specific label from the
+  session, a 10-entry own history with capture/publication/expiry dates,
+  confirmed snapshot deletion, account deletion and sign-out. The label and
+  host/capture values are text, not markup.
+- A signed-in publish panel has explicit account and anonymous destinations.
+  Only choosing the account destination attaches the session cookie to the
+  POST; choosing without the account omits credentials. Expiry and a full-list
+  rotation warning are shown before submission. The third-party provider flow
+  uses server redirects and the short-lived signed OAuth cookie; no provider
+  SDK is added.
+- Shared pages carry a full Markdown sheet at `/s/<id>.md`; the extensionless
+  URL returns it to clients whose Accept does not request HTML. Browser HTML
+  retains the interactive viewer and provides the escaped brief sheet in a
+  disclosure with full-sheet and JSON links. This works before JavaScript runs.
+- Publication status survives a reload in a dismissable "Published from this
+  tab" notice, while the tab still holds its token. It contains the link,
+  expiry and account destination only. The prepared recovery receipt remains
+  open after publish. A rejection is scrolled into view, an empty directory
+  gets its own rejection, and a successful import's status links to its review.
+- Account confirmation controls move focus to the destructive action, close
+  with Cancel/Escape and restore focus. Completion moves focus to the list
+  heading or status notice. Failure does not clear unconfirmed state. Exact
+  accessibility changes are in ACCESSIBILITY.md.

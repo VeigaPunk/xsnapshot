@@ -129,6 +129,23 @@ test('missing, malformed and expired records are plain-text 404s on every varian
   }
 });
 
+// Bare `${id}md` is not a `.md` sheet path. A mutant endsWith("md") would strip "md",
+// resolve the seeded 32-hex id, and return 200 — so this must 404 HTML, not miss by chance.
+test('a bare id with a trailing md suffix without a dot is not a sheet path', async () => {
+  const segment = `${id}md`;
+  const bucket = bucketWith(raw);
+  const response = await get(bucket, segment, { accept: 'text/html' });
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
+  assert.equal(await response.text(), notFoundPage);
+
+  const headResponse = await head(bucketWith(raw), segment, { accept: 'text/html' });
+  assert.equal(headResponse.status, 404);
+  assert.equal(headResponse.headers.get('content-type'), 'text/html; charset=utf-8');
+  assert.equal(headResponse.body, null);
+  assert.equal(await headResponse.text(), '');
+});
+
 test('every sheet response carries the protective headers and the stored expiry', async () => {
   for (const [segment, accept] of [[`${id}.md`, undefined], [id, undefined], [id, '*/*']]) {
     const response = await get(bucketWith(raw, { expiresAt }), segment, { accept });

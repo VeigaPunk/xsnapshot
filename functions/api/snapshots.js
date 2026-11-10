@@ -70,7 +70,7 @@ async function completeOwnedPublish(context, id, token, now, data, session) {
     try { await removeSnapshot(context.env.SNAPSHOTS, id); } catch { /* Retry confirms the new object is absent. */ }
     throw new Error("user publication failed");
   }
-  await removeRotated(context.env.SNAPSHOTS, listed.rotated);
+  await removeRotated(context.env.SNAPSHOTS, listed.rotated, session.userKey);
   return publishResponse(id, token, expiresAt, false, true, listed.rotated.at(-1)?.id || null);
 }
 
@@ -91,14 +91,20 @@ async function recoveryResponse(context, existing, id, parsed, token, session, n
     snapshot_id: displayText(existing.object.customMetadata?.snapshot_id || parsed.data.snapshot_id),
     host: displayText(parsed.data.host?.hostname),
   });
-  await removeRotated(context.env.SNAPSHOTS, listed.rotated);
-  return publishResponse(id, token, existing.expiresAt, true, true, listed.rotated.at(-1)?.id || null);
+  // Never treat the recovered id as its own rotation target after a full-list re-add.
+  const rotated = listed.rotated.filter(entry => entry.id !== id);
+  await removeRotated(context.env.SNAPSHOTS, rotated, session.userKey);
+  return publishResponse(id, token, existing.expiresAt, true, true, rotated.at(-1)?.id || null);
 }
 
-async function removeRotated(bucket, entries) {
+async function removeRotated(bucket, entries, ownerKey) {
   for (const entry of entries) {
     // The new publication and its history update have already committed.
-    try { await removeSnapshot(bucket, entry.id); } catch { /* Best-effort rotation. */ }
+    try {
+      const found = await findSnapshot(bucket, entry.id, { head: true });
+      if (!found?.owned || found.object.customMetadata?.owner !== ownerKey) continue;
+      await removeSnapshot(bucket, entry.id);
+    } catch { /* Best-effort rotation. */ }
   }
 }
 

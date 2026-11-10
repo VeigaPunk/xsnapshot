@@ -63,3 +63,61 @@ Primary documentation reviewed 2026-11-07:
 Publication accepts `application/json`. Browser writes must use this site's exact origin; CLI requests without an Origin header remain supported. This is not a bot rate limit or authentication system.
 
 Storage outages return protected, non-cacheable 503 responses. Failed publication or deletion does not claim that nothing happened: retain the private recovery receipt and retry/check the same link.
+
+## Accounts and credential boundaries
+
+Account support introduces two signed cookies without changing the Content
+Security Policy, Referrer-Policy or the other policies above:
+
+- `__Host-xs_session` on HTTPS; `xs_session` only on HTTP for `127.0.0.1` or
+  `localhost`. Its signed payload has a 30-day expiry. Attributes are
+  `HttpOnly; SameSite=Lax; Path=/`, plus `Secure` on HTTPS.
+- `__Host-xs_oauth` / `xs_oauth` carries one sign-in attempt (state, PKCE
+  verifier, provider and return path), has a 10-minute expiry and follows the
+  same host and attribute rules.
+
+Both use `v1.<base64url(JSON)>.<base64url(HMAC-SHA256 over "v1." + payload)>`.
+Auth and account endpoints use `Cache-Control: no-store` and
+`X-Robots-Tag: noindex, nofollow`. Shared HTML and Markdown remain
+`private, no-store` and noindex. `noindex` is not access control: an unlisted
+snapshot remains fetchable by any client with its link; `robots.txt` no longer
+disallows `/s/` or `/api/`.
+
+Session cookies are stateless. Sign-out clears the cookie in the requesting
+browser and is restricted by the same-origin rule below. A copied cookie keeps
+working until its 30-day expiry; only rotating `SESSION_SECRET` invalidates all
+existing session and flow signatures. No server-side session index exists.
+
+### Origin and credential rules
+
+A present foreign `Origin` is refused on mutations. Session-authorised changes
+also require an explicitly same-origin `Origin`, not merely the cookie:
+`POST /auth/logout`, `DELETE /api/me`, and owner-session deletion at
+`DELETE /api/snapshots/:id` or `DELETE /s/:id`. A missing `Origin` is allowed
+only for token-authorised deletion or a non-session/anonymous publication.
+The publish gate itself is unchanged for both destinations.
+
+Browser credential choices are explicit:
+
+| Browser request | Credentials |
+|---|---|
+| Home `POST /api/snapshots` | `same-origin` only when signed in and the explicit account destination is selected; otherwise `omit` |
+| `GET /api/me` checks | `same-origin` |
+| Account owner deletion, account deletion and sign-out | `same-origin` |
+| Viewer owner-session deletion | `same-origin`, after the own list contains the id |
+| Viewer or recovery deletion using the Bearer delete token | `omit` |
+
+Account labels and snapshot display values are inserted as text, not HTML.
+
+### Tab storage
+
+The session cookie is `HttpOnly`; browser JavaScript does not read it. The
+publication flow saves the prepared delete token in this tab's
+`sessionStorage` under `xsnapshot:delete:<id>`, to support the tab's result,
+viewer and recovery controls. Anyone who obtains that token can delete its
+snapshot; it is not a session credential. The separate
+`xsnapshot:publications` entry holds at most 10 records with `id`, `path`,
+`expires_at`, `owner` and `published_at`, never a delete token or snapshot
+body. The reload notice uses it only while corresponding tab token exists.
+Account-page deletion forgets the tab token for the affected ids; sign-out does
+not delete local recovery tokens.
