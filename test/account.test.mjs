@@ -278,3 +278,26 @@ test('a label and a host from the server stay inert text', async t => {
   assert.ok(q('.account-label').textContent.includes(label));
   assert.ok(q('li.account-entry h3').textContent.includes(host));
 });
+
+test('a signed-in answer announces the change to other tabs, a signed-out one does not', async t => {
+  const listen = () => {
+    const channel = new BroadcastChannel('xsnapshot:account');
+    const messages = [];
+    channel.addEventListener('message', event => messages.push(event.data));
+    t.after(() => channel.close());
+    return { channel, messages };
+  };
+
+  const signed = listen();
+  await browser(t, { handler: async () => json(signedIn(1)) });
+  await until(() => signed.messages.length === 1);
+  assert.deepEqual(signed.messages, [{ type: 'account-changed' }]);
+  signed.channel.close();
+
+  const out = listen();
+  await browser(t, { handler: async () => json(signedOut()) });
+  await until(() => qa('[data-provider]').length === 4);
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.deepEqual(out.messages, []);
+  out.channel.close();
+});

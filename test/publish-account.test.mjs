@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { JSDOM } from 'jsdom';
+import { announceAccountChange } from '../public/assets/account-state.js';
 
 const page = name => readFileSync(new URL(`../public/${name}`, import.meta.url), 'utf8');
 const fixture = JSON.parse(page('fixtures/sample-snapshot.json'));
@@ -199,6 +200,16 @@ test('a re-check after signing in keeps the loaded record and the review checkbo
  assert.equal(document.querySelector('.render'), render);
  assert.equal(document.querySelector('#specs').textContent, record);
  assert.equal(document.querySelector('.publish > label input').checked, true);
+ assert.equal(ui.destination().querySelector('[data-destination="account"]').checked, true);
+});
+
+test('another tab signing in shows the destination without a focus or visibility event', async t => {
+ const ui = await browser(t, {me: signedOut(['github'])});
+ await ui.load();
+ await until(() => ui.destination().querySelector('[data-account-signin]'));
+ ui.state.me = signedIn(1);
+ announceAccountChange();
+ await until(() => ui.destination().querySelectorAll('input[type=radio]').length === 2);
  assert.equal(ui.destination().querySelector('[data-destination="account"]').checked, true);
 });
 
