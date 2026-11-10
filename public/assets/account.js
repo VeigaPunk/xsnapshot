@@ -1,6 +1,6 @@
 import {
   ANONYMOUS_DAYS, HISTORY_LIMIT, OWNED_DAYS,
-  fetchMe, oldestSnapshot, providerName,
+  announceAccountChange, fetchMe, oldestSnapshot, providerName,
 } from './account-state.js';
 
 const AUTH_NOTICES = {
@@ -27,7 +27,15 @@ export function mountAccount(root) {
   // The list and the danger card span the page, below the two-column grid.
   const sections = el('div', { class: 'account-sections' });
   root.querySelector('.account-grid').after(sections);
-  let state = null, turn = 0, loading = false;
+  let state = null, turn = 0, loading = false, known = null;
+
+  // Other tabs learn about a change of the signed-in state, not about a render.
+  const note = signedIn => {
+    if (signedIn === known) return;
+    const was = known;
+    known = signedIn;
+    if (signedIn || was === true) announceAccountChange();
+  };
 
   const clearNotice = () => { notice.textContent = ''; notice.classList.remove('account-notice-warn'); };
   const setNotice = (text, warn = false) => {
@@ -67,6 +75,7 @@ export function mountAccount(root) {
     loading = false;
     state = next;
     if (!next) { renderFailure(); return; }
+    note(next.signedIn);
     if (next.signedIn) renderSignedIn(next);
     else renderSignedOut(next.providers);
   }
@@ -289,6 +298,7 @@ export function mountAccount(root) {
         const providers = state.providers;
         for (const entry of state.snapshots) forgetToken(entry.id);
         state = { signedIn: false, providers };
+        note(false);
         renderSignedOut(providers);
         setNotice(`Account deleted. ${removed} ${plural(removed)} removed from this site.`);
         notice.focus();
@@ -314,6 +324,7 @@ export function mountAccount(root) {
       if (signedOut) {
         const providers = state.providers;
         state = { signedIn: false, providers };
+        note(false);
         renderSignedOut(providers);
         setNotice('Signed out. Your list stays on the server and is shown again when you sign in.');
         notice.focus();

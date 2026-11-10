@@ -3,7 +3,7 @@ import { importSnapshot, droppedFiles } from "./import.js";
 import { renderSnapshot } from "./viewer.js";
 import { createWorkbench } from "./workbench.js";
 import { createPublication, matchingPublication, publicationHeaders, publicationOutcome, recoveryText } from "./publication.js";
-import { ANONYMOUS_DAYS, HISTORY_LIMIT, OWNED_DAYS, fetchMe, isFull, isoDay, oldestSnapshot, providerName } from "./account-state.js";
+import { ANONYMOUS_DAYS, HISTORY_LIMIT, OWNED_DAYS, fetchMe, isFull, isoDay, oldestSnapshot, onAccountChange, providerName } from "./account-state.js";
 
 const drop = document.querySelector("[data-drop]");
 const input = document.querySelector("[data-file]");
@@ -315,6 +315,8 @@ function publishPanel(imported, turn, isSample = false) {
     renderDestination();
     document.defaultView?.addEventListener("focus", check, { signal });
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); }, { signal });
+    // Another tab signing in or out changes the answer without any focus event here.
+    onAccountChange(check, { signal });
     check();
   }
   button.addEventListener("click", async () => {

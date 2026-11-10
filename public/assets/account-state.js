@@ -81,3 +81,30 @@ export async function fetchMe({ signal } = {}) {
     return null;
   }
 }
+
+/** The channel every tab of this site shares for account changes. */
+const ACCOUNT_CHANNEL = 'xsnapshot:account';
+
+/** Tells the other tabs that the signed-in state changed. Never throws. */
+export function announceAccountChange() {
+  if (typeof BroadcastChannel !== 'function') return;
+  try {
+    const channel = new BroadcastChannel(ACCOUNT_CHANNEL);
+    channel.postMessage({ type: 'account-changed' });
+    channel.close();
+  } catch { /* No channel: the other tabs keep their own view. */ }
+}
+
+/** Calls `callback` when another tab announces a change; closes the channel on abort. Never throws. */
+export function onAccountChange(callback, { signal } = {}) {
+  if (typeof BroadcastChannel !== 'function' || signal?.aborted) return;
+  try {
+    const channel = new BroadcastChannel(ACCOUNT_CHANNEL);
+    // A listening channel must not keep a Node process alive.
+    channel.unref?.();
+    channel.addEventListener('message', event => {
+      if (event.data?.type === 'account-changed') callback();
+    });
+    signal?.addEventListener('abort', () => channel.close(), { once: true });
+  } catch { /* No channel: the page keeps its own view. */ }
+}
