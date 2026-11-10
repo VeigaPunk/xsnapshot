@@ -44,5 +44,8 @@ export function memoryBucket() {
       return { key, etag: entry.etag };
     },
     async delete(key) { objects.delete(key); },
+    async list({ prefix = '' } = {}) {
+      return { objects: [...objects.keys()].filter(key => key.startsWith(prefix)).sort().map(key => ({ key })), truncated: false };
+    },
   };
 }

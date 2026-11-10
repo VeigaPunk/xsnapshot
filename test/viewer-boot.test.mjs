@@ -63,6 +63,8 @@ test('viewer shell describes a record and retains noindex', () => {
  const dom = new JSDOM(html);
  assert.equal(dom.window.document.querySelector('meta[name="robots"]').content,'noindex');
  assert.ok(dom.window.document.querySelector('meta[name="description"]').content.length>0);
- assert.equal(dom.window.document.querySelector('.site-footer a[href="/view?demo=1"]').textContent,'Explore the sample');
+ const sample=dom.window.document.querySelector('.site-footer nav a[href^="/"]:not([href="/#share"]):not([href="/recover"])');
+ assert.equal(sample.textContent,'Explore a real snapshot');
+ assert.match(sample.getAttribute('href'),/^\/[a-z0-9-]+\/\d{4}-\d{2}-\d{2}$/);
  assert.equal(dom.window.document.querySelector('.site-footer a[href="/recover"]').textContent,'Recover a publication');
 });

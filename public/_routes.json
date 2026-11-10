@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "include": ["/*"],
+  "exclude": [
+    "/",
+    "/index",
+    "/index.html",
+    "/404",
+    "/404.html",
+    "/account",
+    "/account.html",
+    "/recover",
+    "/recover.html",
+    "/view",
+    "/view.html",
+    "/assets/*",
+    "/fixtures/*",
+    "/tools/*",
+    "/apple-touch-icon.png",
+    "/favicon.ico",
+    "/favicon.svg",
+    "/install.sh",
+    "/og.png",
+    "/robots.txt",
+    "/sitemap.xml"
+  ]
+}

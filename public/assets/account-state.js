@@ -2,6 +2,8 @@
  * Every value read from the server is checked here; callers insert the result as text only.
  * No DOM. Never throws.
  */
+import { USERNAME_SHAPE, calendarDay } from './username.js';
+
 export const ANONYMOUS_DAYS = 30;
 export const OWNED_DAYS = 180;
 export const HISTORY_LIMIT = 10;
@@ -35,7 +37,12 @@ function entry(item) {
     expiresAt: isoDay(item.expires_at),
     snapshotId: plain(item.snapshot_id, 120),
     host: plain(item.host, 120),
+    captureDate: calendarDay(item.capture_date),
   };
+}
+
+function pin(value, snapshots) {
+  return typeof value === 'string' && snapshots.some(item => item.id === value) ? value : null;
 }
 
 /** The checked state, or null when the body is not a contract `/api/me` answer. */
@@ -47,21 +54,54 @@ export function normalizeMe(body) {
   const seen = new Set();
   const snapshots = (Array.isArray(body.snapshots) ? body.snapshots : []).map(entry)
     .filter(item => item && !seen.has(item.id) && seen.add(item.id));
+  const pins = body.pins && typeof body.pins === 'object' ? body.pins : {};
   return {
     signedIn: true,
     providers,
     provider: body.provider,
     label: plain(body.label, 64),
+    username: typeof body.username === 'string' && USERNAME_SHAPE.test(body.username) ? body.username : null,
+    pins: { lkg: pin(pins.lkg, snapshots), front: pin(pins.front, snapshots) },
     limit: Number.isInteger(body.limit) && body.limit > 0 ? body.limit : HISTORY_LIMIT,
     retentionDays: Number.isInteger(body.retention_days) && body.retention_days > 0 ? body.retention_days : OWNED_DAYS,
     snapshots,
   };
 }
 
-/** The entry an eleventh publication would replace: the oldest by publication time. */
+/** The entry an eleventh publication would replace: the oldest by publication time
+ * that neither address pointer names. */
 export function oldestSnapshot(state) {
   if (!state?.signedIn || !state.snapshots.length) return null;
-  return state.snapshots.reduce((oldest, item) => (item.publishedTime < oldest.publishedTime ? item : oldest));
+  const pinned = new Set([state.pins?.lkg, state.pins?.front].filter(Boolean));
+  const candidates = state.snapshots.filter(item => !pinned.has(item.id));
+  if (!candidates.length) return null;
+  return candidates.reduce((oldest, item) => (item.publishedTime < oldest.publishedTime ? item : oldest));
+}
+
+function newestFirst(state) {
+  return [...state.snapshots].sort((a, b) => b.publishedTime - a.publishedTime);
+}
+
+/** The dated address of each entry its date serves: the newest kept snapshot of that day.
+ * Map of id to `/<name>/<YYYY-MM-DD>`; empty without a username. */
+export function datedAddresses(state) {
+  const addresses = new Map();
+  if (!state?.signedIn || !state.username) return addresses;
+  const taken = new Set();
+  for (const item of newestFirst(state)) {
+    if (!item.captureDate || taken.has(item.captureDate)) continue;
+    taken.add(item.captureDate);
+    addresses.set(item.id, `/${state.username}/${item.captureDate}`);
+  }
+  return addresses;
+}
+
+/** The id an address serves now (`latest`, `lkg` or `front`): its pointer when set, else
+ * the newest; null when nothing is kept. */
+export function servedBy(state, address) {
+  if (!state?.signedIn || !state.snapshots.length) return null;
+  const newest = newestFirst(state)[0].id;
+  return address === 'latest' ? newest : state.pins?.[address] || newest;
 }
 
 export function isFull(state) {

@@ -34,6 +34,7 @@ const SCAN_LABELS = {
 const MODES = {
   sample: { pill: "Synthetic sample", eyebrow: () => "Synthetic sample · read-only" },
   shared: { pill: "Shared · unlisted", eyebrow: (data, expires) => `Shared snapshot · unlisted · captured ${captureDate(data)}${expires ? ` · expires ${expires}` : ""}` },
+  address: { pill: "Public address", eyebrow: (data, expires) => `Public address · captured ${captureDate(data)}${expires ? ` · expires ${expires}` : ""}` },
   local: { pill: "Local preview", eyebrow: () => "Local preview · nothing uploaded" },
 };
 function captureDate(data) {
@@ -150,13 +151,17 @@ export async function boot(root) {
       root.append(viewerState("The stored JSON cannot be read", "The stored snapshot JSON could not be parsed. The record was not rendered. Ask the publisher for a new link, or recover a saved publication receipt.", { recovery: true }));
       return;
     }
-    const shareId = location.pathname.match(/^\/s\/([0-9a-f]{32})$/)?.[1];
-    const mode = shareId ? "shared" : "local";
+    // The server names the stored id and the address it was asked for; a page
+    // without them (the static viewer) is a local preview.
+    const shareId = /^[0-9a-f]{32}$/.test(root.dataset.shareId || "") ? root.dataset.shareId : location.pathname.match(/^\/s\/([0-9a-f]{32})$/)?.[1];
+    const sharePath = shareId ? root.dataset.sharePath || `/s/${shareId}` : "";
+    const mode = !shareId ? "local" : sharePath === `/s/${shareId}` ? "shared" : "address";
     const expires = shareId ? isoDay(root.getAttribute("data-expires")) : "";
     const rendered = renderSnapshot(root, data, { mode });
     if (rendered.ok) markMode(mode, data, expires);
     if (rendered.ok && shareId) root.prepend(createWorkbench({data,mode:"shared",id:shareId}));
-    root.append(deletePanel({ expires }));
+    if (rendered.ok && mode === "address") root.prepend(addressNote(sharePath, shareId));
+    root.append(deletePanel({ expires, id: shareId }));
     revealHash(root);
     return;
   }
@@ -745,10 +750,29 @@ function trackSections(navs, blocks, controller) {
   return update;
 }
 
-function deletePanel({ expires = "" } = {}) {
-  const match = location.pathname.match(/^\/s\/([0-9a-f]{32})$/);
-  if (!match) return el("span");
-  const id = match[1];
+/** The address this page was opened at, as the link to share, with the fixed `/s/<id>` beside it. */
+function addressNote(path, id) {
+  if (!/^\/[a-z0-9-]+(?:\/(?:latest|lkg|\d{4}-\d{2}-\d{2}))?$/.test(path)) return el("span");
+  const url = new URL(path, location.origin).href;
+  const fixed = new URL(`/s/${id}`, location.origin).href;
+  const copy = el("button", { type: "button", class: "ghost", "data-address-copy": "" }, ["Copy address"]);
+  copy.addEventListener("click", async () => {
+    let copied = true;
+    try { await navigator.clipboard.writeText(url); } catch { copied = false; }
+    copy.textContent = copied ? "Copied" : "Copy failed";
+    setTimeout(() => { copy.textContent = "Copy address"; }, 1200);
+  });
+  return el("section", { class: "address-note", "data-share-address": "", "aria-label": "Address" }, [
+    el("p", { class: "command-line" }, [el("a", { href: path }, [url]), copy]),
+    el("p", { class: "muted" }, [
+      "Anyone who knows the username can open this address; it can point at a newer snapshot later. This exact snapshot stays at ",
+      el("a", { href: `/s/${id}` }, [fixed]), ".",
+    ]),
+  ]);
+}
+
+function deletePanel({ expires = "", id = "" } = {}) {
+  if (!/^[0-9a-f]{32}$/.test(id || "")) return el("span");
   const input = el("input", {
     id: "delete-token", type: "password", autocomplete: "off", spellcheck: "false",
     placeholder: "Delete token",

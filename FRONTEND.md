@@ -191,3 +191,40 @@ files it names. No new page, framework or runtime dependency.
   with Cancel/Escape and restore focus. Completion moves focus to the list
   heading or status notice. Failure does not clear unconfirmed state. Exact
   accessibility changes are in ACCESSIBILITY.md.
+
+## Usernames and the real example (2026-11-10)
+
+- `/account` asks for a username right after sign-in: a first-run card above
+  the grid with the field prefilled from a valid provider handle (`@VeigaPunk`
+  becomes `veigapunk`), the address it gives and the sentence that anyone who
+  knows the name can open the snapshots kept in the account. "Skip for now"
+  is remembered in the browser and moves the same form below the grid. Once
+  set, the section lists the root, `latest` and `lkg` addresses with Copy and
+  what each serves now, with Change and Remove behind inline confirmations.
+  Invalid, reserved and taken names are field errors; availability is only
+  learned by trying.
+- With a username, each listed snapshot shows its dated address (on the row
+  that date resolves to) and two toggle pills, "Mark as last known good" and
+  "Show at <host>/<name>/". A marked row says it is not rotated out and still
+  expires on its date; the places-used line names the oldest unmarked
+  snapshot as the next one replaced.
+- The publish panel's account choice says the snapshot will also be at
+  `<host>/<name>/latest`; the result card shows that address with Copy above
+  the unlisted `/s/<id>` link.
+- A username address opens the same viewer as `/s/<id>`: the pill and eyebrow
+  say "Public address", a note above the record gives the address to share
+  with Copy and the fixed `/s/<id>` link, and the no-JS summary links the
+  address's `.md` sheet. The sheet's own links use the address too.
+- The landing's example is the owner's real snapshot. The hero record card
+  carries that machine's values (host `plazir27`, Arch Linux, kernel
+  7.2.11-arch1-1, AMD Ryzen 9 9950X, 30.3 GiB, RTX 5070, 1537 packages, 674
+  configs, 259 redactions, six real folder files with their hashes) as static
+  HTML, labelled "Real machine", and the header's "Example ↗", the hero's
+  "A real snapshot ↗" and the footers' "Explore a real snapshot" open
+  `/veigapunk/2026-11-10`. The synthetic fixture stays, labelled synthetic,
+  for `?demo=1`, the five tools, "Load sample" and the links on the 404 and
+  recovery pages. The ledger gained one username sentence; the estimates
+  caution, the 180-day row and the JSON line were shortened and the hero pill
+  and caption lost their dates and link, so the landing measures 4.557 screens
+  at 1440×900 and 7.435 at 390×844 (limits 4.6 and 7.5; `2c35cb0` measured
+  4.560 and 7.479 the same way).

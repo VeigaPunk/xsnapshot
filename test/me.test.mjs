@@ -45,7 +45,7 @@ test('signed-in history includes safe descriptive fields, paths and drops expire
   assert.equal(response.status, 200); assert.equal(body.signed_in, true);
   assert.equal(body.provider, identity.provider); assert.equal(body.label, identity.label);
   assert.equal(body.limit, 10); assert.equal(body.retention_days, 180); assert.deepEqual(body.providers, ['kimi']);
-  assert.deepEqual(body.snapshots, [{ ...entry(2), path: `/s/${entry(2).id}` }, { ...entry(1), path: `/s/${entry(1).id}` }]);
+  assert.deepEqual(body.snapshots, [{ ...entry(2), path: `/s/${entry(2).id}`, capture_date: '2027-01-01' }, { ...entry(1), path: `/s/${entry(1).id}`, capture_date: '2027-01-01' }]);
   assert.equal(JSON.stringify(body).includes(secret), false);
 });
 
@@ -61,7 +61,7 @@ test('account history drops an expired entry that was already stored, rather tha
   await addUserSnapshot(bucket, identity, entry(3, '1970-01-02T00:00:00.000Z'), { now: new Date(0) });
   const response = await onRequestGet(ctx);
   assert.equal(response.status, 200);
-  assert.deepEqual((await response.json()).snapshots, [{ ...entry(1), path: `/s/${entry(1).id}` }]);
+  assert.deepEqual((await response.json()).snapshots, [{ ...entry(1), path: `/s/${entry(1).id}`, capture_date: '2027-01-01' }]);
 });
 
 test('signed-in me without R2 answers binding_missing without storage access', async () => {

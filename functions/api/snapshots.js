@@ -65,6 +65,7 @@ async function completeOwnedPublish(context, id, token, now, data, session) {
     listed = await addUserSnapshot(context.env.SNAPSHOTS, session, {
       id, published_at: now.toISOString(), expires_at: expiresAt,
       snapshot_id: displayText(data.snapshot_id), host: displayText(data.host?.hostname),
+      captured_at: displayText(data.captured_at),
     });
   } catch {
     try { await removeSnapshot(context.env.SNAPSHOTS, id); } catch { /* Retry confirms the new object is absent. */ }
@@ -90,6 +91,7 @@ async function recoveryResponse(context, existing, id, parsed, token, session, n
     expires_at: existing.expiresAt || publicationExpiry(now, true),
     snapshot_id: displayText(existing.object.customMetadata?.snapshot_id || parsed.data.snapshot_id),
     host: displayText(parsed.data.host?.hostname),
+    captured_at: displayText(parsed.data.captured_at),
   });
   // Never treat the recovered id as its own rotation target after a full-list re-add.
   const rotated = listed.rotated.filter(entry => entry.id !== id);

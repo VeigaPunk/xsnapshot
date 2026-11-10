@@ -492,6 +492,17 @@
   margin-top: 16px;
 }
 
+/* a username address (viewer.js addressNote): the address to share, then the fixed link */
+.address-note {
+  margin: 0 0 40px;
+}
+.address-note > .muted {
+  max-width: 72ch;
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
 /* server-rendered summary (share-summary.js), readable without JS */
 .snapshot-access {
   margin-bottom: 56px;

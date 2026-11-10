@@ -16,6 +16,8 @@ const KNOWN_TOP = [
 ];
 const NOT_RECORDED = "not recorded";
 const ID_SHAPE = /^[0-9a-f]{32}$/;
+/** A username address: `/<name>`, `/<name>/latest`, `/<name>/lkg` or `/<name>/<YYYY-MM-DD>`. */
+const ADDRESS_SHAPE = /^\/[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){1,29}(?:\/(?:latest|lkg|\d{4}-\d{2}-\d{2}))?$/;
 
 /** A value as an inline part, or null when it is missing or empty. */
 function part(value) {
@@ -127,8 +129,10 @@ function header(out, data, options) {
   field(body, "Snapshot", data.snapshot_id);
   if (typeof options.expiresAt === "string" && options.expiresAt !== "") field(body, "Expires", options.expiresAt);
   if (linked) {
-    push(body, `- Interactive page: ${base}/s/${options.id}`);
-    push(body, `- This sheet: ${base}/s/${options.id}.md`);
+    const page = `${base}${options.path}`;
+    push(body, `- Interactive page: ${page}`);
+    push(body, `- This sheet: ${page}.md`);
+    if (options.path !== `/s/${options.id}`) push(body, `- Unlisted link to this exact snapshot: ${base}/s/${options.id}`);
     push(body, `- JSON: ${base}/api/snapshots/${options.id}`);
   }
   push(body, "- Placeholders such as `<ip>`, `<mac>`, `<uuid>`, `<email>` and `<redacted>` stand for values the collector removed.");
@@ -897,16 +901,19 @@ function otherFields(out, data) {
 }
 
 /** Render a snapshot record as a Markdown-safe plain-text sheet. */
-export function renderSheet(data, { id = "", origin = "", expiresAt = "", brief = false } = {}) {
+export function renderSheet(data, { id = "", origin = "", path = "", expiresAt = "", brief = false } = {}) {
   const out = [];
   const record = asObject(data);
   const base = linkBase(origin);
+  const safeId = typeof id === "string" ? id : "";
+  const page = typeof path === "string" && ADDRESS_SHAPE.test(path) ? path : `/s/${safeId}`;
   const options = {
-    id: typeof id === "string" ? id : "",
+    id: safeId,
     origin: typeof origin === "string" ? origin : "",
+    path: page,
     expiresAt: typeof expiresAt === "string" ? expiresAt : "",
     brief: brief === true,
-    link: base !== "" && ID_SHAPE.test(typeof id === "string" ? id : "") ? ` at ${base}/s/${id}.md` : "",
+    link: base !== "" && ID_SHAPE.test(safeId) ? ` at ${base}${page}.md` : "",
   };
   header(out, record, options);
   glance(out, record);

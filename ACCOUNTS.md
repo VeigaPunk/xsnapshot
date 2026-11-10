@@ -1,8 +1,8 @@
 # Accounts
 
-Sign-in is optional. Publishing without an account produces an anonymous snapshot that lasts 30 days. A snapshot published with a valid session lasts 180 days and is added to that account's list. Each list holds at most 10 snapshots; after a list is full, the next new publication removes the oldest entry by `published_at` and deletes its object best-effort. If the list update cannot be committed, the new object is removed and the publication answers `503 store_failed`.
+Sign-in is optional. Publishing without an account produces an anonymous snapshot that lasts 30 days. A snapshot published with a valid session lasts 180 days and is added to that account's list. Each list holds at most 10 snapshots; after a list is full, the next new publication removes the oldest entry by `published_at` that no address pointer names (see [Usernames and public addresses](#usernames-and-public-addresses)) and deletes its object best-effort. If the list update cannot be committed, the new object is removed and the publication answers `503 store_failed`.
 
-An unlisted link is readable by anyone who has it. An account lists your links; it does not make them private.
+An unlisted link is readable by anyone who has it. An account lists your links; it does not make them private. A username is different on purpose: the addresses under it are public to anyone who knows the name.
 
 ## Providers and identity
 
@@ -47,19 +47,22 @@ The user record is `users/<userKey>.json` in the same `SNAPSHOTS` R2 binding:
   "v": 1,
   "provider": "github",
   "created_at": "…",
+  "username": "veigapunk",
+  "pins": { "lkg": "…32 hex… or null", "front": "…32 hex… or null" },
   "snapshots": [
     {
       "id": "…32 hex…",
       "published_at": "…",
       "expires_at": "…",
       "snapshot_id": "…",
-      "host": "…"
+      "host": "…",
+      "captured_at": "…"
     }
   ]
 }
 ```
 
-The record stores the hashed account key in its object key, the provider name, its creation time, and each snapshot's id, publication and expiry times, capture date and host name. `snapshot_id` and `host` are stored only when they are strings, truncated to 128 characters; the host comes from `host.hostname` and otherwise is empty. This is the captured machine name, not the provider's account name.
+The record stores the hashed account key in its object key, the provider name, its creation time, the username when one is set, the two address pointers when either is set, and each snapshot's id, publication and expiry times, capture date, capture time and host name. `snapshot_id`, `host` and `captured_at` are stored only when they are strings, truncated to 128 characters; entries listed before 2026-11-10's username release have no `captured_at`. The host comes from `host.hostname` and otherwise is empty. This is the captured machine name, not the provider's account name.
 
 Writes use ETag-conditional puts and retry up to three times. A read sorts the list newest first and filters expired entries, including entries whose expiry equals the current time, without rewriting the stored record. Malformed records are treated as an empty account rather than returned to the browser.
 
@@ -84,6 +87,27 @@ Best-effort rotation checks the current object's owner matches the publishing se
 
 Deleting an account or a snapshot through the account page also removes that tab's saved delete-token entry for the affected id. Signing out does not clear tab tokens and does not delete the account list: signing in with the same provider identity displays that list again.
 
-`GET /api/me` is the own-account list, not a general index. While signed out it returns `signed_in: false` and the enabled provider ids; while signed in it returns the provider, cookie label, 10-entry limit, 180-day retention and own snapshots newest first, each with its id, `/s/<id>` path, publication/expiry timestamps, capture date and host. Account and auth responses use `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow`.
+`GET /api/me` is the own-account list, not a general index. While signed out it returns `signed_in: false` and the enabled provider ids; while signed in it returns the provider, cookie label, the username this account holds (or `null`), the two pointers, 10-entry limit, 180-day retention and own snapshots newest first, each with its id, `/s/<id>` path, publication/expiry timestamps, capture date and host, and `capture_date`. Account and auth responses use `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow`.
+
+## Usernames and public addresses
+
+A signed-in account can hold one username: 2 to 30 of `a-z`, `0-9` and single hyphens, starting and ending with a letter or digit, stored and compared lower-case. Reserved names (`public/assets/username.js`) cover every top-level path and file of `public/` and `functions/` (a test derives that set from the tree), the address words `latest` and `lkg`, paths the platform answers itself or that name the source folders (`cdn-cgi`, `well-known`, `functions`, `public`), and a fixed list of names that could become a route or mislead (`admin`, `support`, `login`, `settings`, `www`, `security`, `xsnapshot`, `me`, `new`, `u`, `snapshots`, `privacy` and others).
+
+After sign-in the account page shows a first-run block above everything else while no username is set: a field prefilled from the provider label when that label is a valid unreserved name (`@VeigaPunk` becomes `veigapunk`), the address it gives, and that anyone who knows the name can open the snapshots kept in this account. "Skip for now" is remembered in that browser (`localStorage`); the same form stays on the page. Once set, the section shows the name, the root, `latest` and `lkg` addresses with Copy and what each serves now, and Change and Remove.
+
+**Addresses.** `/<name>` (and `/<name>/`) serves the snapshot the owner chose to show there, else the newest; `/<name>/latest` the newest kept snapshot; `/<name>/lkg` the one marked last known good, else the newest; `/<name>/<YYYY-MM-DD>` the newest kept snapshot captured that day (`snapshot_id` when it is a date, else the date part of `captured_at`; for an entry without `captured_at` the stored record is read). Each has a `.md` sheet form. They are served exactly like `/s/<id>`: `noindex`, `Cache-Control: private, no-store` because their meaning moves with each publication, the snapshot's expiry. A snapshot behind an address is still an owned object of that account; expired, deleted or foreign objects are skipped, so they never resolve. A name no account holds is not an address at all: its paths behave exactly as before usernames existed (the static 404). A held name with nothing to show answers the designed 404 of `/s/<id>`. Removing the name makes every address answer 404 at once.
+
+**The fixed link travels with every address.** An address page and its sheet name the snapshot's fixed `/s/<id>` link (the page's share note, the sheet's "Unlisted link to this exact snapshot" line, the JSON link). So anyone who opened an address also has the fixed link to that snapshot, and it keeps working after a newer publication, a moved pointer, a renamed or removed username: only deleting the snapshot stops it. Because dated addresses can be tried day by day, anyone who knows the name can find every kept snapshot with a distinct capture day and its fixed link.
+
+**Pointers.** `pins.lkg` and `pins.front` each name a listed snapshot or nothing (`PUT /api/me/pins`). A pointed snapshot is never the one an eleventh publication rotates out; it still expires on its own date, and deleting it clears the pointer. A pointer whose snapshot left the list is dropped on the next read and write.
+
+**Uniqueness.** R2 is the only store, and the claim object `usernames/<name>.json` is the single source of truth for who holds a name: `{ v, user: <userKey>, claimed_at }` while held, a tombstone `{ v, user: null, released_at }` once released. It is only ever written conditionally, never deleted (R2 has no conditional delete): created with `If-None-Match: *`, or written over exactly the ETag that was just read, which must be this account's own claim or a tombstone. An address resolves only when the claim names an account whose record names the same username; `GET /api/me` reports a username only under the same condition. Each account also keeps an empty marker `username-claims/<userKey>/<name>` per name it has tried to hold, so its claims can be found without its record.
+
+- *Claim or change:* write the marker, then the claim object (conditionally, as above; rewriting one's own claim changes its ETag), then the record's `username` against the record's ETag, then release the replaced name. If the record write fails, the claim is undone (released) before the request fails.
+- *Remove:* clear the record's `username` first, so the addresses stop at once, then release the claim.
+- *Release:* when the claim is this account's and its record no longer names the name, write a tombstone conditionally on the ETag read with that holder, then drop the marker. A claim written since by anyone, including this account taking the name back, changes the ETag, so a stale release cannot land.
+- *Account deletion:* after the record is gone (or when there never was one), release every name the account has a marker for.
+
+No sequence lets two accounts hold one name, and no sequence lets a stale release take a name from the account that holds it now. Remaining limits: (1) if a release or an undo itself fails (a storage error), the name stays held by its account, which can claim and release it again, and deleting the account frees it; (2) a claim that is still in flight while `DELETE /api/me` runs can finish after the release sweep, leaving that one name held (and a record holding only that username, which the same provider identity sees again on sign-in); (3) if an account's marker write succeeds but the claim is refused, the stray marker is harmless: release checks the holder.
 
 See [README.md](README.md#http-contract) for the complete HTTP surface and [SECURITY_HEADERS.md](SECURITY_HEADERS.md#accounts-and-credential-boundaries) for browser credential and `Origin` boundaries.

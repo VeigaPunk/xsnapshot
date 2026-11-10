@@ -190,7 +190,7 @@ content on the same column.
 
 Top-bar secondary links hide when the bar's own content box is ≤ 560px
 (`@container topbar`), so the CTA never wraps. The landing bar carries three
-secondary links (`Install`, `Sample ↗`, `Account`); `Account` is also in the
+secondary links (`Install`, `Example ↗`, `Account`); `Account` is also in the
 footer, so every destination stays reachable when they hide.
 
 ---
@@ -210,13 +210,14 @@ footer, so every destination stays reachable when they hide.
   value right, a `--line` rule under each row.
 
 ### Landing (`/`) order
-1. Top bar — wordmark; `Install`, `Sample ↗`, `Account` (to `/account`); CTA
-   pill `Open a snapshot`.
+1. Top bar — wordmark; `Install`, `Example ↗` (the real example,
+   `/veigapunk/2026-11-10`), `Account` (to `/account`); CTA pill `Open a snapshot`.
 2. Hero — a grid with three areas. Left top: eyebrow, `h1` "Your machine
    changes. *Your snapshot doesn’t.*" (the italic phrase is the one accent
    phrase), a three-sentence lede that stays within three lines at 1440 (one
    command, nothing uploads until you publish, one link for any assistant),
-   CTA + text link. Below it, 40px under the
+   CTA + text link ("A real snapshot ↗", to the same example; it stays on the
+   CTA's line at 390). Below it, 40px under the
    CTA: the install prompt line with Copy and one fine line — "Pinned to
    collector v1.0.0. Uploads nothing." with "Read the script first" on its own
    line (a block link, `width: fit-content`, 12px block padding for a 44px
@@ -240,15 +241,18 @@ footer, so every destination stays reachable when they hide.
    browser) + a compact `.use-list`: five hairline rows, each a link into
    `/view?demo=1&goal=…` (left, `minmax(0,15rem)`) and a description of at
    most eight words (right; stacked ≤ 480px), then a one-line estimates
-   caution. It lists the tools; it does not repeat `#ask`.
+   caution ("Estimates, not guarantees."). It lists the tools; it does not
+   repeat `#ask`.
 6. `04` Boundary — eyebrow and `h2` only, then one ledger, two columns:
    *Stays local* ("Everything else": report, seal, supporting files and
-   config contents) / *Only if you publish* (the snapshot JSON: hardware,
-   system, packages, services, desktop and a map of config files as paths,
-   sizes and hashes, not contents); the shared column lists the two lifetimes
-   as `.ledger-files` rows (30 days without an account, 180 days signed in,
-   last 10 listed, the 11th replaces the oldest) above the unlisted warning
-   and the delete token.
+   config contents) / *Only if you publish* (the snapshot JSON, in one line:
+   hardware, packages, services, config hashes, not contents); the shared
+   column lists the two lifetimes as `.ledger-files` rows (30 days without an
+   account; 180 days signed in, last 10 listed, the 11th replaces the oldest,
+   and one sentence on the username address `/<name>/latest`, public to anyone
+   who knows the name) above the unlisted warning and the delete token. That
+   sentence was paid for by shortening the estimates caution, the 180-day row
+   and the JSON line; the hero pill and caption lost their dates and link.
 7. `05` Import (`#share`) — lead + muted-numbered steps left (each step a bold
    run-in label and one sentence), drop zone right;
    `[data-stage]` renders the snapshot full width beneath. While it holds a
@@ -465,15 +469,19 @@ Label style on `--fill`. `caption` 700, left. Rows hover `--fill`.
 
 ### 6.9 The record (`viewer.css`; hero extras in `landing.css`)
 One component, two places. A `--r-card` box: bar (`snapshots/<snapshot_id>/`;
-the hero adds a `Synthetic sample` pill), host name, meta line
-(`captured_at · schema · collector`), spec rows (OS, Kernel, CPU, Memory, GPU),
-three big tabular counts (Packages, Configs, Redactions). The landing hero adds
-the folder as a hairline tree (each artifact's short SHA-256 from the fixture
-and its scope; `snapshot.json` is the only `Publishable` row, in lime, without
-an arrow because it is not a link) and a provenance caption: "Synthetic sample
-from `fixtures/sample-snapshot.json`. Not a real machine." Every hero value
-must equal what `viewer.js` renders for
-the fixture.
+the hero adds a `Real machine` pill), host name,
+meta line (`captured_at · schema · collector`), spec rows (OS, Kernel, CPU,
+Memory, GPU), three big tabular counts (Packages, Configs, Redactions). The
+landing hero adds the folder as a hairline tree (six real file names, each
+artifact's short SHA-256 from that folder's `ARTIFACTS.sha256` and its scope;
+`snapshot.json` is the only `Publishable` row, in lime, without an arrow
+because it is not a link) and a provenance caption: "A real machine, captured
+2026-11-10." (the hero's "A real snapshot ↗" link opens it). The
+hero is the owner's own capture (`plazir27`, 2026-11-10), written into the
+static HTML; the JSON itself is not in the repository, it lives at that
+address. Every hero value must equal what `viewer.js` renders for that
+published snapshot. The synthetic fixture keeps its `Synthetic sample` pill
+wherever it is still shown (`?demo=1`, the five tools, "Load sample").
 
 ### 6.10 Publish panel and workbench
 - `.publish`: `--r-card`, 1px `--line-control`, 30px padding (20/16 ≤ 720px).
@@ -574,6 +582,25 @@ freshly inserted `role="alert"` banner, as in §6.5).
   Published, Expires, stacked ≤ 480px), the link as a `.command-line` with
   `Copy link`, and `Delete…`. Then `.account-danger`, a `--danger`-edged card
   for deleting the account.
+- *Username:* while none is set, a first-run card (`.account-first-run`, a
+  `--line-control` `--r-card` box) sits above the grid, before everything
+  else: `h2` "Choose your username", the one sentence that anyone who knows
+  the name can open the snapshots kept here, a Label + text field prefilled
+  from a valid provider handle, a fine line with the address it gives
+  (`<host>/<name>/latest`), the `Claim username` pill, and `Skip for now`.
+  Skipped (remembered in that browser), the same form moves below the grid as
+  a hairline `.account-username` section above the list. Set, that section
+  shows the name in bold and an `.account-addresses` Label/value list (Root,
+  Latest, Last known good), each address as a `.command-line` with
+  `Copy address` and a muted line saying what it shows now, including
+  "(latest)" when nothing is chosen; then `Change…` (ghost) and `Remove…`
+  (danger) opening `.account-confirm` boxes. An invalid, reserved or taken
+  name marks the field `aria-invalid` with a `.field-error`. With a username
+  each list row adds its dated address (`.command-line`, above the `/s/`
+  link, only on the row that date serves) and two toggle pills,
+  `Mark as last known good` and `Show at <host>/<name>/` (`aria-pressed`,
+  accent edge when pressed); a pressed row says where it is served and that
+  it is not rotated out but still expires on its date.
 - *Confirmation:* `Delete…` and `Delete account…` open an inline
   `.account-confirm` (top hairline) that says what is removed, with a danger
   pill (`.account-danger-button`, the `.delete button` colours) and `Cancel`.
@@ -595,12 +622,17 @@ review stays loaded. The panel checks `/api/me` again when the tab regains
 focus or becomes visible, and re-renders only this block: the record, the
 review checkbox and the receipt are untouched. Signed in: a radiogroup of two
 `.check` rows, *Keep it in your account* (default; names the oldest snapshot
-it will replace when the list is full) and *Publish without the account*.
+without an address pointer it will replace when the list is full, and with a
+username says it will also be at `<host>/<name>/latest`) and *Publish without
+the account*.
 Only a publication kept in the account is sent with the session
 (`credentials: "same-origin"`); every other one keeps `credentials: "omit"`.
 
-**Result card.** After the link rows: an `Expires` Label row with the date
-(UTC) and its lifetime. Kept in the account: a line linking to the account
+**Result card.** Kept in an account with a username, it opens with a
+"Your address" row: `<host>/<name>/latest` as a `.command-line` with
+`Copy address` and a muted line that it moves on with the next publication;
+then the unlisted link rows. After the link rows: an `Expires` Label row with
+the date (UTC) and its lifetime. Kept in the account: a line linking to the account
 page and, when the response carries `rotated_id`, the snapshot that was
 deleted to make room. Asked to keep but answered `owner: false`: a line that
 says it was not kept.
@@ -608,7 +640,12 @@ says it was not kept.
 **Shared page.** With `data-expires` on `#xsnapshot-app` the eyebrow ends
 `· expires YYYY-MM-DD` and the delete panel states the date. When `/api/me`
 lists this snapshot, the delete panel hides the token field, says why, and
-deletes with the session; a refused session puts the token field back.
+deletes with the session; a refused session puts the token field back. The
+server names the stored id and the address asked for on the app root
+(`data-share-id`, `data-share-path`). At a username address the pill and
+eyebrow say "Public address", and an `.address-note` above the record gives
+that address with `Copy address` and the fixed `/s/<id>` link; the no-JS
+summary links that address's `.md` sheet.
 
 ### 6.11 Chrome
 - `.topbar`: sticky, `--topbar-h` 53px, `rgba(0,0,0,.72)` + `blur(12px)`,
@@ -718,7 +755,7 @@ squares); no horizontal scroll at 320px; colour never the only signal.
 ## 10. Do / Don't
 
 **Do**
-- Render the product's own artifact; derive every number from the fixture.
+- Render the product's own artifact; derive every number from the record it shows.
 - Use label/value rows and numbered lists; let hairlines separate.
 - Keep one primary button per view and one accent phrase per page.
 - State mechanics before promises: "It uploads nothing." "Unlisted does not
