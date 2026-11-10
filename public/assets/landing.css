@@ -449,6 +449,13 @@ main.wrap > .hero {
 [data-stage] > .banner:only-child {
   padding: 20px 24px;
 }
+/* Empty, the progress region collapses but stays rendered: a live region must
+   be in the accessibility tree before its text changes to be announced. */
+[data-import-progress]:empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 [data-stage] .block > h2:focus {
   outline: none; /* programmatic focus after a load; the status line announces it */
 }
