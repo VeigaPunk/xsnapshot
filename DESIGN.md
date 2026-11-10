@@ -172,15 +172,15 @@ inside `<span aria-hidden="true">` and CSS-drawn shapes.
 `100% − 32px` ≤ 720px (288px at 320). The top bar is full-bleed with its
 content on the same column.
 
-**Bands:** landing sections `padding: 72px 0` (88 ≥ 1500px, 56 ≤ 1000px,
-44 ≤ 720px), separated by one `--line` rule. Two-column bands use
+**Bands:** landing sections `padding: 56px 0` (72 ≥ 1500px, 44 ≤ 1000px,
+30 ≤ 720px), separated by one `--line` rule. Two-column bands use
 `minmax(0,1fr) minmax(0,1.25fr)` (hero `1fr 1fr`) with a 64px gap (40px
-≤ 1000px) and collapse to one column ≤ 900px.
+≤ 1000px) and collapse to one column ≤ 900px with a 30px gap.
 
 | Breakpoint | Rule |
 | --- | --- |
 | 320px | Floor: `scrollWidth <= innerWidth`, before and after a snapshot renders |
-| 480px | Hero record drops spec rows and hash column; record counts tighten their tracking; spec lists stack label over value; the local-file findings table stacks into labelled records with its header row visually hidden but still in the accessibility tree (§5); command text 12px; the recovery page's receipt picker takes the full row, so `Clear receipt` wraps beneath it (§6.10b); status pages use a 36px `h1` and 44px block padding (`status.css`) |
+| 480px | Hero record drops spec rows and hash column and lists only the first three folder files (`snapshot.json`, `REPORT.md`, `ARTIFACTS.sha256`); record counts tighten their tracking; spec lists keep the label beside the value in an 88px column with 10px row padding; landing section `h2` margins drop to 12px and `.use-list` rows to 12px; the tool rows in `#why` stack link over description; the local-file findings table stacks into labelled records with its header row visually hidden but still in the accessibility tree (§5); command text 12px; the recovery page's receipt picker takes the full row, so `Clear receipt` wraps beneath it (§6.10b); status pages use a 36px `h1` and 44px block padding (`status.css`) |
 | 600px | Tool grids → one column; inventory table becomes labelled records; workbench tabs become a 3-column grid (2 ≤ 420px) |
 | 720px | Column margin 16px; ledger stacks; import buttons stretch full width (the command's own wrap is a container query, §6.6) |
 | 900px | Landing two-column bands → one column |
@@ -214,30 +214,43 @@ footer, so every destination stays reachable when they hide.
    pill `Open a snapshot`.
 2. Hero — a grid with three areas. Left top: eyebrow, `h1` "Your machine
    changes. *Your snapshot doesn’t.*" (the italic phrase is the one accent
-   phrase), a three-sentence lede, CTA + text link. Below it, 40px under the
+   phrase), a three-sentence lede that stays within three lines at 1440 (one
+   command, nothing uploads until you publish, one link for any assistant),
+   CTA + text link. Below it, 40px under the
    CTA: the install prompt line with Copy and one fine line — "Pinned to
    collector v1.0.0. Uploads nothing." with "Read the script first" on its own
    line (a block link, `width: fit-content`, 12px block padding for a 44px
    target). No "·" separators, so none can sit next to a line break. Right: **the record**
    (§6.9). ≤ 900px the order is copy → record → install, and ≤ 480px the
-   record drops its spec rows so path, host, counts and folder reach the first
-   screen.
-3. `01` Ask (`#ask`) — sticky lead left; right: a Label kicker, one example
-   message as a `pre` (the share URL with `<id>`, then a question; base `pre`
-   component, no lime), then four unnumbered hairline rows from `.use-list`
-   (h3 question, one sentence on what in the record answers it, no links),
-   then the point-in-time note (`.context-note`).
-4. `02` Commit (`#commit`) — sticky lead left; right a `.spec-list` with five
-   rows (Dated, Hashed, Unchanging, Comparable, Kept) and one link to the Changes
-   tool (`/view?demo=1&goal=compare`).
-5. `03` Uses (`#why`) — sticky lead + five unnumbered hairline rows (h3,
-   sentence, link into `/view?demo=1&goal=…`), then the point-in-time
-   disclaimer; re-introduced as what you can do with the record yourself.
-6. `04` Boundary — one ledger, two columns: *Stays local* / *Only if you
-   publish*; the shared column lists the two lifetimes as `.ledger-files` rows
-   (30 days without an account, 180 days signed in, last 10 kept, an eleventh
-   replaces the oldest) above the unlisted warning.
-7. `05` Import (`#share`) — lead + muted-numbered steps left, drop zone right;
+   record drops its spec rows and keeps three folder files so path, host,
+   counts and folder reach the first screen.
+3. `01` Ask (`#ask`) — sticky lead left (two sentences); right: a Label
+   kicker, one example message as a `pre` (the share URL with `<id>`, then a
+   question; base `pre` component, no lime), then four unnumbered hairline
+   rows from `.use-list` (h3 question a person would type, one sentence on
+   what the record gives the assistant, no links), in this order: set it up
+   like last time (or the install commands), switching systems, will this run
+   on my PC, what changed since last month. The point-in-time caution
+   (`.context-note`, 20px above) closes the right column.
+4. `02` Commit (`#commit`) — sticky lead left (the analogy in three short
+   sentences); right a `.spec-list` with four one-line rows (Dated, Hashed,
+   Unchanging, Comparable) and one link to the Changes tool
+   (`/view?demo=1&goal=compare`). Retention lives in the boundary ledger only.
+5. `03` Uses (`#why`) — sticky lead (one sentence: every tool runs in the
+   browser) + a compact `.use-list`: five hairline rows, each a link into
+   `/view?demo=1&goal=…` (left, `minmax(0,15rem)`) and a description of at
+   most eight words (right; stacked ≤ 480px), then a one-line estimates
+   caution. It lists the tools; it does not repeat `#ask`.
+6. `04` Boundary — eyebrow and `h2` only, then one ledger, two columns:
+   *Stays local* ("Everything else": report, seal, supporting files and
+   config contents) / *Only if you publish* (the snapshot JSON: hardware,
+   system, packages, services, desktop and a map of config files as paths,
+   sizes and hashes, not contents); the shared column lists the two lifetimes
+   as `.ledger-files` rows (30 days without an account, 180 days signed in,
+   last 10 listed, the 11th replaces the oldest) above the unlisted warning
+   and the delete token.
+7. `05` Import (`#share`) — lead + muted-numbered steps left (each step a bold
+   run-in label and one sentence), drop zone right;
    `[data-stage]` renders the snapshot full width beneath. While it holds a
    rendered record the stage is a `role="region"` labelled "Snapshot preview
    and publish review"; `home.js` removes both when a new import starts, and
@@ -247,8 +260,14 @@ footer, so every destination stays reachable when they hide.
    the accessibility tree, rows and cells keep their roles with explicit
    header references, each stacked cell shows its label, and the caption spans
    the row.
-8. `06` Install (`#install`) — lead + pin left; command and a spec list right.
+8. `06` Install (`#install`) — lead + pin left; command and a spec list right
+   (Needs, Verifies, Reads, Writes, Coverage, Is not; one line each at 1440),
+   then the script, source and back-to-import links.
 9. Footer.
+
+The landing is held to a budget, measured with no record loaded: at most 800
+words across the sections, 4.6 screens tall at 1440×900 and 7.5 at 390×844.
+A change that adds copy removes some elsewhere.
 
 The two-column bands (`.ask`, `.commit`, `.uses`, `.import-grid`, `.install`)
 share `minmax(0,1fr) minmax(0,1.25fr)` and a 64px gap (40px ≤ 1000px), and
@@ -452,8 +471,8 @@ three big tabular counts (Packages, Configs, Redactions). The landing hero adds
 the folder as a hairline tree (each artifact's short SHA-256 from the fixture
 and its scope; `snapshot.json` is the only `Publishable` row, in lime, without
 an arrow because it is not a link) and a provenance caption: "Synthetic sample
-from `fixtures/sample-snapshot.json`. Not a real machine. Only `snapshot.json`
-can be published." Every hero value must equal what `viewer.js` renders for
+from `fixtures/sample-snapshot.json`. Not a real machine." Every hero value
+must equal what `viewer.js` renders for
 the fixture.
 
 ### 6.10 Publish panel and workbench
