@@ -18,6 +18,8 @@ let importing;
 function beginImport() {
   importing?.abort();
   importing = new AbortController();
+  stage?.removeAttribute("role");
+  stage?.removeAttribute("aria-label");
   if (dropStatus) dropStatus.textContent = "";
   stage?.replaceChildren();
   return { turn: ++generation, signal: importing.signal };
@@ -81,6 +83,8 @@ async function load(files, turn, signal, { sample: isSample = false } = {}) {
     const imported = await importSnapshot(files, { signal });
     if (turn !== generation) return;
     importProgress.textContent = "";
+    stage.setAttribute("role", "region");
+    stage.setAttribute("aria-label", "Snapshot preview and publish review");
     stage.replaceChildren();
     const render = el("div", { class: "render" });
     stage.append(render);
@@ -112,7 +116,9 @@ function publishPanel(imported, turn, isSample = false) {
     ? "I reviewed this REPORT.md, the excluded-material list, and the identifier scan. I want to publish only this snapshot JSON."
     : "I reviewed this snapshot JSON and its identifier scan. I want to publish only this snapshot JSON.");
   const button = el("button", { type: "button" }, ["Publish unlisted link"]);
-  const status = el("p", { class: "status", role: "status" });
+  const status = el("p", { class: "status publish-status", role: "status" });
+  status.tabIndex = -1;
+  status.addEventListener("focus", () => status.scrollIntoView?.({ block: "nearest" }));
   const result = el("div", { class: "publish-result" });
   const workbench = gate.ok ? createWorkbench({data:gate.data,mode:"local"}) : null;
   const panel = el("section", { class: "publish" }, [
@@ -170,11 +176,13 @@ function publishPanel(imported, turn, isSample = false) {
       if (recovery) recovery.open = false;
       result.append(published(body));
       workbench?.replaceWith(createWorkbench({data:gate.data,mode:"shared",id:body.id}));
+      status.focus();
     } catch {
       status.textContent = receipt
         ? "The publish outcome is uncertain. Do not retry automatically. Your private recovery receipt below contains the prepared link and delete token, even if the response was lost. Open the link to check; a missing page does not prove a delayed request cannot finish."
         : "Publication could not be prepared securely. Nothing was uploaded. Reload the page before trying again.";
       // No blind retries after a network failure: they may create orphaned objects.
+      if (receipt) status.focus();
     } finally {
       publishing = false;
       for (const control of [input, folder, sample].filter(Boolean)) control.disabled = false;
@@ -233,7 +241,7 @@ function recoveryCard(receipt,saved) {
     el('p',{},['Delete token: ',el('code',{},[receipt.delete_token])]),
     el('p',{class:'muted'},[saved?'Delete token is also available in this tab until it closes.':'This browser could not keep the token in session storage. Save or copy this receipt before leaving.']),
     download,smallButton('Copy recovery token',receipt.delete_token),status,
-    el('p',{},['After closing this tab, open the saved receipt on the ',el('a',{href:'/recover.html',target:'_blank',rel:'noopener noreferrer'},['recovery page']),'.']),
+    el('p',{},['After closing this tab, open the saved receipt on the ',el('a',{href:'/recover',target:'_blank',rel:'noopener noreferrer'},['recovery page']),'.']),
   ]);
   download.addEventListener('click',()=>{
     let url;

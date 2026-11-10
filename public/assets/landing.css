@@ -446,6 +446,19 @@ main.wrap > .hero {
 [data-stage] {
   margin-top: 40px;
 }
+/* the publish outcome is a focus destination; tool readouts inside the stage
+   are also role=status and must keep their own styles */
+.publish-status:not(:empty) {
+  padding: 12px 16px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--r-field);
+  background: var(--fill);
+  color: var(--text);
+}
+.publish-status:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 [data-stage] > .banner:only-child {
   padding: 20px 24px;
 }
@@ -621,6 +634,31 @@ main.wrap > .hero {
   .steps li {
     grid-template-columns: 24px minmax(0, 1fr);
     gap: 12px;
+  }
+  .local-findings .table-wrap {
+    overflow: visible;
+  }
+  .local-findings table,
+  .local-findings tbody,
+  .local-findings tbody tr {
+    display: block;
+  }
+  .local-findings thead {
+    display: none;
+  }
+  .local-findings tbody tr > * {
+    display: block;
+    border-bottom: 0;
+  }
+  .local-findings tbody th {
+    padding-bottom: 8px;
+  }
+  .local-findings tbody td {
+    padding-block: 0 8px;
+  }
+  .local-findings tbody td:last-child::before {
+    content: "Total matches: ";
+    color: var(--muted);
   }
 }
 @media (forced-colors: active) {

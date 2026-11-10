@@ -73,6 +73,7 @@ test('folder review stays local, inert, consent-gated, exact-byte and single-sub
  finish(response(prepared)); await until(()=>document.querySelector('.result-card'));
  assert.equal(sessionStorage.getItem(`xsnapshot:delete:${prepared.id}`),prepared.delete_token);assert.equal(publish.disabled,true);
  assert.equal(document.querySelector('[data-folder]').disabled,false);
+ await until(()=>document.activeElement===document.querySelector('.publish > .status'));
  ui.select('[data-file]',[new File([JSON.stringify(fixture)],'snapshot.json')]);
  await until(()=>document.querySelector('.publish h2')?.textContent==='Preview only');
  ui.review();assert.equal(document.querySelector('.publish button').disabled,true);assert.equal(calls.length,1);
@@ -93,6 +94,7 @@ for (const [name,reply] of [
  await ui.load();ui.review();const publish=document.querySelector('.publish button');publish.click();
  await until(()=>document.querySelector('.status').textContent.includes('uncertain'));
  publish.click();ui.review();publish.click();assert.equal(calls,1);assert.equal(publish.disabled,true);
+ assert.equal(document.activeElement,document.querySelector('.publish > .status'));
  assert.equal(document.querySelector('.result-card'),null);assert.equal(sessionStorage.length,1);assert.ok(document.querySelector('.recovery-card a'));assert.match(document.querySelector('.recovery-card code').textContent,/^[A-Za-z0-9_-]{43}$/);
 });
 
@@ -201,6 +203,12 @@ test('file pickers reset before choosing, never during change or while publishin
 
 test('the sample loads as an honest JSON-only preview, announces itself and moves focus to the record', async t => {
  await browser(t,{fetch:async()=>new Response(JSON.stringify(fixture),{status:200})});
+ const stage=document.querySelector('[data-stage]');
+ assert.equal(stage.getAttribute('role'),null);
+ assert.equal(stage.getAttribute('aria-label'),null);
+ for (const element of document.querySelectorAll('[aria-label]')) {
+  assert.notEqual(element.tagName,'DIV');
+ }
  document.querySelector('[data-sample]').click();
  await until(()=>document.querySelector('.publish'));
  assert.match(document.querySelector('[data-drop-status]').textContent,/^Synthetic sample loaded below/);
@@ -209,6 +217,8 @@ test('the sample loads as an honest JSON-only preview, announces itself and move
  assert.match(document.querySelector('.publish .check').textContent,/I reviewed this snapshot JSON and its identifier scan/);
  assert.doesNotMatch(document.querySelector('.publish .check').textContent,/REPORT\.md/);
  assert.equal(document.querySelector('.publish > button').disabled,true);
+ assert.equal(stage.getAttribute('role'),'region');
+ assert.equal(stage.getAttribute('aria-label'),'Snapshot preview and publish review');
  assert.equal(document.activeElement,document.querySelector('[data-stage] .block > h2'));
  document.querySelector('[data-copy]').click();
  await until(()=>document.querySelector('[data-copy-status]').textContent!=='');

@@ -9,7 +9,7 @@ for (const lostDeleteResponse of [false, true]) test(`private receipt reopens in
   expect(uploaded.status()).toBe(201);
   let calls = [];
   try {
-    await page.goto('/recover.html');
+    await page.goto('/recover');
     const origin = new URL(page.url()).origin;
     const file = (site = origin) => ({ name: 'private-recovery.json', mimeType: 'application/json', buffer: Buffer.from(recoveryText(receipt, site)) });
     page.on('request', req => { if (new URL(req.url()).pathname.startsWith('/api/')) calls.push({method:req.method(),url:req.url(),headers:req.headers()}); });
