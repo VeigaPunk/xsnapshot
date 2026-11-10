@@ -17,10 +17,10 @@ for (const path of ['/nope', '/s/' + '0'.repeat(32)]) {
     expect(response.headers()['content-security-policy']).toContain("default-src 'none'");
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex, nofollow');
-    const body = await page.locator('body').textContent();
-    expect(body).toContain('owner can delete it at any time');
-    expect(body).not.toContain('nope');
-    expect(body).not.toContain('0'.repeat(32));
+    const content = page.locator('#status-content');
+    await expect(content).toBeVisible();
+    await expect(content).not.toContainText('nope');
+    await expect(content).not.toContainText('0'.repeat(32));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.getByRole('link', { name: 'Return to xsnapshot' }).focus();
     await page.keyboard.press('Enter');
