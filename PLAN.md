@@ -11,15 +11,15 @@ Expiry is stored on new objects, checked on reads and best-effort deleted then; 
 
 The link itself is now useful to a client that does not run JavaScript: a complete Markdown sheet renders every known section and generic unknown keys without parsing recorded data as markup. HTML pages retain the viewer and an escaped brief sheet; no third-party request, analytics beacon, never-expiring lifetime or config-body publication is promised. Retention, storage and the exact cookies are in `ACCOUNTS.md`; the route contract and environment variables are in `README.md`; the reader and credential rules are in `SECURITY_HEADERS.md`. This direction was released on 2026-11-10 with GitHub as the first configured provider; the checks are in `VERIFICATION.md`.
 
-**Repo state (2026-11-10):** `main` @ `1976a85`; production serves it (deployment `2c114643`, the third release of 2026-11-10; the previous deployment `08d76d61` of `32f0d4b` is the rollback target). PRs #1–#34 are merged on `main`: #32 is polish round two, #33 is accounts, the readable sheet and the new landing page, #34 is the shorter landing page and the cross-tab sign-in notice. GitHub sign-in is configured on production; Google, X and Kimi are not. On 2026-11-09 João approved, for that release only: merging verified PRs once CI is green, deploying to production on xsnapshot.app, releasing the collector under MIT, and the local-file findings policy below. On 2026-11-10 João approved merging and deploying the polish round (PR #30), and later that day asked for the accounts release to be deployed. The standing rule in `AGENTS.md` (no merge / deploy / DNS without João) is unchanged for future work — see `DEPLOY.md`.
+**Repo state (2026-11-10):** `main` @ `52347ca`; production deployment `ead96330` of 2026-11-10 has usernames and public addresses. PRs #1–#36 are merged on `main`: #32 is polish round two, #33 is accounts, the readable sheet and the new landing page, #34 is the shorter landing page and the cross-tab sign-in notice, #36 is usernames and public addresses. GitHub sign-in is configured on production; Google, X and Kimi are not. On 2026-11-09 João approved, for that release only: merging verified PRs once CI is green, deploying to production on xsnapshot.app, releasing the collector under MIT, and the local-file findings policy below. On 2026-11-10 João approved merging and deploying the polish round (PR #30), and later that day asked for the accounts release to be deployed. The standing rule in `AGENTS.md` (no merge / deploy / DNS without João) is unchanged for future work — see `DEPLOY.md`.
 
 This file is the implementable brief. Prefer the canvas for the product narrative; keep this file in sync when milestones move.
 
 ---
 
-## Usernames and public addresses (2026-11-10, branch `feat/usernames`, not merged)
+## Usernames and public addresses (2026-11-10, merged in PR #36)
 
-Owner's words: "ideally, should be xsnapshot.app/veigapunk/latest", "use my snapshot as example; not a mock one". A signed-in account can claim one username; the account page asks for it after sign-in (prefilled from the provider handle, skippable) and later shows the addresses, Change and Remove. The snapshots kept in the account are then public at `/<name>` (the one the owner shows there, default newest), `/<name>/latest`, `/<name>/lkg` (marked last known good, default newest) and `/<name>/<YYYY-MM-DD>`, each also as a `.md` sheet, served like `/s/<id>` and still `noindex`. Uniqueness is one R2 object per name created with `If-None-Match: *`; the remaining races are in `ACCOUNTS.md`. `public/_routes.json` keeps every static path out of the Functions worker. The landing's example is the owner's real snapshot at `/veigapunk/2026-11-10` once he claims `veigapunk` on production; until then those three links answer the designed 404. The synthetic fixture stays for tests, `?demo=1`, the five tools and "Load sample".
+Owner's words: "ideally, should be xsnapshot.app/veigapunk/latest", "use my snapshot as example; not a mock one". A signed-in account can claim one username; the account page asks for it after sign-in (prefilled from the provider handle, skippable) and later shows the addresses, Change and Remove. The snapshots kept in the account are then public at `/<name>` (the one the owner shows there, default newest), `/<name>/latest`, `/<name>/lkg` (marked last known good, default newest) and `/<name>/<YYYY-MM-DD>`, each also as a `.md` sheet, served like `/s/<id>` and still `noindex`. Uniqueness is one R2 object per name created with `If-None-Match: *`; the remaining races are in `ACCOUNTS.md`. `public/_routes.json` keeps every static path out of the Functions worker. The landing's example is the owner's real snapshot at `/veigapunk/2026-11-10`; the three example links open that public address. The synthetic fixture stays for tests, `?demo=1`, the five tools and "Load sample".
 
 ---
 
@@ -34,7 +34,7 @@ A record of a machine, not a disk image. Secrets stay out. Nothing uploads unles
 | Product | Any-user Deathstart-style PC snapshots |
 | Domain | xsnapshot.app (João owns) |
 | Product repo | VeigaPunk/xsnapshot (private; old X-archive site gone) |
-| Collector | VeigaPunk/xsnapshot-pc — `bin/xsnapshot` + `lib/xsnapshot.py`; MIT, release `v1.0.0` |
+| Collector | VeigaPunk/xsnapshot-pc — `bin/xsnapshot` + `lib/xsnapshot.py`, plus optional `bin/xsnapshot-repo` + `lib/xsnapshot_repo.py`; MIT, release `v1.1.0` |
 | Coord / Deathstart | VeigaPunk/xsnap_PC language only; **deathstart-app is out of v0** |
 | Stack | Cloudflare Pages + R2 + Pages Functions; wrangler; client-side render |
 | Auth | Optional account history (Google, GitHub, X and generic Kimi when configured) alongside unlisted id + delete token; publishing needs no account |
@@ -105,7 +105,7 @@ User PC → Collector (xsnapshot-pc) → local snapshot.json + REPORT.md
 | `public/assets/{home,viewer,schema,import}.js` | Ingest, render, empty/failure states, shared validate/scan and the import rejections |
 | `public/assets/{tokens,base,viewer,workbench,landing,status}.css` + `fonts/` | Design system (see `DESIGN.md`): tokens and self-hosted JetBrains Mono NL; shared chrome, controls and publication components; the rendered record; the local tools; the landing; the status pages |
 | `public/recover.html` | Private recovery receipt: check or delete a prepared publication |
-| `public/install.sh` | curl\|bash installer pinned to collector `v1.0.0` (LF via `.gitattributes`); see `INSTALLER.md` |
+| `public/install.sh` | curl\|bash installer pinned to collector `v1.1.0` (LF via `.gitattributes`); names the optional private-repository command; see `INSTALLER.md` |
 | `public/og.png`, `public/apple-touch-icon.png` | 1200×630 social card and 180×180 touch icon, generated by `node scripts/og-generate.mjs` |
 | `functions/api/snapshots.js` + `snapshots/[id].js` | Publish / get / delete; 405 with `Allow` for other methods |
 | `functions/api/[[path]].js` | JSON 404 for any `/api/` path no route handles, for every method |
@@ -155,7 +155,7 @@ The Pages project `xsnapshot` exists with `xsnapshot.app`, `www.xsnapshot.app` a
 | M1 | Scaffold: landing, viewer shell, sample JSON, wrangler | **Done** (PR #1) |
 | M2 | Functions: publish / get / delete + R2; local `wrangler pages dev` smoke | **Done** (PR #1) |
 | M3 | Privacy gate UI + identifier scan aligned to xsnapshot-pc tests | **Done** — verified in real Chromium and Firefox and against the real local Pages runtime on 2026-11-09 (`VERIFICATION.md`) |
-| M4 | Install line points at **tagged** xsnapshot-pc release; Linux copy verified | **Done** — collector `v1.0.0` (MIT); `install.sh` pinned to tag and commit (`INSTALLER.md`); real capture verified on Arch Linux |
+| M4 | Install line points at **tagged** xsnapshot-pc release; Linux copy verified | **Done** — collector `v1.1.0` (MIT, commit `f85db153`, adds the optional `xsnapshot-repo`); `install.sh` pinned to tag and commit (`INSTALLER.md`); real install run verified on Arch Linux for `v1.0.0` (2026-11-09) and `v1.1.0` (2026-11-10) |
 | M5 | João review → merge site PRs | **Done** — PRs #1–#26 merged; release PR approved to merge once CI is green |
 | M6 | Cloudflare Pages + R2 + xsnapshot.app DNS/TLS | **Done 2026-11-09** — live on `xsnapshot.app`; deployment and checks recorded in `VERIFICATION.md` |
 | M7 | Windows PowerShell collector port | Post-v0 launch (collector repo) |
@@ -168,7 +168,7 @@ Work **in this repo** unless the change belongs in `xsnapshot-pc`. Prefer small 
 1. WebKit runs only in CI (Ubuntu 24.04); Playwright's WebKit build does not launch on Arch.
 2. Real collector captures have been verified only on Arch Linux.
 3. Collector PRs still open in `xsnapshot-pc`: #6 (portable captures) and #7 (Windows, draft).
-4. The collector tag `v1.0.0` is unsigned.
+4. The collector tag `v1.1.0` is unsigned.
 5. Optional: redirect `www` → apex (today both are served).
 6. Real sign-in for Google, X and Kimi once each is configured (GitHub sign-in and a real-size publish were checked on production on 2026-11-10); the optional anonymous lifecycle rule is João's decision.
 7. Keep `npm test` + `npm run smoke` green (Node ≥ 22 for wrangler).
@@ -176,7 +176,7 @@ Work **in this repo** unless the change belongs in `xsnapshot-pc`. Prefer small 
 ## Open questions (João)
 
 1. **Import unit** — **Resolved:** complete folder to publish; single JSON as preview only (shipped implementation).
-2. **Install distribution** — **Resolved 2026-11-09:** public xsnapshot-pc tag `v1.0.0` under MIT; `install.sh` pinned to tag and commit.
+2. **Install distribution** — **Resolved 2026-11-10:** public xsnapshot-pc tag `v1.1.0` under MIT; `install.sh` pinned to tag and commit, with an optional private-repository command in the same release.
 3. **www** — **Resolved as current state:** dual-hosted (`www.xsnapshot.app` attached alongside the apex). A redirect remains optional.
 4. **Retention** — **Resolved 2026-11-10:** new anonymous objects live 30 days, owned snapshots 180 days; expiry is read-enforced and best-effort deleted. Each user keeps 10 and a newer publication rotates the oldest. Historic objects without expiry never expire except if João explicitly chooses an anonymous-prefix R2 lifecycle rule.
 5. **Publish gate** — **Resolved 2026-11-09:** hard block for the published JSON; acknowledgement for local-only files.

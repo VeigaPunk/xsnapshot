@@ -78,7 +78,7 @@ names. No new page, framework or runtime dependency.
 - The landing head gains Open Graph metadata, `twitter:card=summary_large_image`,
   a canonical URL and a 180×180 `apple-touch-icon`; `public/og.png` and the
   icon come from `node scripts/og-generate.mjs` (DESIGN.md §6.14).
-- The hero install note is now "Pinned to collector v1.0.0. Uploads nothing."
+- The hero install note is now "Pinned to collector v1.1.0. Uploads nothing."
   with "Read the script first" on its own line; no "·" separators remain.
 - Import progress is written into one polite `role="status"` region that
   exists before the first import; rejections are a fresh `role="alert"` with a
@@ -228,3 +228,14 @@ files it names. No new page, framework or runtime dependency.
   and caption lost their dates and link, so the landing measures 4.557 screens
   at 1440×900 and 7.435 at 390×844 (limits 4.6 and 7.5; `2c35cb0` measured
   4.560 and 7.479 the same way).
+
+## Optional private repository (2026-11-10)
+
+- The landing names collector `v1.1.0` and links its release. The install spec
+  list gains `Your own repo`: optional `xsnapshot-repo init` puts the folder in
+  a private GitHub repository the visitor owns, `update` adds the next snapshot
+  and the website is not involved. The boundary's local column links the
+  collector's `docs/PRIVATE-REPO.md` at that tag in one caption line
+  (`.ledger-note`). To stay in budget the `Is not` row and the "Then open that
+  folder" link were removed: the landing measures 4.579 screens at 1440×900 and
+  7.494 at 390×844 (limits 4.6 and 7.5), 695 words of main text at 1440.

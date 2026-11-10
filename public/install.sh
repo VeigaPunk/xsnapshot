@@ -4,12 +4,12 @@
 # The collector writes snapshot.json and REPORT.md. It does not upload.
 set -euo pipefail
 
-# Release pin: collector v1.0.0 (https://github.com/VeigaPunk/xsnapshot-pc/releases/tag/v1.0.0).
+# Release pin: collector v1.1.0 (https://github.com/VeigaPunk/xsnapshot-pc/releases/tag/v1.1.0).
 # The annotated tag peels to this exact commit; both are checked before anything runs.
 # Bump only to a new reviewed tag and its exact 40-hex commit, never a branch or "latest".
 # These are constants on purpose: no environment variable can override the pin.
-COLLECTOR_TAG="v1.0.0"
-COLLECTOR_COMMIT="022c6f91eaf0e84b55b2c53e92218e6c7ef39e4f"
+COLLECTOR_TAG="v1.1.0"
+COLLECTOR_COMMIT="f85db15333a0e67cf62cd823112e81765cc30349"
 REPO_URL="https://github.com/VeigaPunk/xsnapshot-pc.git"
 if [[ -z "${COLLECTOR_TAG}" || ! "${COLLECTOR_COMMIT}" =~ ^[0-9a-f]{40}$ ]]; then
   echo "Installer unavailable: a verified tagged collector release has not been pinned." >&2
@@ -172,5 +172,7 @@ print("Nothing was uploaded.")
 print("Next: open https://xsnapshot.app and choose this complete folder (not just data/snapshot.json):")
 print("  " + str(snapshot))
 print("Review REPORT.md, excluded material, and the privacy findings before explicitly publishing.")
+print("Optional: keep this folder in a private GitHub repository you own (uploads the folder):")
+print("  " + str(source / "bin/xsnapshot-repo") + " --root " + str(state) + " init")
 print("JSON-only imports are local previews and cannot be published.")
 PY

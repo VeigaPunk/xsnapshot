@@ -219,7 +219,7 @@ footer, so every destination stays reachable when they hide.
    CTA + text link ("A real snapshot ↗", to the same example; it stays on the
    CTA's line at 390). Below it, 40px under the
    CTA: the install prompt line with Copy and one fine line — "Pinned to
-   collector v1.0.0. Uploads nothing." with "Read the script first" on its own
+   collector v1.1.0. Uploads nothing." with "Read the script first" on its own
    line (a block link, `width: fit-content`, 12px block padding for a 44px
    target). No "·" separators, so none can sit next to a line break. Right: **the record**
    (§6.9). ≤ 900px the order is copy → record → install, and ≤ 480px the
@@ -252,7 +252,9 @@ footer, so every destination stays reachable when they hide.
    and one sentence on the username address `/<name>/latest`, public to anyone
    who knows the name) above the unlisted warning and the delete token. That
    sentence was paid for by shortening the estimates caution, the 180-day row
-   and the JSON line; the hero pill and caption lost their dates and link.
+   and the JSON line; the hero pill and caption lost their dates and link. The
+   local column ends with one caption line (`.ledger-note`, 12px/17px, no
+   margin) linking the optional private repository.
 7. `05` Import (`#share`) — lead + muted-numbered steps left (each step a bold
    run-in label and one sentence), drop zone right;
    `[data-stage]` renders the snapshot full width beneath. While it holds a
@@ -265,8 +267,12 @@ footer, so every destination stays reachable when they hide.
    header references, each stacked cell shows its label, and the caption spans
    the row.
 8. `06` Install (`#install`) — lead + pin left; command and a spec list right
-   (Needs, Verifies, Reads, Writes, Coverage, Is not; one line each at 1440),
-   then the script, source and back-to-import links.
+   (Needs, Verifies, Reads, Writes, Coverage, Your own repo; one or two lines
+   each at 1440), then the script and source links. Your own repo names the
+   optional `xsnapshot-repo init` / `update` of collector `v1.1.0`; the
+   boundary's local column links its `docs/PRIVATE-REPO.md` in one caption line.
+   The row was paid for by dropping the `Is not` row and the "Then open that
+   folder" link.
 9. Footer.
 
 The landing is held to a budget, measured with no record loaded: at most 800
@@ -370,7 +376,7 @@ button). `[data-copy]` is 13px, 12px side padding, `min-width: calc(11ch + 24px)
 "Copied" and "Copy failed" never reflow; the result is also announced in a
 visually hidden `role=status` (`[data-copy-status]`).
 `.hero-install .fine` (the note under the hero command): 12px/17px `--muted`,
-  "Pinned to collector v1.0.0. Uploads nothing." then "Read the script first"
+  "Pinned to collector v1.1.0. Uploads nothing." then "Read the script first"
   as a block link (`display: block`, `width: fit-content`, `padding-block:
   12px` for a 44px target). It sits on its own line, so no separator can be
   orphaned at a line break.
