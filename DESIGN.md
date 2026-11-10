@@ -1,8 +1,9 @@
 # xsnapshot — DESIGN.md
 
 **Status:** binding visual direction for every xsnapshot surface: landing (`/`),
-viewer (`/view.html`), shared page (`/s/<id>`), local tools (the workbench) and
-recovery (`/recover.html`).
+viewer (`/view.html`), shared page (`/s/<id>`), local tools (the workbench),
+recovery (`/recover.html`) and the status pages (`/404.html` and the 503
+document).
 **Owner:** João. **Date:** 2026-11-09.
 **Stack:** static HTML + plain CSS + ES modules under `public/`; no build, no
 framework, no external requests (strict CSP, `font-src 'self'`).
@@ -11,13 +12,14 @@ Same lights-out terminal grammar and token names; its own accent and voice.
 **Implementation:** `public/assets/tokens.css` (tokens + `@font-face`),
 `base.css` (reset, type, chrome, controls, fields, notices, prompt line,
 tables, publication components and the recovery page), `viewer.css` (the
-rendered record: heading, sidenav, blocks, the record vocabulary, specs,
-folds, scan, inventory, delete panel, server summary), `workbench.css` (the
-local tools) and `landing.css`. Load order is always
+rendered record: heading, sidenav, section menu, empty and failure states,
+blocks, the record vocabulary, specs, folds, scan, inventory, delete panel,
+server summary), `workbench.css` (the local tools), `landing.css` (the landing)
+and `status.css` (the status pages' composition). Load order is always
 `tokens → base → viewer → workbench → page`; `/view.html` and `/s/<id>` load
-the first four, `/recover.html` the first two, `/` all five. Each component is
-defined in exactly one file. A value that is not in this document does not
-ship.
+the first four, `/recover.html` the first two, `/` all five, and the status
+pages `tokens → base → status`. Each component is defined in exactly one file.
+A value that is not in this document does not ship.
 
 ---
 
@@ -162,11 +164,11 @@ content on the same column.
 | Breakpoint | Rule |
 | --- | --- |
 | 320px | Floor: `scrollWidth <= innerWidth`, before and after a snapshot renders |
-| 480px | Hero record drops spec rows and hash column; record counts tighten their tracking; spec lists stack label over value; command text 12px |
+| 480px | Hero record drops spec rows and hash column; record counts tighten their tracking; spec lists stack label over value; command text 12px; the recovery page's receipt picker takes the full row, so `Clear receipt` wraps beneath it (§6.10b); status pages use a 36px `h1` and 44px block padding (`status.css`) |
 | 600px | Tool grids → one column; inventory table becomes labelled records; workbench tabs become a 3-column grid (2 ≤ 420px) |
 | 720px | Column margin 16px; ledger stacks; import buttons stretch full width (the command's own wrap is a container query, §6.6) |
 | 900px | Landing two-column bands → one column |
-| 1000px | Column margin 20px; viewer sidenav becomes a horizontal strip above the blocks |
+| 1000px | Column margin 20px; the viewer sidenav is replaced by the sticky `.section-jump` disclosure (§6.8) |
 | 1440px | Reference width for all measurements |
 | 1500px | Landing bands gain vertical rhythm only |
 
@@ -193,8 +195,10 @@ Top-bar secondary links hide when the bar's own content box is ≤ 560px
 1. Top bar — wordmark; `Uses`, `Install`, `Sample ↗`; CTA pill `Open a snapshot`.
 2. Hero — a grid with three areas. Left top: eyebrow, `h1` "Your PC, *on the
    record.*", a three-sentence lede, CTA + text link. Below it, 40px under the
-   CTA: the install prompt line with Copy and one fine line (pin · uploads
-   nothing · read the script, the last separator kept with its link). Right: **the record**
+   CTA: the install prompt line with Copy and one fine line — "Pinned to
+   collector v1.0.0. Uploads nothing." with "Read the script first" on its own
+   line (a block link, `width: fit-content`, 12px block padding for a 44px
+   target). No "·" separators, so none can sit next to a line break. Right: **the record**
    (§6.9). ≤ 900px the order is copy → record → install, and ≤ 480px the
    record drops its spec rows so path, host, counts and folder reach the first
    screen.
@@ -235,9 +239,10 @@ under reduced motion. One primary per view.
 **Links (one style).** In-content links are `--text` with a 1px underline at
 45% of their colour, solid and `--text-strong` on hover; an arrow after the
 label is the only lime part (`a:not(.button) > span[aria-hidden]`). Glue the
-arrow to the last word with `&nbsp;` so it never wraps alone. Focus rings on
-links get a 4px radius. Navigation links (top bar, footer) carry no underline
-at rest; footer links are 44px tall.
+arrow to the last word with `&nbsp;` so it never wraps alone. Only inline
+links get a 4px ring corner (`a:not(.button):not(.skip):focus-visible`), so
+pill links keep their pill radius under keyboard focus. Navigation links (top
+bar, footer) carry no underline at rest; footer links are 44px tall.
 
 ### 6.2 Fields
 All text inputs, selects and textareas (`base.css`, no per-feature selector):
@@ -251,7 +256,9 @@ dashed. File inputs: pill `::file-selector-button`.
 replaces Chromium's faint native edge, so the unchecked box reads at 4.55:1;
 checked turns the edge lime; disabled drops to 50% opacity so its grey fill
 cannot read as checked; focus is a 2px accent ring outside (offset 2px). Its
-label is `.check`: flex, 12px gap, 13px/20px, max 72ch.
+label is `.check`: flex, `align-items: flex-start`, 12px gap, 13px/20px, max
+72ch, `min-height: 44px`, `padding-block: 12px`, `margin: 8px 0`. The box
+stays 20×20 on the first line; the label is the ≥ 44px click target.
 
 ### 6.3 Focus
 `:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }`.
@@ -270,7 +277,14 @@ after a load take focus without a ring: they are destinations, not controls.
 
 ### 6.5 Notices
 - `.banner`: neutral notice. 1px `--line-control`, `--r-field`, `--fill`,
-  12px 16px, 13px. Never an accent left border.
+  12px 16px, 13px. Never an accent left border. Import progress is written
+  into one `role="status"` banner (`[data-import-progress]`, 13px
+  `--muted-raised`) that exists before the first import; empty, it collapses
+  to nothing but stays rendered, because a live region must be in the
+  accessibility tree before its text changes. A rejection is a freshly
+  inserted `role="alert"` with a `--danger` edge and a `×` prefix drawn by
+  `::before` (decorative, so it is not read out). No ellipsis prefix: the
+  progress sentences end in one already.
 - `.status`: live text, 13px `--muted`, `min-height` 20px.
 - `.scan.ok` ✓ / `.scan.warn` ×: `--r-card` box, edge `--ok` (55% mix) or
   `--danger`, glyph prefixed on the first paragraph.
@@ -287,6 +301,11 @@ beneath it (one line needs 409px of `$ ` + command (8px rendered cells, −0.01e
 button). `[data-copy]` is 13px, 12px side padding, `min-width: calc(11ch + 24px)`, so "Copy",
 "Copied" and "Copy failed" never reflow; the result is also announced in a
 visually hidden `role=status` (`[data-copy-status]`).
+`.hero-install .fine` (the note under the hero command): 12px/17px `--muted`,
+  "Pinned to collector v1.0.0. Uploads nothing." then "Read the script first"
+  as a block link (`display: block`, `width: fit-content`, `padding-block:
+  12px` for a 44px target). It sits on its own line, so no separator can be
+  orphaned at a line break.
 `.command-line` (links and tokens inside cards): flex row, `--r-field`, wraps
 anywhere.
 `pre`: 1px `--line`, `--r-field`, 16px padding, 13px/20px, `pre-wrap`.
@@ -305,13 +324,47 @@ Label style on `--fill`. `caption` 700, left. Rows hover `--fill`.
   the eyebrow per mode into `[data-viewer-mode]` (as text): "Synthetic sample
   · read-only", "Shared snapshot · unlisted · captured YYYY-MM-DD" or "Local
   preview · nothing uploaded"; the Summary's record bar carries the matching
-  pill ("Synthetic sample", "Shared · unlisted", "Local preview").
+  pill ("Synthetic sample", "Shared · unlisted", "Local preview"). The eyebrow
+  changes only when a record actually renders; a failure state leaves the
+  shell's static text.
 - `.layout`: `200px | 1fr`, gap 40px. `.sidenav`: sticky at
   `--topbar-h + 24px`, 1px `--line` left rail, 13px `--muted` links each led
   by a CSS counter (`01`…, hidden from assistive tech with `content: … / ""`).
-  The section in view gets `aria-current="location"` (an IntersectionObserver
-  in `viewer.js`; presentation only) and shows a 2px lime rail and bold ink.
-  ≤ 1000px: horizontal scrolling strip with a bottom rule, 44px targets.
+  The section in view gets `aria-current="location"` and shows a 2px lime rail
+  and bold ink.
+- **Section marker rule (`viewer.js`).** The section in view is the last block
+  whose top has passed the top bar's bottom + 100px; at the page end, when
+  there is no further scroll, it is the last block on screen. Both navigations
+  are marked from that one rule, updated on scroll and resize, coalesced to at
+  most one measurement per frame; a section-link jump marks its destination
+  immediately.
+- `.viewer-state`: the empty and failure panel of `/view.html` and `/s/<id>`.
+  A `--r-card` box (`--r-card` 16px) edged in `--line-control`, 24px padding
+  (20px 16px ≤ 720px), max 72ch. Content: a Label kicker ("SNAPSHOT VIEWER"),
+  a 26px/29px title (24px/29px ≤ 720px), a 15px/20px `--muted` message, and a
+  row of actions — a primary pill plus text links, stacked at ≤ 720px — whose
+  text links keep a 44px target (24px at ≤ 720px). Cases: no record loaded,
+  unknown schema, value not a JSON object, unreadable embedded JSON (adds
+  "Recover a publication"), failed sample fetch ("Retry the sample" + "Open
+  your JSON"). A failure renders no record content and leaves the eyebrow as
+  the static shell text.
+- `.section-jump`: shown only ≤ 1000px, where it replaces the sidenav. A
+  native `<details>`, sticky at `--topbar-h + 8px`, 1px `--line-control` edge,
+  `--r-field` radius, `--bg` fill. Its summary reads "Jump to a section" with
+  the count of rendered sections right-aligned; marker and label stay left.
+  Open, it shows a two-column grid of numbered links (11px tabular counters,
+  44px rows, `--line` rules, `--r-field` bottom corners) laid over the record,
+  so opening never shifts the page. It closes on Escape (focus returns to the
+  summary), on a pointer press outside, when focus leaves it, and when the
+  viewport grows past 1000px. Its current
+  section is marked like the sidenav: ink, bold, lime counter.
+- **Section links** (sidenav and jump menu) jump in code, instantly, move focus
+  to the section heading (`tabindex="-1"`, no ring: it is a destination) and
+  record the outgoing scroll position before pushing the URL hash, so Back
+  returns to where the reader was and Forward to the section; activating the
+  section already in the URL adds no history entry. A `#section` in the URL is
+  applied again after the record renders and focuses that heading; a malformed
+  hash matches nothing and cannot break rendering.
 - `.block`: `24px 0 36px`, top `--line`, `h2` at Block size led by the same
   counter, so sidenav and blocks share numbers.
 - **Summary = the record** (§6.9): the viewer renders the same `.record`
@@ -367,23 +420,32 @@ the fixture.
   `.game-reference`) are black `--r-field` frames with a `--line-control` edge;
   computed ones carry a "Readout" Label. Readout figures are 22px/700
   tabular; the state line is 17px/700 `--text-strong`. States that hold only a
-  note stay unframed. `.tool-facts`: Label `dt` over `dd` on a top hairline.
-  `.tool-note` (assumptions and sources): 12px `--muted`, prefixed "Note ·",
-  always visible.
+  note stay unframed. A local file that fails to parse (GGUF, llama-bench,
+  frame-time CSV, snapshot comparison) is a field correction, not a readout:
+  it shows a `.field-error` ("Check:" prefix, `--danger`) and marks its input
+  `aria-invalid` with `aria-describedby` pointing at the message while it is
+  invalid, and the frame is dropped (`.benchmark-result:has(> .field-error:only-child)`
+  loses padding, edge and the "Readout" label; a `.comparison-summary` without
+  `.tool-facts` is already unframed). `.tool-facts`: Label `dt` over `dd` on a top
+  hairline. `.tool-note` (assumptions and sources): 12px `--muted`, prefixed
+  "Note ·", always visible.
 - Model memory rows: an SVG bar (attributes only, no inline styles) scaled to
   the largest total; the part within the budget in `--text`, any excess in
   `--danger`, a 1px `--text-strong` budget mark; over-budget captions are led
   by a × and the bar's label says "over the memory budget". Frame bins stay
   6px progress bars with a lime value. Numbered checklists (`.workbench ol`)
   use muted `01` counters on hairline rows. Fields that hold long choices
-  (file inputs, the comparison direction) span the whole inputs row.
+  (file inputs, the comparison direction) span the whole inputs row; the GGUF
+  picker uses the same `.tool-field` wrapper, so its control is 44px high.
 
 ### 6.10b Recovery page (`/recover.html`, `base.css`)
 Two columns ≤ 900px stacked: eyebrow + `h1` + lede left; a `--r-card` panel
 right with `.recovery-rules` (Label `dt` rows: *Local first*, *A key*), the
 receipt picker pill + `Clear receipt`, help and status. A loaded receipt is a
 `--warn`-edged `.recovery-loaded` card: prepared link as a `.command-line`,
-actions, then `.recovery-delete` with a danger button.
+actions, then `.recovery-delete` with a danger button. ≤ 480px
+`.recovery-controls .button` (the receipt picker) takes the full row, so
+`Clear receipt` wraps onto its own row beneath it.
 
 ### 6.11 Chrome
 - `.topbar`: sticky, `--topbar-h` 53px, `rgba(0,0,0,.72)` + `blur(12px)`,
@@ -402,6 +464,35 @@ writes, in the record's file-tree type), then the title, help, two pills
 `:focus-within` → brighter edge only. After a successful import
 `.drop-status` shows a ✓ line with an `--ok` edge (polite `role=status`) and
 focus moves to the rendered record's first heading; failures do neither.
+
+### 6.13 Status pages (`public/404.html`, `status.css`)
+One designed, script-free document for a request outcome: the top bar, then
+`.status-page` (`80px` block padding, `56px` ≤ 720px, `44px` ≤ 480px) with an
+eyebrow ("HTTP 404 · Not found" or "HTTP 503 · Temporary interruption"), an
+`h1` at Display L capped to 16ch with the one italic accent phrase, a 46ch
+lede, `.status-facts` (13px/20px `--muted`, 60ch, one `--line` top rule) and
+`.status-actions` (a primary pill plus a ghost pill, 12px gap, stacked at
+≤ 720px). The footer is the site footer. The 404 document is served for
+unknown paths and for a missing share; the 503 document is served by
+`functions/_lib/status-page.js` when storage cannot be read. Neither contains
+request-derived text, and neither loads a script.
+
+### 6.14 Social card and touch icon (`scripts/`)
+`public/og.png` (1200×630) and `public/apple-touch-icon.png` (180×180) are
+generated, not hand-drawn: `node scripts/og-generate.mjs` renders
+`scripts/og-card.html` + `scripts/og-card.css` and `scripts/og-touch-icon.svg`
+in Playwright Chromium through a throwaway loopback server rooted at
+`public/`, so `tokens.css` and the fonts load from their real `/assets/…`
+URLs. The card is built to survive chat-preview sizes: wordmark, eyebrow, `h1`
+with the italic phrase, a two-line lede, the domain, and a compact record
+(host name, the three counts, three file rows), with nothing under 22 source
+pixels. Host, date and counts are read from `public/fixtures/sample-snapshot.json`.
+The icon is the lime crop marks and block cursor on black. The generator needs
+Playwright's Chromium (`npx playwright install chromium`) and fails unless the
+bold and italic faces loaded and no request failed. `index.html` declares
+`og:image` 1200×630 with alt text,
+`twitter:card=summary_large_image`, the canonical URL and the 180×180
+`apple-touch-icon`.
 
 ---
 
@@ -443,7 +534,9 @@ press scale is removed.
 
 WCAG 2.2 AA contrast (numbers in §2); visible `:focus-visible` on every
 control; 44px targets (24px minimum for inline links, with overlays where
-needed); one `h1` per page and ordered headings; forced-colours usable
+needed); one target exception: a native 20×20 checkbox whose `.check` label is
+the ≥ 44px click target (§6.2); one `h1` per page and ordered headings;
+forced-colours usable
 (`ButtonText` edges, `Highlight` focus and selected tab, `CanvasText` signal
 squares); no horizontal scroll at 320px; colour never the only signal.
 

@@ -191,6 +191,14 @@
   padding: 0;
   border: 0;
 }
+/* A local file error is a field correction, not a readout. */
+.benchmark-result:has(> .field-error:only-child) {
+  padding: 0;
+  border: 0;
+}
+.benchmark-result:has(> .field-error:only-child)::before {
+  content: none;
+}
 .calculation-result::before,
 .benchmark-result:not(:empty)::before,
 .gguf-result:not(:empty)::before,

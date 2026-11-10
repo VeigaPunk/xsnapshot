@@ -96,13 +96,62 @@ test('duplicate seal entries rejected',async()=>{
  const files=capture(); const seal=files.pop(); const text=new TextDecoder().decode(await seal.arrayBuffer()); files.push(file('ARTIFACTS.sha256',text+text.split('\n')[0]+'\n')); await assert.rejects(importSnapshot(files),/duplicate/);
 });
 test('mixed roots rejected',async()=>{
- const files=capture(); files[0].webkitRelativePath='other/REPORT.md'; await assert.rejects(importSnapshot(files),/one snapshot/);
+ const files=capture(); files[0].webkitRelativePath='other/REPORT.md'; await assert.rejects(importSnapshot(files),error=>error.reason==='multiple_roots');
 });
-test('invalid UTF-8 rejected rather than rewritten',async()=>{
- const f=file('snapshot.json','x');f.webkitRelativePath='';f.arrayBuffer=async()=>new Uint8Array([255]).buffer;await assert.rejects(importSnapshot([f]));
+test('each import rejection carries its own reason and a plain replacement sentence',async()=>{
+ const single=text=>({name:'snapshot.json',size:Buffer.byteLength(text),webkitRelativePath:'',arrayBuffer:async()=>new TextEncoder().encode(text).buffer});
+ const oversized=single(JSON.stringify(fixture));oversized.size=8*1024*1024+1;oversized.arrayBuffer=()=>{throw Error('must not read');};
+ const unreadableJson=single(JSON.stringify(fixture));unreadableJson.arrayBuffer=async()=>{throw Error('permission denied');};
+ const invalidUtf8=single('');invalidUtf8.arrayBuffer=async()=>new Uint8Array([255]).buffer;
+ const invalidReport=capture();const report=invalidReport.find(f=>f.webkitRelativePath==='capture/REPORT.md');report.arrayBuffer=async()=>new Uint8Array([255]).buffer;
+ const unreadableReport=capture();unreadableReport.find(f=>f.webkitRelativePath==='capture/REPORT.md').arrayBuffer=async()=>{throw Error('permission denied');};
+ const unsafe=capture();unsafe.push(file('../evil','not safe'));
+ const duplicate=capture();duplicate.push(duplicate[0]);
+ const mixedRoots=capture();mixedRoots[0].webkitRelativePath='other/REPORT.md';
+ const mixedBare=capture();mixedBare.push(single(JSON.stringify(fixture)));
+ const tooDeep=single(JSON.stringify({...fixture,notes:JSON.parse('['.repeat(70)+'0'+']'.repeat(70))}));
+ const duplicateKey=single(JSON.stringify(fixture).replace('{','{"schema":"xsnapshot/v1",'));
+ const tooComplex=single(JSON.stringify({...fixture,notes:Array(100001).fill(0)}));
+ const duplicateSeal=capture();const seal=duplicateSeal.pop();const sealText=new TextDecoder().decode(await seal.arrayBuffer());duplicateSeal.push(file('ARTIFACTS.sha256',sealText+sealText.split('\n')[0]+'\n'));
+ const cases=[
+  [[],'empty_selection'],
+  [Array.from({length:4097},()=>({size:1})),'too_many_files'],
+  [[{...single('x'),size:65*1024*1024,arrayBuffer:()=>{throw Error('must not read');}}],'too_large'],
+  [mixedBare,'missing_root'],
+  [mixedRoots,'multiple_roots'],
+  [unsafe,'invalid_path'],
+  [duplicate,'invalid_path'],
+  [[single(JSON.stringify(fixture)),{...single(JSON.stringify({...fixture,notes:'other'})),name:'other.json'}],'multiple_bare_files'],
+  [[file('ordinary.txt','not a snapshot')],'missing_json'],
+  [[oversized],'json_too_large'],
+  [[unreadableJson],'file_read_failed'],
+  [[invalidUtf8],'invalid_utf8'],
+  [[single('{ broken')],'invalid_json'],
+  [[single(JSON.stringify({...fixture,snapshot_id:'not valid id'}))],'invalid_snapshot'],
+  [[single(JSON.stringify({...fixture,schema:'xsnapshot/v2'}))],'schema_mismatch'],
+  [[tooDeep],'too_deep'],
+  [[duplicateKey],'duplicate_key'],
+  [[tooComplex],'too_complex'],
+  [[file('data/snapshot.json',JSON.stringify(fixture))],'missing_files'],
+  [unreadableReport,'file_read_failed'],
+  [invalidReport,'invalid_utf8'],
+  [duplicateSeal,'invalid_seal'],
+ ];
+ for(const [input,reason] of cases)await assert.rejects(importSnapshot(input),error=>{
+   assert.equal(error.reason,reason);
+   assert.match(error.message,/^[A-Z][\s\S]*[.!?]$/);
+   assert.equal(error.message.split(/(?<=[.!?])\s+/).length,1);
+   for(const raw of ['permission denied','The encoded data was not valid','The artifact seal contains','too_deep'])assert.ok(!error.message.includes(raw));
+   return true;
+  });
+});
+test('file reading preserves AbortError instead of turning cancellation into a rejection',async()=>{
+ const abort=new DOMException('cancelled','AbortError');
+ const f=file('snapshot.json','x');f.webkitRelativePath='';f.arrayBuffer=async()=>{throw abort;};
+ await assert.rejects(importSnapshot([f]),error=>error===abort&&error.reason===undefined);
 });
 test('oversized folder rejected before reading files',async()=>{
- const f=file('snapshot.json','x'); f.size=65*1024*1024; f.arrayBuffer=()=>{throw Error('must not read')};await assert.rejects(importSnapshot([f]),/64 MiB/);
+ const f=file('snapshot.json','x'); f.size=65*1024*1024; f.arrayBuffer=()=>{throw Error('must not read')};await assert.rejects(importSnapshot([f]),error=>error.reason==='too_large');
 });
 test('JSON config secret in a local file is a local finding, not a publish-gate failure',async()=>{
  const result=await importSnapshot(capture({config:'{"api_key":"abcdefghijklmnop"}'}));assert.equal(result.verified,true,JSON.stringify(result.reasons));
@@ -112,7 +161,7 @@ test('snapshot bytes are read once, reused for the seal and publish body',async(
  const files=capture();const json=files.find(f=>f.name==='snapshot.json');const original=json.arrayBuffer;let reads=0;json.arrayBuffer=async()=>{reads++;return original();};assert.equal((await importSnapshot(files)).verified,true);assert.equal(reads,1);
 });
 test('excessively deep JSON is rejected before preview rendering',async()=>{
- const text=JSON.stringify(fixture).replace('"notes":','"notes":');const data={...fixture,notes:JSON.parse('['.repeat(70)+'0'+']'.repeat(70))};const f=file('snapshot.json',JSON.stringify(data));f.webkitRelativePath='';await assert.rejects(importSnapshot([f]),/too_deep/);
+ const data={...fixture,notes:JSON.parse('['.repeat(70)+'0'+']'.repeat(70))};const f=file('snapshot.json',JSON.stringify(data));f.webkitRelativePath='';await assert.rejects(importSnapshot([f]),error=>error.reason==='too_deep');
 });
 
 test('sealed configs cannot be omitted from the config index', async () => {

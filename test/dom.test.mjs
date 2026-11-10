@@ -215,6 +215,21 @@ test('the sample loads as an honest JSON-only preview, announces itself and move
  assert.equal(document.querySelector('[data-copy-status]').textContent,'Copied to the clipboard.');
 });
 
+test('a mounted progress region clears for one fresh rejection alert', async t => {
+ const ui=await browser(t);
+ const progress=document.querySelector('[data-import-progress]');
+ assert.equal(progress.getAttribute('role'),'status');
+ assert.equal(progress.textContent,'');
+ ui.select('[data-file]',[new File(['not json'],'snapshot.json')]);
+ assert.equal(document.querySelector('[data-import-progress]'),progress);
+ assert.equal(progress.textContent,'Verifying locally. Your files are not being uploaded…');
+ await until(()=>document.querySelector('[data-stage] [role="alert"]'));
+ assert.equal(progress.textContent,'');
+ assert.equal(document.querySelectorAll('[data-stage] [role="alert"]').length,1);
+ assert.equal(document.querySelectorAll('[data-stage] [role="status"]').length,0);
+ assert.equal(document.querySelector('[data-import-progress]'),progress);
+});
+
 test('a folder import keeps its REPORT.md review wording; a failed import neither announces nor steals focus', async t => {
  const ui=await browser(t);
  ui.select('[data-file]',[new File(['not json'],'snapshot.json')]);

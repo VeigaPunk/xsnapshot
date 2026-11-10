@@ -162,6 +162,18 @@ curl -s -X POST https://xsnapshot.app/api/snapshots \
 # DELETE it again with the token to leave no test object behind:
 curl -s -X DELETE -H "Authorization: Bearer <delete_token>" \
   https://xsnapshot.app/api/snapshots/<id>
+# the designed 404: an unknown path and a missing share, as a browser asks
+curl -s -o /dev/null -w '%{http_code}\n' -H 'accept: text/html' \
+  https://xsnapshot.app/nope                              # 404
+curl -s -H 'accept: text/html' -D - -o /dev/null \
+  "https://xsnapshot.app/s/$(printf '0%.0s' {1..32})" | grep -i -E 'HTTP/|x-robots-tag|cache-control'
+# 404, X-Robots-Tag: noindex, nofollow, Cache-Control: private, no-store
+curl -s https://xsnapshot.app/nope | grep -c 'id="status-content"'   # 1: the designed 404 document
+curl -s -H 'accept: text/html' "https://xsnapshot.app/s/$(printf '0%.0s' {1..32})" | grep -c 'id="status-content"'
+# 1: the same document for a missing share. 0 means the Function fell back to
+# plain text because it could not fetch the document from the assets binding.
+curl -s -X PATCH -D - -o /dev/null https://xsnapshot.app/api/snapshots | grep -i -E 'HTTP/|allow'
+# 405 with Allow: POST
 ```
 
 `_headers` sets the `install.sh` content type. Record the deployment id and

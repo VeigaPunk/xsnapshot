@@ -53,7 +53,8 @@ a:hover {
   color: var(--text-strong);
   text-decoration-color: currentColor;
 }
-a:focus-visible {
+/* inline links get a soft ring corner; pills keep their own radius */
+a:not(.button):not(.skip):focus-visible {
   border-radius: 4px;
 }
 a:not(.button) > span[aria-hidden="true"] {
@@ -570,7 +571,9 @@ input[type="checkbox"]:disabled {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  margin: 20px 0;
+  min-height: 44px;
+  padding-block: 12px;
+  margin: 8px 0;
   max-width: 72ch;
   font-size: 13px;
   line-height: 20px;
@@ -630,6 +633,18 @@ details[open] > summary::before {
   font-size: 13px;
   line-height: 20px;
   overflow-wrap: anywhere;
+}
+.banner[role="alert"] {
+  border-color: var(--danger);
+}
+.banner[role="alert"]::before {
+  content: "× ";
+  content: "× " / "";
+  color: var(--danger);
+  font-weight: 700;
+}
+.banner[role="status"] {
+  color: var(--muted-raised);
 }
 .status {
   max-width: 72ch;
@@ -1034,6 +1049,12 @@ tbody tr:hover {
   .recovery-rules > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
+  }
+  .recovery-controls {
+    align-items: stretch;
+  }
+  .recovery-controls .button {
+    width: 100%;
   }
 }
 /* the secondary nav links step aside before the CTA would wrap */

@@ -53,6 +53,59 @@ Real collector capture:
 Only Arch Linux has been captured for real. Production deployment is not part
 of this section; see `## Production release record`.
 
+## Polish round, 2026-11-10 (not merged, not deployed)
+
+Tree: branch `ship/polish` at `7b7a11b` (base `5943c41`). Commits after it on
+the branch change documents only. Host: the Arch Linux workstation above.
+Production was not touched and still serves `2ca8c8d`.
+
+- `npm test`: 372 passed, 0 failed.
+- `npm run build:functions` compiles.
+- Chromium desktop/mobile/narrow and Firefox, run on the host with no retries:
+  78 passed, 0 failed. The folder-import scenario's own `npm run smoke` run
+  against the local Pages runtime ended `smoke ok`.
+- WebKit, in the official Playwright 1.56.1 container
+  (`docker run --rm --ipc=host -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.56.1-noble npx playwright test --project=webkit`):
+  15 passed, 0 failed, including the new section-navigation scenario.
+
+Checked by hand against the local Pages runtime, in headless Chromium and in
+a desktop Chrome session. The request checks were made on `7b7a11b`; the
+browser checks were made on `9062016` or earlier commits of this branch, and
+nothing under `public/` changed between `9062016` and `7b7a11b`.
+
+- `/nope` answers 404 with the designed document and the CSP, and no
+  `X-Robots-Tag` (the document carries the robots meta). `/s/<unknown id>`
+  with `Accept: text/html` answers 404 with the same document,
+  `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow`;
+  with a non-HTML `Accept` it answers `404 text/plain` "Snapshot not found.".
+- `HEAD /s/<unknown id>` with `Accept: text/html` answers 404 with the HTML
+  content type and no body. For a locally published synthetic snapshot,
+  `HEAD /s/<id>` answers 200 with no body and GET answers 200 with the page;
+  the snapshot was deleted afterwards. `PATCH /api/snapshots` answers 405 JSON
+  with `Allow: POST`.
+- `/view.html` with no data shows the empty state with both actions.
+  `/view.html?demo=1#%` renders all 18 sections.
+- Scroll marker: wheel steps of 60px over the sample, comparing the marked
+  link with the documented rule. 0 disagreements in 223 steps at 1440px
+  (sidenav) and in 276 steps at 390px (section menu).
+- Section history in Chrome: a jump to Storage sets `#storage` and focuses the
+  heading 163px from the top; Back restores the earlier position and an empty
+  hash; Forward returns to the section; activating the same link again adds no
+  history entry.
+- Import rejection in Chrome: the progress text is set on the status region
+  that already existed, then cleared, then exactly one alert is inserted. The
+  empty status region computes `display: block` with zero height.
+- Keyboard focus in Chrome: pill links keep their pill radius, inline links
+  take the 4px ring corner.
+- `node scripts/og-generate.mjs` reproduced the committed `og.png` and
+  `apple-touch-icon.png` byte for byte; the card was inspected at 1200px and
+  at 300px.
+
+Not verified in this round: any production behaviour, real iOS Safari, WebKit
+outside the container, a screen reader speaking the announcements (only the
+order of DOM changes was observed), and Cloudflare's handling of `_headers`
+for the custom 404 on the real edge.
+
 ## Historical CI baseline, 2026-11-07
 
 The exact website feature head `58237113a9ff9f6d291f1cd2cd9738e7f25a4468`
@@ -78,6 +131,8 @@ at desktop width and WebKit at 390px:
   clearing, safe report downloads and no file upload.
 - Interrupted publication, saved receipt recovery in a fresh page, interrupted
   deletion, repeated actions and Back navigation.
+- Section links in the rendered record: focus on the destination heading, Back
+  and Forward, and no duplicate history entry.
 - Explicit browser security headers and blocked inline scripts/event handlers,
   off-origin resources/connections, external forms, base replacement and framing.
 

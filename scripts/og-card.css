@@ -1,0 +1,40 @@
+/* Social image composition. Reusable colors and radii come from tokens; text
+   remains at least 22 source pixels, above the 20px chat-preview floor. */
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1200px; height: 630px; background: var(--bg); }
+body { color: var(--text); font-family: var(--font); font-size: 20px; line-height: 1.3333; }
+p { margin: 0; }
+.card {
+  display: flex;
+  flex-direction: column;
+  width: 1200px;
+  height: 630px;
+  padding: 24px 56px 40px;
+  background: var(--bg);
+}
+.brand { display: flex; align-items: center; margin-bottom: 30px; font-size: 40px; line-height: 44px; letter-spacing: -0.06em; }
+.brand b { font-weight: 700; }
+.brand-cursor { display: inline-block; width: 16px; height: 32px; margin-left: 8px; background: var(--accent); }
+.card-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; flex: 1; }
+.intro { display: flex; flex-direction: column; align-items: flex-start; }
+.eyebrow { display: flex; align-items: center; gap: 10px; margin-bottom: 40px; color: var(--muted-raised); font-size: 22px; line-height: 30px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+.signal { flex: none; width: 12px; height: 12px; background: var(--accent); }
+h1 { width: 100%; margin: 0; font-size: 68px; line-height: 1.04; font-weight: 700; letter-spacing: -0.05em; word-spacing: -0.4em; }
+h1 em { color: var(--accent); font-weight: 400; }
+.tuck { margin-left: -0.2em; }
+.lede { margin-top: 24px; color: var(--muted-raised); font-size: 32px; line-height: 44px; text-wrap: pretty; }
+.domain { margin-top: auto; font-size: 26px; line-height: 30px; font-weight: 700; }
+.domain span { color: var(--accent); }
+.record { align-self: end; margin: 0; border: 1px solid var(--line); border-radius: var(--r-card); }
+.record-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); color: var(--muted-raised); font-size: 24px; line-height: 30px; white-space: nowrap; }
+.kicker { font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+.record-body { padding: 20px; }
+.host { margin-bottom: 16px; font-size: 32px; line-height: 36px; font-weight: 700; letter-spacing: -0.02em; }
+.counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 16px 0 20px; border-bottom: 1px solid var(--line); }
+.counts dt { margin-top: 4px; color: var(--muted-raised); font-size: 22px; line-height: 30px; }
+.counts dd { margin: 0; font-size: 56px; line-height: 60px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.files { margin: 16px 0 0; padding: 0; list-style: none; }
+.files li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 22px; line-height: 30px; }
+.files li > span { flex: none; color: var(--muted-raised); }
+.files .shared { color: var(--accent); font-weight: 700; text-transform: uppercase; }
+figcaption { padding: 12px 20px; border-top: 1px solid var(--line); color: var(--muted-raised); font-size: 22px; line-height: 30px; }

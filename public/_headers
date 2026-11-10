@@ -6,6 +6,14 @@
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
 
+/404.html
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: private, no-store
+
+/404
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: private, no-store
+
 /install.sh
   Content-Type: text/plain; charset=utf-8
 

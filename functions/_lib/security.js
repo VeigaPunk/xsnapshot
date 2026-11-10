@@ -13,5 +13,20 @@ export function securityHeaders(extra = {}) {
   headers.set('x-frame-options', 'DENY');
   headers.set('x-content-type-options', 'nosniff');
   headers.set('referrer-policy', 'no-referrer');
+  if (!headers.get('cache-control')) headers.set('cache-control', 'no-store');
+  if (!headers.get('x-robots-tag')) headers.set('x-robots-tag', 'noindex, nofollow');
   return headers;
+}
+
+// Browser navigation gets a designed document. API clients, absent Accept,
+// */* and explicit q=0 retain the route's smaller negotiated representation.
+export function acceptsHtml(request) {
+  return (request.headers.get('accept') || '').split(',').some(part => {
+    const [type, ...parameters] = part.trim().toLowerCase().split(';');
+    if (type.trim() !== 'text/html') return false;
+    return !parameters.some(parameter => {
+      const match = /^q\s*=\s*(?:"([^"]*)"|([^;]*))$/.exec(parameter.trim());
+      return match && Number(match[1] ?? match[2]) === 0;
+    });
+  });
 }

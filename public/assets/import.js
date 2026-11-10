@@ -1,9 +1,16 @@
-import { MAX_BYTES, inspectPublishText, scanSnapshot } from './schema.js';
+import { MAX_BYTES, SCHEMA, inspectPublishText, scanSnapshot } from './schema.js';
 
 export const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
 export const MAX_IMPORT_FILES = 4096;
 export const MAX_IMPORT_ENTRIES = 8192;
 export const MAX_IMPORT_DEPTH = 32;
+
+/** Give a local rejection a plain user-facing sentence while retaining its reason. */
+function reject(reason, message) {
+  const error = new Error(message);
+  error.reason = reason;
+  return error;
+}
 
 /** Read directory-entry batches without unlimited traversal or stale work. */
 export async function droppedFiles(entries, { signal } = {}) {
@@ -12,19 +19,19 @@ export async function droppedFiles(entries, { signal } = {}) {
   async function visit(entry, prefix = "", depth = 0) {
     signal?.throwIfAborted();
     if (++visited > MAX_IMPORT_ENTRIES || depth > MAX_IMPORT_DEPTH) {
-      throw new Error("The selected directory is too large or too deeply nested (8192 entries / 32 levels maximum).");
+      throw reject('traversal_limit', 'The selected folder has more than 8192 entries or is more than 32 levels deep, so choose a smaller snapshot folder.');
     }
     const path = prefix + entry.name;
     if (entry.isFile) {
-      if (files.length >= MAX_IMPORT_FILES) throw new Error("Choose one snapshot folder (at most 4096 files).");
-      const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+      if (files.length >= MAX_IMPORT_FILES) throw reject('too_many_files', 'Choose a snapshot folder with no more than 4096 files.');
+      const file = await readEntry((resolve, reject) => entry.file(resolve, reject));
       signal?.throwIfAborted();
       files.push({ name: file.name, size: file.size, webkitRelativePath: prefix ? path : "", arrayBuffer: () => file.arrayBuffer() });
     } else if (entry.isDirectory) {
       const reader = entry.createReader();
       for (;;) {
         signal?.throwIfAborted();
-        const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+        const batch = await readEntry((resolve, reject) => reader.readEntries(resolve, reject));
         signal?.throwIfAborted();
         if (!batch.length) break;
         for (const child of batch) await visit(child, path + "/", depth + 1);
@@ -43,8 +50,35 @@ export function safePath(path) {
 async function digest(bytes) {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
 }
-function decode(bytes) { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); }
+/** Preserve cancellation, but never expose a browser's file-read error text. */
+async function readEntry(start) {
+  try { return await new Promise(start); }
+  catch (error) {
+    if (error?.name === 'AbortError') throw error;
+    throw reject('file_read_failed', 'A selected file or folder could not be read, so check your local access and choose the snapshot again.');
+  }
+}
+async function readBytes(file) {
+  try { return await file.arrayBuffer(); }
+  catch (error) {
+    if (error?.name === 'AbortError') throw error;
+    throw reject('file_read_failed', 'A selected file or folder could not be read, so check your local access and choose the snapshot again.');
+  }
+}
+function decode(bytes) {
+  try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); }
+  catch { throw reject('invalid_utf8', 'A selected snapshot file is not valid UTF-8 text, so capture a new snapshot with the supported collector.'); }
+}
 
+
+const VALIDATION_MESSAGES = {
+  invalid_json: 'This file is not readable snapshot JSON, so choose the snapshot.json written by the collector or capture a new snapshot.',
+  invalid_snapshot: 'This file does not contain a complete xsnapshot record, so capture a new snapshot with the supported collector.',
+  schema_mismatch: `This file is not an ${SCHEMA} snapshot, so choose the snapshot.json written by the supported collector.`,
+  too_deep: 'This snapshot JSON is nested too deeply to review, so capture a new snapshot with the supported collector.',
+  duplicate_key: 'This snapshot JSON contains a duplicate field, so capture a new snapshot with the supported collector.',
+  too_complex: 'This snapshot JSON is too complex to review, so capture a new snapshot with the supported collector.',
+};
 /**
  * Files stay local. Only returned snapshot text may enter the publish request.
  * Identifier-shaped text in local-only etc/ and applied/ bodies is reported as
@@ -54,8 +88,9 @@ function decode(bytes) { return new TextDecoder('utf-8', { fatal: true, ignoreBO
  */
 export async function importSnapshot(files, { signal } = {}) {
   signal?.throwIfAborted();
-  if (!files.length || files.length > MAX_IMPORT_FILES) throw new Error('Choose one snapshot folder (at most 4096 files).');
-  if (files.reduce((n, f) => n + f.size, 0) > MAX_IMPORT_BYTES) throw new Error('This folder exceeds the 64 MiB local review limit.');
+  if (!files.length) throw reject('empty_selection', 'Choose a snapshot JSON file or a complete snapshot folder to review.');
+  if (files.length > MAX_IMPORT_FILES) throw reject('too_many_files', 'Choose a snapshot folder with no more than 4096 files.');
+  if (files.reduce((n, f) => n + f.size, 0) > MAX_IMPORT_BYTES) throw reject('too_large', 'Choose a snapshot folder no larger than 64 MiB for local review.');
   const directory = files.some(f => f.webkitRelativePath);
   const entries = new Map();
   let root;
@@ -63,29 +98,32 @@ export async function importSnapshot(files, { signal } = {}) {
     let path = file.webkitRelativePath || file.name;
     if (directory) {
       const slash = path.indexOf('/');
-      if (slash < 1) throw new Error('Choose a single complete snapshot folder.');
+      if (slash < 1) throw reject('missing_root', 'Mixing a bare file with a snapshot folder is not supported, so choose the complete snapshot folder on its own.');
       const name = path.slice(0, slash);
-      if (root && root !== name) throw new Error('Choose one snapshot folder at a time.');
+      if (root && root !== name) throw reject('multiple_roots', 'The selection contains more than one snapshot folder, so choose one complete snapshot folder.');
       root = name;
       path = path.slice(slash + 1);
     }
-    if (!safePath(path) || entries.has(path)) throw new Error('The import contains an unsafe or duplicate file path.');
+    if (!safePath(path) || entries.has(path)) throw reject('invalid_path', 'The selection has an unsafe or duplicate file path, so recapture the snapshot and choose its original folder without changes.');
     entries.set(path, file);
   }
   const jsonPath = directory ? 'data/snapshot.json' : files[0].name;
-  if (!directory && files.length !== 1) throw new Error('Choose one JSON file or one snapshot folder.');
+  if (!directory && files.length !== 1) throw reject('multiple_bare_files', 'Choose either one snapshot JSON file or one complete snapshot folder, not several separate files.');
   const jsonFile = entries.get(jsonPath);
-  if (!jsonFile || jsonFile.size > MAX_BYTES) throw new Error('Missing data/snapshot.json or JSON exceeds the 8 MiB limit.');
-  const jsonBytes = await jsonFile.arrayBuffer();
+  if (!jsonFile) throw reject('missing_json', 'Choose a complete snapshot folder containing data/snapshot.json, REPORT.md and ARTIFACTS.sha256.');
+  if (jsonFile.size > MAX_BYTES) throw reject('json_too_large', 'This snapshot.json is over 8 MiB, the largest size this site reads.');
+  const jsonBytes = await readBytes(jsonFile);
   signal?.throwIfAborted();
   const text = decode(jsonBytes);
   const gate = inspectPublishText(text);
-  if (!gate.data || !['ok', 'privacy_blocked'].includes(gate.code)) throw new Error('The selected snapshot failed structure validation: ' + gate.code + '.');
+  if (!gate.data || !['ok', 'privacy_blocked'].includes(gate.code)) {
+    throw reject(gate.code || 'invalid_snapshot', VALIDATION_MESSAGES[gate.code] || 'This snapshot could not be validated, so capture a new snapshot with the supported collector.');
+  }
   if (!directory) return { text, gate, directory: false, verified: false, report: '', localFindings: [], reasons: ['JSON-only preview: report and artifact files were not supplied. Choose the complete snapshot folder to publish.'] };
   const reasons = [];
   const data = gate.data;
   if (!gate.ok) reasons.push('The exact snapshot JSON did not pass the publish gate.');
-  if (!entries.has('REPORT.md') || !entries.has('ARTIFACTS.sha256')) throw new Error('A complete folder needs REPORT.md and ARTIFACTS.sha256.');
+  if (!entries.has('REPORT.md') || !entries.has('ARTIFACTS.sha256')) throw reject('missing_files', 'Include REPORT.md and ARTIFACTS.sha256 from the captured snapshot folder so the snapshot can be reviewed.');
   const hashes = new Map();
   const sizes = new Map();
   let report = '';
@@ -93,7 +131,7 @@ export async function importSnapshot(files, { signal } = {}) {
   const localFindings = [];
   for (const [path, file] of entries) {
     signal?.throwIfAborted();
-    const bytes = path === jsonPath ? jsonBytes : await file.arrayBuffer();
+    const bytes = path === jsonPath ? jsonBytes : await readBytes(file);
     signal?.throwIfAborted();
     hashes.set(path, await digest(bytes)); sizes.set(path, bytes.byteLength);
     signal?.throwIfAborted();
@@ -110,7 +148,7 @@ export async function importSnapshot(files, { signal } = {}) {
   const seal = new Map();
   for (const line of sealText.trimEnd().split('\n')) {
     const match = /^([a-f0-9]{64})  (.+)$/.exec(line);
-    if (!match || !safePath(match[2]) || seal.has(match[2])) throw new Error('The artifact seal contains an invalid or duplicate entry.');
+    if (!match || !safePath(match[2]) || seal.has(match[2])) throw reject('invalid_seal', 'ARTIFACTS.sha256 has an invalid or duplicate entry, so capture a new snapshot with its original seal.');
     seal.set(match[2], match[1]);
   }
   if (seal.size !== entries.size - 1 || seal.has('ARTIFACTS.sha256')) reasons.push('The seal does not cover exactly the selected files.');

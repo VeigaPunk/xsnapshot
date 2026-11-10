@@ -81,6 +81,12 @@ process identifiers. Neither CSV nor report is uploaded. The built-in 60 FPS
 example remains synthetic and clearly labeled. Results from real user files
 are not independently authenticated.
 
+A local file that fails to parse (GGUF metadata, llama-bench JSON, a
+frame-time CSV, a comparison snapshot, or a measured-run CSV) is reported as a
+field error: the tool shows a "Check:" message beside the control and marks the
+control `aria-invalid`, and the message is not presented as a readout. Nothing
+about the previous result is implied; the file stayed local.
+
 ## Rebuild
 
 The checklist includes the snapshot's explicit package list and config index.

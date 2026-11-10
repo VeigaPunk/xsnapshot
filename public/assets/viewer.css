@@ -34,6 +34,47 @@
   padding: 20px 24px;
 }
 
+/* actionable empty and failure states */
+.viewer-state {
+  max-width: 72ch;
+  margin: 0 0 56px;
+  padding: 24px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--r-card);
+}
+.viewer-state .kicker {
+  margin: 0 0 16px;
+}
+.viewer-state h2 {
+  margin: 0 0 12px;
+  font-size: 26px;
+  line-height: 29px;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.viewer-state-message {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 20px;
+}
+.viewer-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+}
+.viewer-state-actions .text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.section-jump {
+  display: none;
+}
+
 /* ---------- the record: numbered sidenav + blocks ---------- */
 .render {
   min-width: 0;
@@ -60,6 +101,11 @@
   font-size: 13px;
   line-height: 20px;
   scrollbar-width: thin;
+}
+
+/* Keyboard and assistive-tech destination: the section heading, not a control. */
+.block > h2:focus {
+  outline: none;
 }
 .sidenav a {
   display: flex;
@@ -483,25 +529,92 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
   }
-  /* the sidenav becomes a scrolling strip above the blocks */
+  /* A native disclosure exposes every section instead of an undiscoverable
+     clipped strip. Its menu scrolls within the remaining viewport. */
   .sidenav {
-    position: static;
+    display: none;
+  }
+  .section-jump {
+    position: sticky;
+    top: calc(var(--topbar-h) + 8px);
+    z-index: 2;
+    display: block;
+    margin-bottom: 16px;
+    border: 1px solid var(--line-control);
+    border-radius: var(--r-field);
+    background: var(--bg);
+  }
+  /* marker and label stay together on the left; only the count sits right */
+  .section-jump summary {
+    padding: 0 16px;
+  }
+  .section-jump summary .muted {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 400;
+    word-spacing: normal;
+  }
+  /* the open list overlays the record below its toggle, so opening it never
+     shifts the page (and never moves the section in view) */
+  .section-jump[open] {
+    border-radius: var(--r-field) var(--r-field) 0 0;
+  }
+  .section-jump nav {
+    position: absolute;
+    top: 100%;
+    left: -1px;
+    right: -1px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: calc(100dvh - var(--topbar-h) - 128px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--line-control);
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 var(--r-field) var(--r-field);
+    background: var(--bg);
+    scrollbar-width: thin;
+    counter-reset: jump;
+  }
+  .section-jump a {
     display: flex;
-    max-height: none;
-    overflow-x: auto;
-    border-left: 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .sidenav a {
-    flex: none;
+    gap: 6px;
     align-items: center;
+    min-width: 0;
     min-height: 44px;
-    margin: 0 0 -1px;
-    border-left: 0;
-    border-bottom: 2px solid transparent;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted-raised);
+    font-size: 12px;
+    line-height: 17px;
+    text-decoration: none;
+    overflow-wrap: normal;
   }
-  .sidenav a[aria-current] {
-    border-bottom-color: var(--accent);
+  .section-jump a:nth-child(odd) {
+    border-right: 1px solid var(--line);
+  }
+  .section-jump a:hover {
+    background: var(--fill-2);
+    color: var(--text);
+  }
+  .section-jump a::before {
+    counter-increment: jump;
+    content: counter(jump, decimal-leading-zero);
+    content: counter(jump, decimal-leading-zero) / "";
+    color: var(--muted);
+    flex: none;
+    min-width: 2ch;
+    font-size: 11px;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+  }
+  /* the section in view, as in the sidenav: ink, bold, lime counter */
+  .section-jump a[aria-current] {
+    color: var(--text);
+    font-weight: 700;
+  }
+  .section-jump a[aria-current]::before {
+    color: var(--accent);
   }
 }
 @media (max-width: 900px) {
@@ -512,6 +625,20 @@
 @media (max-width: 720px) {
   .viewer-heading {
     padding: 40px 0 30px;
+  }
+  .viewer-state {
+    padding: 20px 16px;
+  }
+  .viewer-state h2 {
+    font-size: 24px;
+    line-height: 29px;
+  }
+  .viewer-state-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .viewer-state-actions .text-link {
+    min-height: 24px;
   }
   .specs {
     grid-template-columns: minmax(6rem, 0.75fr) minmax(0, 1fr);

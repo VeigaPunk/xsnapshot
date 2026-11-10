@@ -86,7 +86,7 @@ function gaming(profile,key) {
  const select=selectInput(`${key}-game`,GAME_REFERENCES.map(game=>[game.id,`${game.name} · ${game.tier}`]));
  const reference=node('div',{class:'game-reference'}),benchmark=node('div',{class:'benchmark-result',role:'status','aria-live':'polite'});
  const gameLabel=node('input',{id:`${key}-benchmark-label`,type:'text',maxlength:'200',placeholder:'Game, version, resolution, preset, RT and upscaling'});
- const upload=node('input',{id:`${key}-benchmark`,type:'file',accept:'.csv,text/csv'}),sample=node('button',{type:'button',class:'ghost'},['Try synthetic frame-time sample']);
+ const upload=node('input',{id:`${key}-benchmark`,type:'file',accept:'.csv,text/csv'}),errorId=`${key}-benchmark-error`,sample=node('button',{type:'button',class:'ghost'},['Try synthetic frame-time sample']);
  const baselineButton=node('button',{type:'button',class:'ghost'},['Use current run as baseline']);
  const clearRuns=node('button',{type:'button',class:'ghost'},['Clear benchmark runs']);
  const matching=node('input',{id:`${key}-benchmark-match`,type:'checkbox','aria-describedby':`${key}-benchmark-method`});
@@ -156,10 +156,10 @@ function gaming(profile,key) {
  gameLabel.addEventListener('input',()=>{matching.checked=false;renderRun();});
  const show=(text,synthetic)=>{reading=false;matching.checked=false;currentRun={stats:parseFrameTimes(text),synthetic};renderRun();};
 
- upload.addEventListener('change',async()=>{const turn=++generation,file=upload.files?.[0];upload.value='';if(!file)return;reading=true;currentRun=null;matching.checked=false;benchmark.replaceChildren(note('Reading benchmark locally…'));updateComparison();try{if(file.size>MAX_BENCHMARK_BYTES)throw Error('Benchmark CSV is limited to 5 MiB.');const text=await file.text();if(turn!==generation)return;show(text,false);}catch(error){if(turn===generation){reading=false;currentRun=null;benchmark.replaceChildren(note(error.message));updateComparison();}}});
- sample.addEventListener('click',()=>{generation++;show('frametime_ms\n'+Array(100).fill('16.6666666667').join('\n'),true);});
+ upload.addEventListener('change',async()=>{const turn=++generation,file=upload.files?.[0];upload.value='';if(!file)return;upload.removeAttribute('aria-invalid');upload.removeAttribute('aria-describedby');reading=true;currentRun=null;matching.checked=false;benchmark.replaceChildren(note('Reading benchmark locally…'));updateComparison();try{if(file.size>MAX_BENCHMARK_BYTES)throw Error('Benchmark CSV is limited to 5 MiB.');const text=await file.text();if(turn!==generation)return;show(text,false);}catch(error){if(turn===generation){reading=false;currentRun=null;upload.setAttribute('aria-invalid','true');upload.setAttribute('aria-describedby',errorId);benchmark.replaceChildren(fieldError(error.message,errorId));updateComparison();}}});
+ sample.addEventListener('click',()=>{generation++;upload.removeAttribute('aria-invalid');upload.removeAttribute('aria-describedby');show('frametime_ms\n'+Array(100).fill('16.6666666667').join('\n'),true);});
  baselineButton.addEventListener('click',()=>{if(!currentRun||currentRun.synthetic||!gameLabel.value.trim())return;generation++;baseline={stats:structuredClone(currentRun.stats),synthetic:false,context:gameLabel.value.trim()};currentRun=null;gameLabel.value='';matching.checked=false;benchmark.replaceChildren();updateComparison();upload.focus();});
- clearRuns.addEventListener('click',()=>{generation++;reading=false;currentRun=null;baseline=null;gameLabel.value='';matching.checked=false;benchmark.replaceChildren();updateComparison();upload.focus();});
+ clearRuns.addEventListener('click',()=>{generation++;reading=false;currentRun=null;baseline=null;gameLabel.value='';matching.checked=false;upload.removeAttribute('aria-invalid');upload.removeAttribute('aria-describedby');benchmark.replaceChildren();updateComparison();upload.focus();});
  matching.addEventListener('change',updateComparison);
  downloadComparison.addEventListener('click',()=>{if(!comparisonReport)return;const url=URL.createObjectURL(new Blob([JSON.stringify(comparisonReport,null,2)+'\n'],{type:'application/json'}));node('a',{href:url,download:'xsnapshot-benchmark-comparison.json'}).click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
  updateComparison();return pane;
@@ -171,14 +171,14 @@ function comparison(data,key) {
  const inventory=selectInput(`${key}-compare-inventory`,[['all','All packages'],['explicit','Explicit packages'],['foreign','Foreign packages']]);
  const search=node('input',{id:`${key}-compare-search`,type:'search',placeholder:'Package, config path or field'});
  const clear=node('button',{type:'button',class:'ghost'},['Clear comparison']);
- const summary=node('div',{class:'comparison-summary',role:'status','aria-live':'polite'}),results=node('div',{class:'comparison-results'}),count=node('p',{class:'comparison-count',id:`${key}-compare-count`,role:'status','aria-live':'polite'});
+ const summary=node('div',{class:'comparison-summary',role:'status','aria-live':'polite'}),results=node('div',{class:'comparison-results'}),count=node('p',{class:'comparison-count',id:`${key}-compare-count`,role:'status','aria-live':'polite'}),errorId=`${key}-compare-file-error`;
  let selected=null,generation=0,limit=50,report=null;
  const pane=node('div',{},[node('h3',{},['See what changed between captures']),node('p',{},['Compare a previous snapshot with this one after an upgrade, a hardware change or a rebuild. The selected JSON stays in this tab.']),
   node('div',{class:'tool-fields'},[field('Choose comparison snapshot JSON',upload),field('Comparison direction',direction),field('Package inventory',inventory)]),clear,summary,
   field('Filter recorded changes',search),count,results,
   note('Compare captures from the same machine and collection scope. A missing index entry does not prove a file was deleted from disk. Config changes compare redacted file fingerprints, not file bodies. No change is applied and no comparison file is uploaded.'),
  ]);
- const empty=()=>{report=null;summary.replaceChildren(note('Choose another snapshot JSON, up to 8 MiB. This comparison cannot verify its artifact files or prove who captured it.'));results.replaceChildren();count.textContent='';search.disabled=true;clear.disabled=true;};
+ const empty=()=>{report=null;upload.removeAttribute('aria-invalid');upload.removeAttribute('aria-describedby');summary.replaceChildren(note('Choose another snapshot JSON, up to 8 MiB. This comparison cannot verify its artifact files or prove who captured it.'));results.replaceChildren();count.textContent='';search.disabled=true;clear.disabled=true;};
  const renderRows=()=>{
   if(!report)return;
   const query=search.value.toLowerCase(),rows=report.rows.filter(row=>(row.name+' '+row.kind+' '+row.status).toLowerCase().includes(query));
@@ -205,9 +205,9 @@ function comparison(data,key) {
  };
  upload.addEventListener('change',async()=>{
   const turn=++generation,file=upload.files?.[0];upload.value='';if(!file)return;
-  selected=null;report=null;results.replaceChildren();count.textContent='';search.disabled=true;clear.disabled=false;summary.replaceChildren(note('Reading comparison locally…'));
+  upload.removeAttribute('aria-invalid');upload.removeAttribute('aria-describedby');selected=null;report=null;results.replaceChildren();count.textContent='';search.disabled=true;clear.disabled=false;summary.replaceChildren(note('Reading comparison locally…'));
   try{if(file.size>MAX_COMPARISON_BYTES)throw Error('Comparison JSON is limited to 8 MiB.');const text=await file.text();if(turn!==generation)return;selected=parseComparisonText(text);update();}
-  catch(error){if(turn===generation){selected=null;report=null;summary.replaceChildren(note(error.message));}}
+  catch(error){if(turn===generation){selected=null;report=null;upload.setAttribute('aria-invalid','true');upload.setAttribute('aria-describedby',errorId);summary.replaceChildren(fieldError(error.message,errorId));}}
  });
  direction.addEventListener('change',update);inventory.addEventListener('change',update);
  search.addEventListener('input',()=>{limit=50;renderRows();});
@@ -233,6 +233,7 @@ function selectInput(id,items){return node('select',{id},items.map(([value,label
 function field(label,input){return node('div',{class:'tool-field'},[node('label',{for:input.id},[label]),input]);}
 function facts(rows){return node('dl',{class:'tool-facts'},rows.map(([label,value])=>node('div',{},[node('dt',{},[label]),node('dd',{},[value])])));}
 function note(text){return node('p',{class:'tool-note'},[text]);}
+function fieldError(text,id){return node('p',{class:'field-error',id},[text]);}
 function gib(value){return Number.isFinite(value)?`${value.toFixed(2)} GiB`:'Not recorded';}
 function external(label,href){return node('a',{href,target:'_blank',rel:'noopener noreferrer'},[label]);}
 // Memory bar: the part within the budget in ink, any excess in danger, a 1px budget mark.

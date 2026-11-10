@@ -1,7 +1,7 @@
-import { securityHeaders } from "../_lib/security.js";
+import { acceptsHtml, securityHeaders } from "../_lib/security.js";
 import { escapeForScriptJson, isSnapshotId } from "../../public/assets/schema.js";
 import { deleteSnapshot } from "../_lib/snapshot-delete.js";
-import { json, requireBucket, routeId, storageResponse } from "../_lib/http.js";
+import { json, methodNotAllowed, requireBucket, routeId, storageResponse } from "../_lib/http.js";
 import { objectKey } from "../_lib/store.js";
 import { shareSummary } from "../_lib/share-summary.js";
 
@@ -9,11 +9,11 @@ export async function onRequestGet(context) {
   const missing = requireBucket(context.env);
   if (missing) return missing;
   const id = routeId(context.params);
-  if (!isSnapshotId(id)) return text("Snapshot not found.", 404);
+  if (!isSnapshotId(id)) return notFound(context);
 
   return storageResponse(async () => {
     const object = await context.env.SNAPSHOTS.get(objectKey(id));
-    if (!object) return text("Snapshot not found.", 404);
+    if (!object) return notFound(context);
 
     const raw = await object.text();
     const shell = await loadShell(context);
@@ -25,22 +25,70 @@ export async function onRequestGet(context) {
       }, 500);
     }
     const html = shell.replace("<!--SNAPSHOT-->", () => shareSummary(raw, id) + embedded);
-    return new Response(html, {
-      status: 200,
-      headers: securityHeaders({
-        "content-type": "text/html; charset=utf-8",
-        "cache-control": "private, no-store",
-        "x-content-type-options": "nosniff",
-        "x-robots-tag": "noindex, nofollow",
-        "referrer-policy": "no-referrer",
-        "link": `</api/snapshots/${id}>; rel="alternate"; type="application/json"`,
-      }),
-    });
+    return new Response(html, { status: 200, headers: successHeaders(id) });
+  }, {request: context.request});
+}
+
+function successHeaders(id) {
+  return securityHeaders({
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "private, no-store",
+    "x-content-type-options": "nosniff",
+    "x-robots-tag": "noindex, nofollow",
+    "referrer-policy": "no-referrer",
+    "link": `</api/snapshots/${id}>; rel="alternate"; type="application/json"`,
   });
 }
 
 export function onRequestDelete(context) {
   return deleteSnapshot(context, routeId(context.params));
+}
+
+export async function onRequestHead(context) {
+  const missing = requireBucket(context.env);
+  if (missing) return new Response(null, { status: missing.status, headers: missing.headers });
+  const id = routeId(context.params);
+  if (!isSnapshotId(id)) return notFound(context, true);
+
+  return storageResponse(async () => {
+    const object = await context.env.SNAPSHOTS.head(objectKey(id));
+    return object
+      ? new Response(null, { status: 200, headers: successHeaders(id) })
+      : notFound(context, true);
+  }, { head: true, request: context.request });
+}
+
+export function onRequest() {
+  return methodNotAllowed("GET, HEAD, DELETE");
+}
+
+async function notFound(context, head = false) {
+  if (acceptsHtml(context.request) && context.env && context.env.ASSETS && typeof context.env.ASSETS.fetch === "function") {
+    if (head) return notFoundHtml();
+    for (const path of ["/404.html", "/404"]) {
+      try {
+        const url = new URL(path, context.request.url);
+        const response = await context.env.ASSETS.fetch(new Request(url, {
+          method: "GET",
+          headers: { accept: "text/html" },
+        }));
+        if (response.ok) return notFoundHtml(await response.text());
+      } catch {
+        // Keep non-visual clients usable if the static document is unavailable.
+      }
+    }
+  }
+  return text("Snapshot not found.", 404, head);
+}
+
+function notFoundHtml(body = null) {
+  return new Response(body, {
+    status: 404,
+    headers: securityHeaders({
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "private, no-store",
+    }),
+  });
 }
 
 async function loadShell(context) {
@@ -88,8 +136,8 @@ function fallbackShell() {
 </html>`;
 }
 
-function text(message, status) {
-  return new Response(message, {
+function text(message, status, head = false) {
+  return new Response(head ? null : message, {
     status,
     headers: securityHeaders({
       "content-type": "text/plain; charset=utf-8",
