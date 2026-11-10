@@ -6,7 +6,12 @@ export { MAX_BYTES as MAX_COMPARISON_BYTES };
 export function parseComparisonText(text) {
  if(typeof text!=='string')throw Error('Choose a snapshot JSON file.');
  const gate=inspectPublishText(text);
- if(!gate.data||!['ok','privacy_blocked'].includes(gate.code))throw Error('Comparison file failed validation: '+gate.code+'.');
+ if(!gate.data||!['ok','privacy_blocked'].includes(gate.code)){
+  const reason=['invalid_json','invalid_snapshot','schema_mismatch'].includes(gate.code)?'This file is not an xsnapshot/v1 snapshot. Choose the data/snapshot.json from another capture.'
+   :gate.code==='duplicate_key'?'This file repeats a key, so it cannot be compared safely. Choose an unmodified data/snapshot.json.'
+   :'This snapshot JSON could not be read for comparison. Choose the data/snapshot.json from another capture.';
+  throw Object.assign(Error(reason),{code:gate.code});
+ }
  return {data:gate.data,privacyFindings:gate.scan?.reviewCount??0};
 }
 const display=value=>typeof value==='string'&&value.trim()&&value.length<=4096?value:'Not recorded';

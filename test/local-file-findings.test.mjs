@@ -67,6 +67,19 @@ test('local findings are listed inertly and publish needs both review and acknow
  assert.equal(rows[0].querySelector('th').textContent, 'etc/example.conf');
  assert.match(rows[0].textContent, /IPv4 shape \(1\)/);
  assert.match(rows[0].textContent, /secret-shaped assignment \(1\)/);
+ for (const [index,cell]of [...rows[0].children].entries()){
+  const heading=block.querySelector(`#local-findings-column-${index}`);
+  assert.equal(heading.getAttribute('role'),'columnheader');assert.equal(heading.getAttribute('scope'),'col');
+  assert.equal(cell.getAttribute('role'),index===0?'rowheader':'cell');
+  assert.equal(rows[0].querySelector('th').getAttribute('scope'),'row');
+  if(index===0)continue;
+  assert.ok(cell.getAttribute('headers')?.split(/\s+/).includes(heading.id));
+  assert.ok(cell.getAttribute('aria-labelledby')?.split(/\s+/).includes(heading.id));
+  for(const attribute of ['headers','aria-labelledby'])assert.equal(cell.getAttribute(attribute),`${heading.id} ${rows[0].querySelector('th').id}`);
+ }
+ assert.equal(rows[0].getAttribute('role'),'row');
+ assert.equal(block.querySelector('thead').getAttribute('role'),'rowgroup');
+ assert.equal(block.querySelector('tbody').getAttribute('role'),'rowgroup');
  assert.equal(block.querySelector('.local-findings-more'), null);
  // Matched values never reach the page.
  for (const value of [SECRET, '192.0.2.53', 'password=']) assert.ok(!document.body.innerHTML.includes(value));

@@ -18,6 +18,8 @@ let importing;
 function beginImport() {
   importing?.abort();
   importing = new AbortController();
+  stage?.removeAttribute("role");
+  stage?.removeAttribute("aria-label");
   if (dropStatus) dropStatus.textContent = "";
   stage?.replaceChildren();
   return { turn: ++generation, signal: importing.signal };
@@ -64,7 +66,7 @@ if (drop && input && stage && importProgress) {
   sample?.addEventListener("click", async () => {
     if (publishing) return;
     const { turn, signal } = beginImport();
-    progress(turn, "Loading the synthetic example…");
+    progress(turn, "Loading the synthetic sample…");
     try {
       const response = await fetch("/fixtures/sample-snapshot.json", { signal });
       if (!response.ok) throw new Error("The sample fixture could not be loaded.");
@@ -81,6 +83,8 @@ async function load(files, turn, signal, { sample: isSample = false } = {}) {
     const imported = await importSnapshot(files, { signal });
     if (turn !== generation) return;
     importProgress.textContent = "";
+    stage.setAttribute("role", "region");
+    stage.setAttribute("aria-label", "Snapshot preview and publish review");
     stage.replaceChildren();
     const render = el("div", { class: "render" });
     stage.append(render);
@@ -112,7 +116,9 @@ function publishPanel(imported, turn, isSample = false) {
     ? "I reviewed this REPORT.md, the excluded-material list, and the identifier scan. I want to publish only this snapshot JSON."
     : "I reviewed this snapshot JSON and its identifier scan. I want to publish only this snapshot JSON.");
   const button = el("button", { type: "button" }, ["Publish unlisted link"]);
-  const status = el("p", { class: "status", role: "status" });
+  const status = el("p", { class: "status publish-status", role: "status" });
+  status.tabIndex = -1;
+  status.addEventListener("focus", () => status.scrollIntoView?.({ block: "nearest" }));
   const result = el("div", { class: "publish-result" });
   const workbench = gate.ok ? createWorkbench({data:gate.data,mode:"local"}) : null;
   const panel = el("section", { class: "publish" }, [
@@ -124,7 +130,7 @@ function publishPanel(imported, turn, isSample = false) {
     const details = el("details", { class: "report-review" }, [el("summary", {}, ["Read REPORT.md · local only"]), el("pre", {}, [report])]);
     panel.append(details);
   }
-  if (!gate.ok) panel.append(banner("Publishing is blocked by the exact-byte privacy or structure check. Correct the source capture and import again. There is no override."));
+  if (!gate.ok) panel.append(banner("Publishing is blocked because the snapshot JSON failed the privacy or structure check. Correct the source capture and import again. There is no override."));
   if (isSample) panel.append(banner("This is the synthetic sample: a JSON-only preview with no report or artifact files. Publishing is disabled for it. To publish, choose a complete snapshot folder of your own."));
   else for (const reason of reasons) panel.append(banner(reason));
   if (verified) panel.append(el("p", { class: "verified-note" }, ["Selected file hashes, seal coverage, config metadata and package counts verified locally. This is not a substitute for running the collector’s own validate command or reviewing the capture."]));
@@ -160,7 +166,8 @@ function publishPanel(imported, turn, isSample = false) {
         return;
       }
       if (response.status === 409 && body?.error === 'publication_conflict') {
-        status.textContent = 'Publication conflict. No existing snapshot was replaced. Keep this receipt and contact the site operator; do not reuse it for different bytes.';
+        status.textContent = 'Publication conflict. No existing snapshot was replaced. Keep this receipt and contact the site operator; do not reuse it for a different snapshot.';
+        status.focus();
         return;
       }
       if (response.status !== 201 && !(response.status === 200 && body?.replayed === true)) throw new Error("uncertain publish response");
@@ -170,11 +177,13 @@ function publishPanel(imported, turn, isSample = false) {
       if (recovery) recovery.open = false;
       result.append(published(body));
       workbench?.replaceWith(createWorkbench({data:gate.data,mode:"shared",id:body.id}));
+      status.focus();
     } catch {
       status.textContent = receipt
         ? "The publish outcome is uncertain. Do not retry automatically. Your private recovery receipt below contains the prepared link and delete token, even if the response was lost. Open the link to check; a missing page does not prove a delayed request cannot finish."
         : "Publication could not be prepared securely. Nothing was uploaded. Reload the page before trying again.";
       // No blind retries after a network failure: they may create orphaned objects.
+      status.focus();
     } finally {
       publishing = false;
       for (const control of [input, folder, sample].filter(Boolean)) control.disabled = false;
@@ -203,20 +212,36 @@ const RULE_LABELS = {
 function plural(count, noun) { return `${count} ${noun}${count === 1 ? "" : "s"}`; }
 /** Local-only findings: paths, rule kinds and counts. Matched text never enters the DOM. */
 function localFindingsBlock(findings) {
-  const rows = findings.slice(0, LOCAL_FINDING_ROWS).map(finding => {
+  const rows = findings.slice(0, LOCAL_FINDING_ROWS).map((finding, index) => {
     const kinds = finding.rules.map(rule => `${RULE_LABELS[rule.id] || rule.id} (${rule.review + rule.info})`);
     if (finding.truncated) kinds.push("scanned only in part");
     const total = finding.rules.reduce((n, rule) => n + rule.review + rule.info, 0);
-    return el("tr", {}, [el("th", { scope: "row" }, [el("code", {}, [finding.path])]), el("td", {}, [kinds.join(", ")]), el("td", {}, [String(total)])]);
+    const pathId = `local-findings-row-${index}`;
+    const labelled = column => ({ role: "cell", headers: `local-findings-column-${column} ${pathId}`, "aria-labelledby": `local-findings-column-${column} ${pathId}` });
+    return el("tr", { role: "row" }, [
+      el("th", { id: pathId, scope: "row", role: "rowheader" }, [el("code", {}, [finding.path])]),
+      el("td", labelled(1), [
+        el("span", { class: "local-findings-cell-label", "aria-hidden": "true" }, ["Identifier kinds (matches): "]),
+        kinds.join(", "),
+      ]),
+      el("td", labelled(2), [
+        el("span", { class: "local-findings-cell-label", "aria-hidden": "true" }, ["Total matches: "]),
+        String(total),
+      ]),
+    ]);
   });
   const hidden = findings.length - rows.length;
   return el("section", { class: "local-findings", "aria-labelledby": "local-findings-title" }, [
     el("h3", { id: "local-findings-title" }, ["Local files with identifier-shaped text"]),
     el("p", {}, [`The identifier scan matched text in ${plural(findings.length, "local-only file")} from this folder. These files stay on this machine and are not uploaded: only snapshot.json is published. Matched values are not shown here; open the files locally if you want to check them.`]),
-    el("div", { class: "table-wrap" }, [el("table", {}, [
+    el("div", { class: "table-wrap" }, [el("table", { role: "table" }, [
       el("caption", {}, [`Local-only files with identifier-shaped text (${findings.length})`]),
-      el("thead", {}, [el("tr", {}, [el("th", { scope: "col" }, ["File"]), el("th", { scope: "col" }, ["Identifier kinds (matches)"]), el("th", { scope: "col" }, ["Total matches"])])]),
-      el("tbody", {}, rows),
+      el("thead", { role: "rowgroup" }, [el("tr", { role: "row" }, [
+        el("th", { id: "local-findings-column-0", scope: "col", role: "columnheader" }, ["File"]),
+        el("th", { id: "local-findings-column-1", scope: "col", role: "columnheader" }, ["Identifier kinds (matches)"]),
+        el("th", { id: "local-findings-column-2", scope: "col", role: "columnheader" }, ["Total matches"]),
+      ])]),
+      el("tbody", { role: "rowgroup" }, rows),
     ])]),
     hidden > 0 ? el("p", { class: "local-findings-more" }, [`and ${plural(hidden, "more file")}`]) : null,
   ]);
@@ -232,8 +257,8 @@ function recoveryCard(receipt,saved) {
     el('p',{class:'command-line'},[link]),
     el('p',{},['Delete token: ',el('code',{},[receipt.delete_token])]),
     el('p',{class:'muted'},[saved?'Delete token is also available in this tab until it closes.':'This browser could not keep the token in session storage. Save or copy this receipt before leaving.']),
-    download,smallButton('Copy recovery token',receipt.delete_token),status,
-    el('p',{},['After closing this tab, open the saved receipt on the ',el('a',{href:'/recover.html',target:'_blank',rel:'noopener noreferrer'},['recovery page']),'.']),
+    download,smallButton('Copy delete token',receipt.delete_token),status,
+    el('p',{},['After closing this tab, open the saved receipt on the ',el('a',{href:'/recover',target:'_blank',rel:'noopener noreferrer'},['recovery page']),'.']),
   ]);
   download.addEventListener('click',()=>{
     let url;
@@ -255,7 +280,7 @@ function published(body) {
   const token = document.createElement("code");
   token.textContent = body.delete_token;
   const copyLink = smallButton("Copy link", url);
-  const copyToken = smallButton("Copy token", body.delete_token);
+  const copyToken = smallButton("Copy delete token", body.delete_token);
   const copyCurl = smallButton("Copy delete command", curl);
   wrap.append(
     el("p", {}, ["Unlisted link"]),

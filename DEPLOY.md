@@ -11,7 +11,7 @@ Production target: **xsnapshot.app** (Joao owns the domain). Stack: Cloudflare
 Pages (static `public/` + `functions/`) + one R2 bucket bound as `SNAPSHOTS`.
 No secrets are required and none belong in the repo.
 
-State as of 2026-11-09:
+State as of 2026-11-10:
 
 - Pages project `xsnapshot` exists: production branch `main`, not
   Git-connected (direct upload).
@@ -27,6 +27,21 @@ State as of 2026-11-09:
 - R2 bucket `xsnapshot-snapshots` was created on 2026-11-09.
 - Wrangler is authenticated on the owner's workstation; no credentials are in
   the repo.
+- **Owner decision, open:** the zone's Browser Cache TTL is four hours, so the
+  custom domain serves `/assets/*.css`, `/assets/*.js` and `/og.png` with
+  `Cache-Control: public, max-age=14400, must-revalidate` even though
+  `public/_headers` asks for `max-age=0, must-revalidate` (observed on
+  production 2026-11-10; HTML is `max-age=0` and the same files on
+  `*.pages.dev` are `max-age=0`). After a deploy a returning visitor can run
+  new HTML with old CSS and old ES modules for up to four hours. The setting
+  that makes the edge honour `_headers` is **Caching → Configuration → Browser
+  Cache TTL → "Respect Existing Headers"**. It has not been changed; it is
+  Joao's decision.
+- Cloudflare Web Analytics for the hostname `xsnapshot.app` was set to
+  "Disable" in the dashboard on 2026-11-10 with Joao's approval. A browser load
+  of `/`, `/view?demo=1`, `/recover` and `/nope` afterwards showed no beacon
+  script, no off-origin request and no console error apart from the 404 page's
+  own status.
 
 ## 0. Prerequisites
 
@@ -156,7 +171,7 @@ future work and needs Joao.
 
 ```bash
 curl -sI https://xsnapshot.app/ | head -5          # 200, HTML
-curl -s https://xsnapshot.app/robots.txt           # Disallow /s/ /api/
+curl -s https://xsnapshot.app/robots.txt           # Allow: /, no Disallow, the Sitemap line
 curl -sI https://xsnapshot.app/install.sh | grep -i content-type   # text/plain
 curl -s https://xsnapshot.app/install.sh | bash -n && echo syntax-ok
 curl -s -X POST https://xsnapshot.app/api/snapshots \
@@ -182,6 +197,20 @@ curl -s -X PATCH -D - -o /dev/null https://xsnapshot.app/api/snapshots | grep -i
 
 `_headers` sets the `install.sh` content type. Record the deployment id and
 these results in `VERIFICATION.md` under `## Production release record`.
+
+### Asset cache check (custom domain vs `*.pages.dev`)
+
+Compare one CSS file on both hosts after a deploy:
+
+```bash
+curl -sI https://xsnapshot.app/assets/base.css | grep -i cache-control
+curl -sI https://xsnapshot.pages.dev/assets/base.css | grep -i cache-control
+```
+
+`*.pages.dev` should answer `public, max-age=0, must-revalidate` (the
+`_headers` value). If the custom domain answers `max-age=14400`, the zone's
+Browser Cache TTL is overriding the header; record the two values and raise the
+owner decision above rather than changing the zone setting.
 
 ## 8. Rollback
 

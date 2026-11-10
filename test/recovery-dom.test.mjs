@@ -9,7 +9,7 @@ const page=readFileSync(new URL('../public/recover.html',import.meta.url),'utf8'
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
 async function until(predicate){for(let i=0;i<400;i++){if(predicate())return;await new Promise(resolve=>setTimeout(resolve,5));}assert.fail('Recovery state did not settle');}
 async function browser(t,fetch=async()=>{throw Error('unexpected network');}){
-  const dom=new JSDOM(page,{url:'https://example.test/recover.html'}),saved=new Map();
+ const dom=new JSDOM(page,{url:'https://example.test/recover'}),saved=new Map();
   for(const [key,value]of Object.entries({document:dom.window.document,location:dom.window.location,sessionStorage:dom.window.sessionStorage,fetch})){saved.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{value,configurable:true,writable:true});}
   t.after(()=>{dom.window.close();for(const [key,value]of saved){if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key];}});
   mountRecovery(document.querySelector('[data-recovery-page]'));

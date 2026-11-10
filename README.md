@@ -35,7 +35,7 @@ Local rejections are announced as alerts. Each has its own sentence and a machin
 
 The viewer renders the `xsnapshot/v1` fields the collector writes: host, OS, hardware, storage, network, boot, desktop, services, packages, dev tools, docker, agents, config index, artifacts, privacy, and commands. Config file bodies stay in the local snapshot directory. They are not in `snapshot.json` and are not uploaded. An unknown `schema` is refused and not half-rendered.
 
-`/view.html?demo=1` renders `public/fixtures/sample-snapshot.json`, a synthetic fixture, not a real machine.
+`/view?demo=1` renders `public/fixtures/sample-snapshot.json`, a synthetic fixture, not a real machine. Internal links use the clean form (`/view?demo=1`, `/view`, `/recover`, `/#share`); Pages answers `/view.html` and `/recover.html` with a 308, which cost about 790 ms per click on a throttled phone (Lighthouse on production, 2026-11-10). The files keep their names.
 
 ## Local dev
 
@@ -57,7 +57,7 @@ With the dev server running:
 npm run smoke
 ```
 
-`npm run smoke` checks the route table (status and content type for `/`, `/view.html` 308, `/view?demo=1`, `/recover`, `/recover.html` 308, `/install.sh`, `/robots.txt`, `/favicon.svg`, `/assets/base.css`, `/fixtures/sample-snapshot.json`), the designed 404 for a browser `Accept` on a missing share, the plain 404 for other clients, a real 404 for an unknown path, 405 + `Allow` on three routes, `error` + `message` on JSON errors, and a synthetic publish/get/delete round trip. It ends with `smoke ok`.
+`npm run smoke` checks the route table (status and content type for `/`, `/view.html` 308, `/view?demo=1`, `/recover`, `/recover.html` 308, `/install.sh`, `/robots.txt`, `/favicon.svg`, `/assets/base.css`, `/fixtures/sample-snapshot.json`), the designed 404 for a browser `Accept` on a missing share, the plain 404 for other clients, a real 404 for an unknown path, the JSON 404 for seven methods on four unknown `/api/` paths, the clean links on the served 404 document, 405 + `Allow` on three routes, `error` + `message` on JSON errors, and a synthetic publish/get/delete round trip. It ends with `smoke ok`.
 
 For real-browser tests and screenshots, install Chromium with `npx playwright install chromium`, then run `npm run test:browser`. The runner starts local Pages itself. `npm run build:functions` compiles without starting the runtime. See [VERIFICATION.md](VERIFICATION.md) for actual results and limits.
 
@@ -78,16 +78,20 @@ Objects stay until someone deletes them with the token. There is no list endpoin
 
 | Request | Result |
 |---|---|
-| `POST /api/snapshots` | Body is `snapshot.json` (`application/json`, max 8 MiB). `201` returns `{ id, path, delete_token, delete_path }`. The stored object is the request body, unchanged. |
+| `POST /api/snapshots` | Body is `snapshot.json` (`application/json`, max 8 MiB). A new publication returns `201` with `{ id, path, delete_token, delete_path }`. The stored object is the request body, unchanged. A retry that carries the recovery headers (`X-Snapshot-Id` and `X-Delete-Token`) for bytes already stored under that id and token returns `200` with `replayed: true`; the same id with different bytes or another token returns `409` `publication_conflict` and replaces nothing. |
 | `GET /s/:id` | HTML viewer with that JSON embedded. Unlisted, `noindex`. A browser `Accept` for a missing or deleted id gets the designed 404 page; other clients get `404 text/plain` "Snapshot not found." |
 | `HEAD /s/:id` | Same status and headers as `GET`, without a body. |
 | `GET /api/snapshots/:id` | The stored JSON. |
+| `HEAD /api/snapshots/:id` | `200` or `404` with the same headers, without a body. |
 | `DELETE /api/snapshots/:id` | `Authorization: Bearer <delete_token>` or `X-Delete-Token`. `200` `{ deleted: true }`. |
 | `DELETE /s/:id` | Same delete. |
 | `GET /api/snapshots` | `405` `{ error: "method_not_allowed", message }` with `Allow: POST`. There is no index. |
 | Other methods | `405` with the same JSON shape and an `Allow` header (`POST`; `GET, HEAD, DELETE` on the two id routes). |
+| Unknown `/api/` path | `404` JSON `{ error: "not_found", message: "API route not found." }` with the full security headers, `Cache-Control: no-store` and `X-Robots-Tag`, for every method; `HEAD` has no body. A path with an empty segment such as `/api//nope` still gets the HTML 404. |
 
 `id` is 32 hex characters (128 random bits). A wrong or missing token is `401`. An unknown id is `404`. Every JSON error body carries `error` and `message`. Any unknown path is `404` with `public/404.html`. A storage outage is `503` with `Retry-After: 30`; browsers get a designed "temporarily unavailable" page instead of JSON, which says it is not a report that the snapshot is missing.
+
+`public/_headers` sends `/assets/*` as `Cache-Control: public, max-age=0, must-revalidate` and keeps `/assets/fonts/*` at `public, max-age=31536000, immutable`; each rule detaches the inherited value first (`! Cache-Control`). Observed on production on 2026-11-10: the custom domain serves `/assets/*.css`, `/assets/*.js` and `/og.png` with `Cache-Control: public, max-age=14400, must-revalidate`, while HTML is `max-age=0` and the same files on `*.pages.dev` are `max-age=0`. The four hours come from the zone's Browser Cache TTL, so after a deploy a returning visitor can run new HTML with old CSS and old ES modules for up to four hours. The setting that would make the edge honour `_headers` is Caching, Configuration, Browser Cache TTL, "Respect Existing Headers"; it is the owner's decision and has not been changed.
 
 Rejected publishes: invalid UTF-8/JSON, a BOM, schema other than `xsnapshot/v1`, missing required keys, duplicate decoded keys, excessive nesting or complexity, identifier/secret matches, or a body over 8 MiB. The 8 MiB cap is a single-request limit, not a quota. The required keys match the collector's JSON check: `schema`, `snapshot_id`, `captured_at`, `host`, `os`, `hardware`, `storage`, `desktop`, `packages`, `config_index`, `artifacts`, `privacy`.
 
@@ -103,7 +107,7 @@ MIT. See [LICENSE](LICENSE).
 
 
 
-Saved private publishing receipts can be reopened on `/recover.html`. Import stays local; availability checks never send the token, and deletion requires a separate explicit confirmation. See `PUBLISH_RECOVERY.md` for validation, same-origin safeguards and interrupted-request limitations.
+Saved private publishing receipts can be reopened on `/recover`. Import stays local; availability checks never send the token, and deletion requires a separate explicit confirmation. See `PUBLISH_RECOVERY.md` for validation, same-origin safeguards and interrupted-request limitations.
 
 
 Docker inventory shows collector-reported section status, including missing/failed queries and legacy captures without endpoint information. Empty arrays are described as empty only when that query was reported successful; missing data never proves there are no containers. The local-transport marker is a claim in the snapshot, not verification of daemon identity or location. See [collector local-only inventory](https://github.com/VeigaPunk/xsnapshot-pc/pull/3) for the corresponding collector change.

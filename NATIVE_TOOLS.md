@@ -87,6 +87,10 @@ field error: the tool shows a "Check:" message beside the control and marks the
 control `aria-invalid`, and the message is not presented as a readout. Nothing
 about the previous result is implied; the file stayed local.
 
+Before a file is chosen, the GGUF and llama-bench inspectors show a short
+placeholder sentence in place of a result, like the Gaming and Changes tools;
+their result box is framed and labelled "Readout" only when it holds a result.
+
 ## Rebuild
 
 The checklist includes the snapshot's explicit package list and config index.

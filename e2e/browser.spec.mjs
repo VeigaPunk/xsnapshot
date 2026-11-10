@@ -21,7 +21,7 @@ async function noOverflow(page) {expect(await page.evaluate(()=>document.documen
 test('landing and native tools render responsively without external requests',async({page,baseURL},testInfo)=>{
  const errors=[],external=[];page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(!request.url().startsWith(baseURL))external.push(request.url());});
  await page.goto('/');await expect(page.locator('h1')).toHaveText('Your PC, on the record.');await noOverflow(page);await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.screenshot({path:testInfo.outputPath('landing.png'),fullPage:true});
- await page.goto('/view.html?demo=1&goal=models');await expect(page.getByRole('tab',{name:'Local AI'})).toHaveAttribute('aria-selected','true');await expect(page.locator('.calculation-result')).toContainText('Within the chosen assumptions');
+ await page.goto('/view?demo=1&goal=models');await expect(page.getByRole('tab',{name:'Local AI'})).toHaveAttribute('aria-selected','true');await expect(page.locator('.calculation-result')).toContainText('Within the chosen assumptions');
  await expect(page.locator('.model-row')).toHaveCount(6);
  await page.getByLabel('Context per conversation').selectOption('32768');await expect(page.locator('.calculation-result')).toContainText('Calculated KV cache4.50 GiB');
  await noOverflow(page);await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.screenshot({path:testInfo.outputPath('models.png'),fullPage:true});
@@ -45,7 +45,7 @@ test('landing and native tools render responsively without external requests',as
  const comparisonPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Download comparison report'}).click();const comparisonFile=await comparisonPromise;const comparison=JSON.parse(await readFile(await comparisonFile.path(),'utf8'));expect(comparison.schema).toBe('xsnapshot/comparison/v1');expect(comparison.beforeDate).toBe('2026-11-05T12:00:00Z');expect(comparison.packages.rows.some(row=>row.name==='old-package'&&row.status==='added')).toBe(true);
  await page.getByRole('button',{name:'Clear comparison'}).click();await expect(page.locator('.comparison-summary')).toContainText('Choose another snapshot');
  await page.getByRole('tab',{name:'Rebuild',exact:true}).click();await expect(page.getByLabel('Rebuild checklist')).toHaveValue(/REBUILD CHECKLIST/);
- const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Download checklist'}).click();const download=await downloadPromise;expect(download.suggestedFilename()).toBe('xsnapshot-rebuild-checklist.txt');
+ const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Download rebuild checklist'}).click();const download=await downloadPromise;expect(download.suggestedFilename()).toBe('xsnapshot-rebuild-checklist.txt');
  await noOverflow(page);expect(errors).toEqual([]);expect(external).toEqual([]);
 });
 

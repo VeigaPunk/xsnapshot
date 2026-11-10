@@ -30,11 +30,11 @@ async function until(predicate) {
 async function browser(t, {viewer=false, fetch=async()=>{throw Error('unexpected network request');}}={}) {
  const dom = new JSDOM(viewer ? page('view.html') : page('index.html'), {url:viewer ? `https://example.test/s/${id}` : 'https://example.test/'});
  const saved = new Map();
- for (const [key,value] of Object.entries({document:dom.window.document, Node:dom.window.Node, location:dom.window.location, sessionStorage:dom.window.sessionStorage, navigator:{clipboard:{writeText:async()=>{}}}, fetch})) {
+ for (const [key,value] of Object.entries({document:dom.window.document, Node:dom.window.Node, location:dom.window.location, sessionStorage:dom.window.sessionStorage, navigator:{clipboard:{writeText:async()=>{}}}, fetch, crypto:globalThis.crypto})) {
   saved.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
   Object.defineProperty(globalThis,key,{value,configurable:true,writable:true});
  }
- t.after(() => {dom.window.close(); for (const [key,descriptor] of saved) {if (descriptor) Object.defineProperty(globalThis,key,descriptor); else delete globalThis[key];}});
+ t.after(() => {for (const [key,descriptor] of saved) {if (descriptor) Object.defineProperty(globalThis,key,descriptor); else delete globalThis[key];} dom.window.close();});
  const select = (selector,files) => {
   const input = document.querySelector(selector);
   Object.defineProperty(input,'files',{value:files,configurable:true});
@@ -73,6 +73,7 @@ test('folder review stays local, inert, consent-gated, exact-byte and single-sub
  finish(response(prepared)); await until(()=>document.querySelector('.result-card'));
  assert.equal(sessionStorage.getItem(`xsnapshot:delete:${prepared.id}`),prepared.delete_token);assert.equal(publish.disabled,true);
  assert.equal(document.querySelector('[data-folder]').disabled,false);
+ await until(()=>document.activeElement===document.querySelector('.publish > .status'));
  ui.select('[data-file]',[new File([JSON.stringify(fixture)],'snapshot.json')]);
  await until(()=>document.querySelector('.publish h2')?.textContent==='Preview only');
  ui.review();assert.equal(document.querySelector('.publish button').disabled,true);assert.equal(calls.length,1);
@@ -93,13 +94,32 @@ for (const [name,reply] of [
  await ui.load();ui.review();const publish=document.querySelector('.publish button');publish.click();
  await until(()=>document.querySelector('.status').textContent.includes('uncertain'));
  publish.click();ui.review();publish.click();assert.equal(calls,1);assert.equal(publish.disabled,true);
+ assert.equal(document.activeElement,document.querySelector('.publish > .status'));
  assert.equal(document.querySelector('.result-card'),null);assert.equal(sessionStorage.length,1);assert.ok(document.querySelector('.recovery-card a'));assert.match(document.querySelector('.recovery-card code').textContent,/^[A-Za-z0-9_-]{43}$/);
 });
 
-test('explicit pre-write validation rejection allows a deliberate retry', async t => {
- let calls=0;const ui=await browser(t,{fetch:async()=>{calls++;return response({error:'privacy_blocked',message:'Correct the source capture.'},400);}});
- await ui.load();ui.review();const publish=document.querySelector('.publish button');publish.click();
+for(const status of [400,413,415])test(`${status} pre-write validation rejection allows a deliberate retry with focused button`,async t=>{
+ let calls=0;const code=status===400?'privacy_blocked':'payload_rejected';const ui=await browser(t,{fetch:async()=>{calls++;return response({error:code,message:'Correct the source capture.'},status);}});
+ await ui.load();ui.review();const publish=document.querySelector('.publish button');publish.focus();publish.click();
  await until(()=>!publish.disabled);assert.equal(calls,1);assert.match(document.querySelector('.status').textContent,/Correct/);
+ assert.equal(document.activeElement,publish);
+});
+
+test('publication conflict is a terminal rejection that focuses its outcome',async t=>{
+ const ui=await browser(t,{fetch:async()=>response({error:'publication_conflict'},409)});
+ await ui.load();ui.review();const publish=document.querySelector('.publish button');publish.focus();publish.click();
+ await until(()=>document.querySelector('.publish > .status').textContent.includes('Publication conflict'));
+ assert.equal(publish.disabled,true);assert.equal(document.activeElement,document.querySelector('.publish > .status'));
+});
+
+test('publication preparation failure focuses its outcome and stays retry-locked',async t=>{
+ const ui=await browser(t);await ui.load();ui.review();
+ const original=Object.getOwnPropertyDescriptor(globalThis,'crypto');
+ Object.defineProperty(globalThis,'crypto',{configurable:true,value:{...globalThis.crypto,getRandomValues:()=>{if(original)Object.defineProperty(globalThis,'crypto',original);throw Error('random source unavailable');}}});
+ t.after(()=>{if(original)Object.defineProperty(globalThis,'crypto',original);});
+ const publish=document.querySelector('.publish button');publish.focus();publish.click();
+ await until(()=>document.querySelector('.publish > .status').textContent.includes('could not be prepared'));
+ assert.equal(publish.disabled,true);assert.equal(document.activeElement,document.querySelector('.publish > .status'));
 });
 
 test('a matching replay response confirms publication while a forged receipt does not',async t=>{
@@ -201,6 +221,12 @@ test('file pickers reset before choosing, never during change or while publishin
 
 test('the sample loads as an honest JSON-only preview, announces itself and moves focus to the record', async t => {
  await browser(t,{fetch:async()=>new Response(JSON.stringify(fixture),{status:200})});
+ const stage=document.querySelector('[data-stage]');
+ assert.equal(stage.getAttribute('role'),null);
+ assert.equal(stage.getAttribute('aria-label'),null);
+ for (const element of document.querySelectorAll('[aria-label]')) {
+  assert.notEqual(element.tagName,'DIV');
+ }
  document.querySelector('[data-sample]').click();
  await until(()=>document.querySelector('.publish'));
  assert.match(document.querySelector('[data-drop-status]').textContent,/^Synthetic sample loaded below/);
@@ -209,6 +235,8 @@ test('the sample loads as an honest JSON-only preview, announces itself and move
  assert.match(document.querySelector('.publish .check').textContent,/I reviewed this snapshot JSON and its identifier scan/);
  assert.doesNotMatch(document.querySelector('.publish .check').textContent,/REPORT\.md/);
  assert.equal(document.querySelector('.publish > button').disabled,true);
+ assert.equal(stage.getAttribute('role'),'region');
+ assert.equal(stage.getAttribute('aria-label'),'Snapshot preview and publish review');
  assert.equal(document.activeElement,document.querySelector('[data-stage] .block > h2'));
  document.querySelector('[data-copy]').click();
  await until(()=>document.querySelector('[data-copy-status]').textContent!=='');

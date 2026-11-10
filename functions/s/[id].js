@@ -123,12 +123,12 @@ function fallbackShell() {
     <a class="brand" href="/" aria-label="xsnapshot home" translate="no"><b>x</b>snapshot<i class="brand-cursor" aria-hidden="true"></i></a>
     <nav aria-label="Viewer navigation"><a class="button" href="/#share">Open a snapshot</a></nav>
   </header>
-  <div class="wrap viewer-heading">
+  <section class="wrap viewer-heading" aria-labelledby="viewer-heading-title">
     <div>
       <p class="eyebrow"><span class="signal" aria-hidden="true"></span><span data-viewer-mode>Shared snapshot · unlisted</span></p>
-      <h1>This setup<span class="tuck">,</span><br> <em>in context<span class="tuck">.</span></em></h1>
+      <h1 id="viewer-heading-title">This setup<span class="tuck">,</span><br> <em>in context<span class="tuck">.</span></em></h1>
     </div>
-  </div>
+  </section>
   <main id="xsnapshot-app" class="wrap viewer"></main>
   <!--SNAPSHOT-->
   <script type="module" src="/assets/viewer.js"></script>

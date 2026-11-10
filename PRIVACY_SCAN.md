@@ -55,8 +55,8 @@ only on the `review` count). There is no publish-anyway override.
 
 `systemctl` listings contain template instances such as `user@1000.service` or
 `app-walker@autostart.service`, which match the e-mail shape. Such a match is
-recorded as an informational `systemd-unit` finding (the whole unit name,
-shown in the review list, not blocking) instead of a `review` e-mail finding
+recorded as an informational `systemd-unit` finding (the unit name, cut to 80
+characters like every example in the review list, not blocking) instead of a `review` e-mail finding
 only when **all** of these hold:
 
 - The value is a string directly at `$.services.<key>` where `services` is an
@@ -130,7 +130,7 @@ characters.
 - `uuid` also accepts systemd's escaped hyphen, the literal text `\x2d`, as a
   separator, so `systemd-cryptsetup@luks\x2d<uuid>.service` and
   `dev-disk-by\x2duuid-<uuid>` unit names block.
-- The e-mail pattern is bounded (local part 1–64, domain 1–253, final label
+- The e-mail pattern is bounded (local part 1–64, the domain before its final label 1–253, final label
   2–63 characters) so scanning is linear: an 8 MiB dotted adversarial string
   scans in about a second instead of hours. An over-long local part still
   matches its last 64 characters.

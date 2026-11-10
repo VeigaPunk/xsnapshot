@@ -48,7 +48,8 @@ left-border cards, illustrations that are not the product.
 
 ## 2. Colour
 
-Dark only: `color-scheme: dark`, no `prefers-color-scheme` branch.
+Dark only on screen: `color-scheme: dark`, no `prefers-color-scheme` branch.
+Print is the one light surface (see Print below).
 
 | Token | Value | OKLCH | On `#000` | Role |
 | --- | --- | --- | --- | --- |
@@ -97,6 +98,21 @@ floor by a wide margin.
 - `--line` never edges an interactive control; `--line-control` never draws a
   structural rule.
 - Fields have a `--bg` fill so their `--line-control` edge stays at 3:1.
+
+**Print.** A printed record is a paper sheet, not the terminal. `viewer.css`'s
+`@media print` block sets `color-scheme: light` and maps every token to a white
+background and black ink, with a 16mm page margin. Hidden in print: top bar,
+skip link, sidenav, section menu, workbench, publish and delete controls,
+buttons, inputs and footer navigation. The record header and every numbered
+section print in order, folds open, inventory tables expanded to all rows and
+long values wrapped. `beforeprint` opens the folds and expands the inventories
+(`printInventories(root)` in `inventory.js` returns a restore function);
+`afterprint` restores the filter, page and fold states and the focused inventory
+row. Fold text keeps its column spacing and wraps inside the page
+(`white-space: break-spaces`). On the landing page the rules that hide the other
+sections apply only when a record is rendered in the stage; with no record the
+landing prints its own content, with the hero in one column and its sample
+record allowed to break across pages.
 
 ---
 
@@ -164,7 +180,7 @@ content on the same column.
 | Breakpoint | Rule |
 | --- | --- |
 | 320px | Floor: `scrollWidth <= innerWidth`, before and after a snapshot renders |
-| 480px | Hero record drops spec rows and hash column; record counts tighten their tracking; spec lists stack label over value; command text 12px; the recovery page's receipt picker takes the full row, so `Clear receipt` wraps beneath it (§6.10b); status pages use a 36px `h1` and 44px block padding (`status.css`) |
+| 480px | Hero record drops spec rows and hash column; record counts tighten their tracking; spec lists stack label over value; the local-file findings table stacks into labelled records with its header row visually hidden but still in the accessibility tree (§5); command text 12px; the recovery page's receipt picker takes the full row, so `Clear receipt` wraps beneath it (§6.10b); status pages use a 36px `h1` and 44px block padding (`status.css`) |
 | 600px | Tool grids → one column; inventory table becomes labelled records; workbench tabs become a 3-column grid (2 ≤ 420px) |
 | 720px | Column margin 16px; ledger stacks; import buttons stretch full width (the command's own wrap is a container query, §6.6) |
 | 900px | Landing two-column bands → one column |
@@ -203,10 +219,18 @@ Top-bar secondary links hide when the bar's own content box is ≤ 560px
    record drops its spec rows so path, host, counts and folder reach the first
    screen.
 3. `01` Uses — sticky lead + five unnumbered hairline rows (h3, sentence,
-   link into `/view.html?demo=1&goal=…`), then the point-in-time disclaimer.
+   link into `/view?demo=1&goal=…`), then the point-in-time disclaimer.
 4. `02` Boundary — one ledger, two columns: *Stays local* / *Only if you publish*.
 5. `03` Import (`#share`) — lead + muted-numbered steps left, drop zone right;
-   `[data-stage]` renders the snapshot full width beneath.
+   `[data-stage]` renders the snapshot full width beneath. While it holds a
+   rendered record the stage is a `role="region"` labelled "Snapshot preview
+   and publish review"; `home.js` removes both when a new import starts, and
+   the role-less `div` carries no `aria-label`. The local-file findings table
+   inside the publish panel stacks at ≤ 480px: each row becomes path,
+   identifier kinds and total, the header row is visually hidden but stays in
+   the accessibility tree, rows and cells keep their roles with explicit
+   header references, each stacked cell shows its label, and the caption spans
+   the row.
 6. `04` Install (`#install`) — lead + pin left; command and a spec list right.
 7. Footer.
 
@@ -318,6 +342,11 @@ Label style on `--fill`. `caption` 700, left. Rows hover `--fill`.
 `--r-field` record with `.inventory-cell-label` (Label style) over the value.
 
 ### 6.8 Rendered snapshot (`viewer.js`)
+- `main.viewer` reserves at least the viewport height in every state on screen
+  (`min-height: 100dvh`, `padding-bottom: 56px`), so the footer starts below
+  the fold and does not move when the record renders. Print is excluded, and
+  so is a browser with scripting off (`@media (scripting: none)`): there the
+  empty viewer takes no room and the shared page's summary follows the heading.
 - `.viewer-heading` (view and shared pages): eyebrow + `h1` "This setup, *in
   context.*" (`clamp(36px, 4.4vw, 56px)`), muted note right. The heading never
   says "Your": a shared page shows someone else's machine. `viewer.js` writes
@@ -327,6 +356,11 @@ Label style on `--fill`. `caption` 700, left. Rows hover `--fill`.
   pill ("Synthetic sample", "Shared · unlisted", "Local preview"). The eyebrow
   changes only when a record actually renders; a failure state leaves the
   shell's static text.
+  The heading region is `<section class="wrap viewer-heading"
+  aria-labelledby="viewer-heading-title">`, so the `h1` sits inside a
+  landmark; the fallback shell in `functions/s/[id].js` matches. At ≤ 480px
+  the eyebrow reserves two lines (`min-height: 36px`), because JavaScript
+  lengthens it once the mode is known.
 - `.layout`: `200px | 1fr`, gap 40px. `.sidenav`: sticky at
   `--topbar-h + 24px`, 1px `--line` left rail, 13px `--muted` links each led
   by a CSS counter (`01`…, hidden from assistive tech with `content: … / ""`).
@@ -371,7 +405,8 @@ Label style on `--fill`. `caption` 700, left. Rows hover `--fill`.
   component as the landing hero.
 - `.specs`: `minmax(8rem,14rem) | 1fr`, 13px, row rules, tabular; `dt` uses the
   Label style (11px/700 uppercase), the same as the Summary and the server
-  summary: one label style per page.
+  summary: one label style per page. Markup is `dl.specs > div > dt + dd`; at
+  ≤ 480px each pair stacks the label over the value.
 - Inventory tables: short numeric columns (`Bytes`, `Files`, `Redactions`,
   `Exit`, `stdout`, `stderr`) get `.inventory-num` (16ch) so hashes and paths
   get the width. Page buttons are 13px and never wrap.
@@ -406,6 +441,11 @@ the fixture.
   `.check`, primary button, `.status`, result. The synthetic sample says it is
   a JSON-only preview and that publishing is disabled for it; a JSON-only
   preview's review checkbox names the JSON and the scan, not a REPORT.md.
+  The outcome paragraph is `.publish-status`: focusable (`tabindex="-1"`), a
+  bordered `--r-field` notice once it has text, and the focus destination
+  after a successful publication, an uncertain outcome, a publication
+  conflict (409) and a failure to prepare the publication. After a retryable
+  rejection (400, 413, 415) the button is enabled again and keeps focus.
 - `.workbench` (`workbench.css`): `--r-card` card on its own page; inside
   `.publish` it becomes a section with a top hairline. Tabs
   (`.workbench-tabs [role=tab]`) are the record's strip: 13px muted labels,
@@ -429,6 +469,11 @@ the fixture.
   `.tool-facts` is already unframed). `.tool-facts`: Label `dt` over `dd` on a top
   hairline. `.tool-note` (assumptions and sources): 12px `--muted`, prefixed
   "Note ·", always visible.
+  The GGUF and llama-bench inspectors show a short placeholder sentence before
+  a file is chosen, like the Gaming and Changes tools; their result box is
+  framed and labelled "Readout" only when it holds a result
+  (`.gguf-result:has(> .tool-facts)`, `.model-benchmark-result:has(>
+  .tool-facts)`).
 - Model memory rows: an SVG bar (attributes only, no inline styles) scaled to
   the largest total; the part within the budget in `--text`, any excess in
   `--danger`, a 1px `--text-strong` budget mark; over-budget captions are led
@@ -477,7 +522,7 @@ unknown paths and for a missing share; the 503 document is served by
 `functions/_lib/status-page.js` when storage cannot be read. Neither contains
 request-derived text, and neither loads a script.
 
-### 6.14 Social card and touch icon (`scripts/`)
+### 6.14 Social card, touch icon and favicon (`scripts/`)
 `public/og.png` (1200×630) and `public/apple-touch-icon.png` (180×180) are
 generated, not hand-drawn: `node scripts/og-generate.mjs` renders
 `scripts/og-card.html` + `scripts/og-card.css` and `scripts/og-touch-icon.svg`
@@ -493,6 +538,8 @@ bold and italic faces loaded and no request failed. `index.html` declares
 `og:image` 1200×630 with alt text,
 `twitter:card=summary_large_image`, the canonical URL and the 180×180
 `apple-touch-icon`.
+The same run writes `public/favicon.ico` (32×32, a PNG in an ICO container)
+from `public/favicon.svg`; the SVG stays the primary icon link.
 
 ---
 

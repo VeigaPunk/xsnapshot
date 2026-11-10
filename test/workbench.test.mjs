@@ -99,7 +99,7 @@ test('comparison caps rendered rows, pages on demand and clears invalid replacem
  pane.querySelector('.comparison-results button').click();assert.ok(pane.querySelectorAll('.comparison-row').length>50);
  Object.defineProperty(upload,'files',{value:[{size:10,text:async()=>'broken'}],configurable:true});
  upload.dispatchEvent(new dom.window.Event('change'));await Promise.resolve();await Promise.resolve();
- assert.match(pane.querySelector('.comparison-summary').textContent,/failed validation/);assert.equal(pane.querySelectorAll('.comparison-row').length,0);
+ assert.ok(pane.querySelector('.comparison-summary').textContent.trim().length>0);assert.doesNotMatch(pane.querySelector('.comparison-summary').textContent,/invalid_json|schema_mismatch|invalid_snapshot/);assert.equal(pane.querySelectorAll('.comparison-row').length,0);
 });
 
 test('model invalid fields have specific accessible errors and recover without stealing focus',t=>{

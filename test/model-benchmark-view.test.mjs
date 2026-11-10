@@ -22,6 +22,14 @@ test('model benchmark missing filter results recover and invalid replacement cle
  filter(c,'all');assert.equal(c.run.disabled,false);select(c,'broken');await flush();assert.equal(c.result.textContent,'');assert.equal(c.download.disabled,true);assert.equal(c.input.getAttribute('aria-invalid'),'true');
  select(c);await flush();assert.equal(c.input.hasAttribute('aria-invalid'),false);c.clear.click();assert.equal(c.phase.disabled,true);assert.equal(c.clear.disabled,true);assert.equal(document.activeElement,c.input);
 });
+test('model benchmark reading and clear restore live status and placeholder',async t=>{
+ const c=setup(t);let resolve;
+ assert.match(c.result.textContent,/Choose a llama-bench JSON file/);
+ select(c,()=>new Promise(r=>resolve=r));
+ assert.equal(c.status.textContent,'Reading model benchmark locally…');assert.equal(c.status.getAttribute('aria-live'),'polite');assert.equal(c.result.textContent,'','the existing result clears while reading');
+ c.clear.click();assert.match(c.result.textContent,/Choose a llama-bench JSON file/);
+ resolve(JSON.stringify(benchmarkFixture()));await flush();assert.match(c.status.textContent,/cleared/);assert.match(c.result.textContent,/Choose a llama-bench JSON file/);assert.equal(c.download.disabled,true);
+});
 test('model benchmark clear and replacement invalidate pending reads',async t=>{
  const c=setup(t);let resolve;select(c,()=>new Promise(r=>resolve=r));c.clear.click();resolve(JSON.stringify(benchmarkFixture()));await flush();assert.match(c.status.textContent,/cleared/);assert.equal(c.download.disabled,true);
  select(c,()=>new Promise(r=>resolve=r));select(c);await flush();resolve('broken');await flush();assert.match(c.status.textContent,/Imported 3/);assert.equal(c.download.disabled,false);

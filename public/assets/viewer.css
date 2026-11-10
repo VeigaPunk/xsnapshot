@@ -22,16 +22,18 @@
   font-size: 13px;
   line-height: 20px;
 }
-.viewer {
-  padding-bottom: 56px;
+@media screen {
+  /* The footer stays below the fold in all record states, print excluded. */
+  main.viewer {
+    min-height: 100dvh;
+    padding-bottom: 56px;
+  }
 }
-/* the no-JS shared page: an empty record shell takes no room */
-.viewer:empty {
-  display: none;
-}
-.viewer > .banner:only-child {
-  margin-block: 0 56px;
-  padding: 20px 24px;
+@media (scripting: none) {
+  /* The empty SSR shell reserves no viewport when its viewer will never mount. */
+  main.viewer:empty {
+    display: none;
+  }
 }
 
 /* actionable empty and failure states */
@@ -65,11 +67,6 @@
   align-items: center;
   gap: 16px;
   margin-top: 24px;
-}
-.viewer-state-actions .text-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
 }
 .section-jump {
   display: none;
@@ -164,14 +161,12 @@
 .block h3 {
   margin: 24px 0 8px;
 }
-.block > p,
 .block > div > p {
   max-width: 72ch;
   font-size: 13px;
   line-height: 20px;
 }
-.block ul:not([class]),
-.block ol:not([class]) {
+.block ul:not([class]) {
   margin: 8px 0 12px;
   padding-left: 20px;
   font-size: 13px;
@@ -278,8 +273,7 @@
   font-variant-numeric: tabular-nums;
 }
 .specs {
-  display: grid;
-  grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr);
+  display: block;
   margin: 4px 0 12px;
   border-top: 1px solid var(--line);
   font-size: 13px;
@@ -303,6 +297,21 @@
 }
 .specs dd {
   font-variant-numeric: tabular-nums;
+}
+.specs > div {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr);
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.specs > div > dt,
+.specs > div > dd {
+  border-bottom: 0;
+}
+@media (max-width: 720px) {
+  .specs > div {
+    grid-template-columns: minmax(6rem, 0.75fr) minmax(0, 1fr);
+  }
 }
 .fold {
   border-bottom: 1px solid var(--line);
@@ -640,9 +649,6 @@
   .viewer-state-actions .text-link {
     min-height: 24px;
   }
-  .specs {
-    grid-template-columns: minmax(6rem, 0.75fr) minmax(0, 1fr);
-  }
   .scan,
   .delete {
     padding: 20px 16px;
@@ -742,6 +748,25 @@
     line-height: 26px;
   }
 }
+@media (max-width: 480px) {
+  /* JavaScript lengthens the eyebrow once the mode is known; two lines are
+     reserved so that does not move the heading */
+  .viewer-heading .eyebrow {
+    min-height: 36px;
+  }
+  .specs > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 8px 0;
+  }
+  .specs > div > dt,
+  .specs > div > dd {
+    padding: 0;
+  }
+  .specs > div > dt {
+    margin-bottom: 2px;
+  }
+}
 @media (forced-colors: active) {
   .scan,
   .delete,
@@ -755,5 +780,290 @@
   }
   .inventory-row:focus-visible {
     outline-color: Highlight;
+  }
+}
+
+/* A printed record is a paper spec sheet, not the interactive workspace. */
+@media print {
+  :root {
+    color-scheme: light;
+    --bg: #fff;
+    --text: #000;
+    --text-strong: #000;
+    --muted: #000;
+    --muted-raised: #000;
+    --accent: #000;
+    --accent-ink: #fff;
+    --line: #000;
+    --line-control: #000;
+    --fill: transparent;
+    --fill-2: transparent;
+    --fill-2-hover: transparent;
+    --surface: #fff;
+    --btn: #fff;
+    --btn-ink: #000;
+    --ok: #000;
+    --warn: #000;
+    --danger: #000;
+  }
+  @page {
+    margin: 16mm;
+  }
+  html,
+  body {
+    min-height: 0;
+    background: #fff;
+    color: #000;
+    print-color-adjust: economy;
+  }
+  .wrap {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+  .button,
+  .snapshot-access {
+    display: none !important;
+  }
+  body:has([data-stage] .layout) > main.wrap > section:not(.import) {
+    display: none !important;
+  }
+  #share:has([data-stage] .layout) {
+    padding: 0;
+    border: 0;
+  }
+  #share:has([data-stage] .layout)::before {
+    content: "Local snapshot · read-only" / "";
+    display: block;
+    padding-bottom: 24px;
+    font-size: 22px;
+    font-weight: 700;
+  }
+  #share:has([data-stage] .layout) > .import-grid,
+  #share:has([data-stage] .layout) > [data-import-progress] {
+    display: none !important;
+  }
+  [data-stage] {
+    margin: 0;
+  }
+  .topbar,
+  .skip,
+  .sidenav,
+  .section-jump,
+  .workbench,
+  .publish,
+  .delete,
+  .viewer-state-actions,
+  .inventory-filter-label,
+  .inventory-pages,
+  .site-footer nav,
+  nav,
+  button,
+  input,
+  select,
+  textarea,
+  form {
+    display: none !important;
+  }
+  .viewer {
+    display: block;
+    min-height: 0;
+    padding: 0;
+  }
+  .viewer-heading {
+    display: block;
+    padding: 0 0 24px;
+  }
+  .viewer-heading h1 {
+    margin-bottom: 12px;
+    font-size: 30px;
+    line-height: 1.1;
+  }
+  .viewer-heading > p {
+    max-width: 72ch;
+    color: #000;
+  }
+  .layout {
+    display: block;
+    padding: 0;
+  }
+  .block {
+    padding: 16px 0 24px;
+    break-before: auto;
+    break-inside: auto;
+  }
+  .block > h2 {
+    margin-bottom: 12px;
+    font-size: 22px;
+  }
+  .block > h2::before {
+    color: #000;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  summary,
+  caption {
+    break-after: avoid-page;
+    break-inside: avoid;
+  }
+  p,
+  .specs > div,
+  .specs dt,
+  .specs dd,
+  .record-specs > div,
+  .record-counts > div,
+  .hits li,
+  .disk,
+  .docker-section,
+  .snapshot-access dl > div,
+  .inventory-row,
+  .fold-brief {
+    break-inside: avoid-page;
+  }
+  p,
+  li {
+    orphans: 3;
+    widows: 3;
+  }
+  .specs > div {
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr);
+    padding: 0;
+    border-bottom: 1px solid #000;
+  }
+  .specs dt,
+  .specs dd {
+    border-bottom: 0;
+  }
+  .specs dt {
+    /* labels wrap between words, never inside one */
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .specs dd {
+    min-width: 0;
+  }
+  .record,
+  .scan,
+  .banner,
+  .snapshot-access,
+  .table-wrap,
+  .inventory-table .inventory-row {
+    background: #fff;
+    color: #000;
+    border-color: #000;
+    box-shadow: none;
+    break-inside: avoid-page;
+  }
+  .record-bar,
+  .record-specs,
+  .record-specs > div,
+  .record-counts,
+  .record-counts > div,
+  .block,
+  .specs,
+  .specs dt,
+  .specs dd,
+  .fold,
+  .hits li,
+  .disk-children,
+  .docker-section,
+  .snapshot-access dl,
+  .snapshot-access dl > div,
+  .inventory-caption,
+  .inventory-table .inventory-num {
+    border-color: #000;
+  }
+  .record,
+  .inventory-cell-value,
+  .snapshot-access dd,
+  pre,
+  code,
+  .specs dd,
+  .hits,
+  .meta,
+  .record-path {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .fold {
+    break-inside: auto;
+  }
+  .fold summary {
+    display: block;
+    padding-block: 12px;
+    border: 0;
+    font-size: 13px;
+  }
+  .fold summary .muted {
+    color: #000;
+  }
+  .fold summary::marker {
+    content: "";
+  }
+  details.fold:not([open]) > pre,
+  .fold > pre {
+    display: block;
+    max-width: 100%;
+    overflow: visible;
+  }
+  .fold pre {
+    /* Preserve column spacing while keeping printed text inside the page. */
+    white-space: break-spaces;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    break-inside: auto;
+  }
+  .inventory-table {
+    display: table;
+    width: 100%;
+    table-layout: fixed;
+  }
+  .inventory-table thead {
+    position: static;
+    display: table-header-group;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+  .inventory-table tbody {
+    display: table-row-group;
+  }
+  .inventory-table .inventory-row {
+    display: table-row;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .inventory-table .inventory-row th,
+  .inventory-table .inventory-row td {
+    display: table-cell;
+    width: auto;
+    padding: 6px;
+    break-inside: avoid-page;
+  }
+  .inventory-caption {
+    display: table-caption;
+    padding: 12px 0;
+  }
+  .inventory-cell-label {
+    display: none;
+  }
+  .inventory-cell-value {
+    display: block;
+  }
+  .inventory-wrap {
+    overflow: visible;
+  }
+  .site-footer {
+    margin-top: 24px;
+    padding: 16px 0 0;
+    color: #000;
   }
 }

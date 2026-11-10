@@ -1,6 +1,6 @@
 import { chromium } from '@playwright/test';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 const publicRoot = fileURLToPath(new URL('../public/', import.meta.url));
 const output = new URL('../public/og.png', import.meta.url);
 const iconOutput = new URL('../public/apple-touch-icon.png', import.meta.url);
+const faviconOutput = new URL('../public/favicon.ico', import.meta.url);
 const types = { '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const files = new Map([
   ['/og-card.html', fileURLToPath(new URL('./og-card.html', import.meta.url))],
@@ -62,6 +63,23 @@ try {
   await page.screenshot({ path: fileURLToPath(output), fullPage: true });
   await page.goto(`${origin}/og-touch-icon.svg`);
   await page.locator('svg').screenshot({ path: fileURLToPath(iconOutput) });
+  await page.goto(`${origin}/favicon.svg`);
+  await page.setViewportSize({ width: 32, height: 32 });
+  const faviconPng = await page.locator('svg').screenshot();
+  // ICO can wrap PNG directly; these fields use their directory-entry offsets.
+  const directory = { type: 2, count: 4, width: 6, height: 7, planes: 10, bitCount: 12, size: 14, offset: 18 };
+  const ico = Buffer.alloc(22);
+  ico.writeUInt16LE(0, 0);
+  ico.writeUInt16LE(1, directory.type);
+  ico.writeUInt16LE(1, directory.count);
+  ico[directory.width] = 32;
+  ico[directory.height] = 32;
+  ico.writeUInt16LE(1, directory.planes);
+  ico.writeUInt16LE(32, directory.bitCount);
+  ico.writeUInt32LE(faviconPng.length, directory.size);
+  ico.writeUInt32LE(ico.length, directory.offset);
+  await writeFile(faviconOutput, Buffer.concat([ico, faviconPng]));
+  console.log(`Wrote ${fileURLToPath(faviconOutput)} (32x32 PNG-in-ICO) from the primary SVG mark.`);
   console.log(`Wrote ${fileURLToPath(output)} (1200x630) and ${fileURLToPath(iconOutput)} (180x180) with verified JetBrains Mono NL.`);
 } finally {
   await browser.close();

@@ -102,3 +102,59 @@ names. No new page, framework or runtime dependency.
 
 Unchanged on purpose: at ≤ 560px the top bar still hides `Uses`, `Install` and
 `Sample`; all three destinations stay reachable from the page body.
+
+## Polish round two (2026-11-10)
+
+Interface changes on `ship/polish-2` (base `77e5872`, tested head `fd45c79`),
+not merged and not deployed. All specified in DESIGN.md and implemented in the
+files it names. No new page, framework or runtime dependency.
+
+- Internal links use the clean form (`/view?demo=1`, `/view`, `/recover`,
+  `/#share`); Pages answers `/view.html` and `/recover.html` with a 308, which
+  cost about 790 ms per click on a throttled phone (Lighthouse on production,
+  2026-11-10). The files keep their names.
+- On screen `main.viewer` reserves at least the viewport height in every state,
+  so the footer starts below the fold and does not move when the record
+  renders. The round measured CLS 0.322 on production `/view?demo=1` at a phone
+  size before the change, and under 0.01 locally after it on `/view?demo=1`,
+  `/view` and a shared page at 412×823 and 1440×900. With scripting off the
+  empty viewer takes no room, so a shared page's summary follows its heading.
+- A printed record is a paper sheet: white background, black ink, the record
+  header, every numbered section in order, folds open, inventory tables
+  expanded to all rows, long values wrapped, and the interactive chrome
+  hidden. `beforeprint` opens folds and expands inventories; `afterprint`
+  restores the filter, page and fold states and the focused inventory row.
+  With no record in the stage the landing page prints its own content in one
+  column.
+- Wording uses one name per thing (delete token, sample, folder), three
+  package-count messages say what is wrong instead of naming schema fields,
+  and three claims say only what the code guarantees: the installer verifies
+  the pinned commit before the collector runs, the collector redacts the
+  secrets it recognises, and a clean scan is not proof of anonymity.
+- Four selectors that nothing could match and two rules that repeated another
+  rule's declarations are removed from the stylesheets.
+- Spec lists are `dl.specs > div > dt + dd`; at ≤ 480px each pair stacks the
+  label over the value, and the viewer eyebrow reserves two lines because
+  JavaScript lengthens it once the mode is known.
+- The viewer heading is a labelled region
+  (`aria-labelledby="viewer-heading-title"`), matched by the fallback shell in
+  `functions/s/[id].js`; `view.html` gains a meta description and keeps
+  `noindex`. Inventory wrappers no longer carry `aria-label`; each table's
+  `<caption>` names it.
+- The landing import stage is a labelled `role="region"` only while it holds a
+  rendered record; the role-less `div` no longer carries an `aria-label`. The
+  local-file findings table stacks at ≤ 480px with its header row visually
+  hidden but still in the accessibility tree, explicit header references and a
+  visible label per stacked cell.
+- The publish outcome paragraph is `.publish-status`: focusable, a bordered
+  notice once it has text, and the focus destination after a successful
+  publication, an uncertain outcome, a 409 conflict and a failure to prepare
+  the publication; after a retryable rejection (400, 413, 415) the button is
+  enabled again and keeps focus.
+- The GGUF and llama-bench inspectors show a short placeholder sentence before
+  a file is chosen, and their result box is framed and labelled "Readout" only
+  when it holds a result.
+- `public/favicon.ico` (32×32 PNG-in-ICO) is generated from
+  `public/favicon.svg` by `node scripts/og-generate.mjs`; the SVG stays the
+  primary icon link. `public/sitemap.xml` lists only `https://xsnapshot.app/`
+  and `robots.txt` gains a `Sitemap:` line.

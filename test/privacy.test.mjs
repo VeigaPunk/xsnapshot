@@ -18,6 +18,7 @@ const bad = [
   {network:{address:'fe80::abcd%enp4s0'}}, {notes:['https://[2001:db8::1]:8443/']},
   {'2001:db8::1':'label'}, {artifacts:[{sha256:'2001:db8::1'}]},
   {notes:['fd00:1234:5678:9abc::1/64']}, {notes:['::ffff:192.0.2.1']},
+  {notes:['-----BEGIN ENCRYPTED PRIVATE KEY-----']},
 ];
 for (const [i, patch] of bad.entries()) test(`privacy bypass ${i + 1} is blocked`, () => assert.equal(inspectPublishText(raw(patch)).ok,false));
 test('JSON duplicate and escaped duplicate keys fail closed', () => {
@@ -54,6 +55,31 @@ test('server cancels streaming oversized body',async()=>{
  const request=new Request('https://example.test/api/snapshots',{method:'POST',headers:{'content-type':'application/json'},body:stream,duplex:'half'});
  const response=await onRequestPost({env:{SNAPSHOTS:{get(){},put(){throw Error('must not store')}}},request});
  assert.equal(response.status,413);assert.equal(cancelled,true);
+});
+test('server rejects a finite body one byte over the limit and cancels the stream',async()=>{
+ let cancelled=false,sent=0;
+ const head=new TextEncoder().encode(raw({}));
+ const stream=new ReadableStream({
+  pull(controller){
+   if(sent>MAX_BYTES){controller.close();return;}
+   const size=Math.min(1024*1024,MAX_BYTES+1-sent);
+   const chunk=new Uint8Array(size).fill(0x20);
+   if(sent===0)chunk.set(head.subarray(0,size));
+   sent+=size;controller.enqueue(chunk);
+  },
+  cancel(){cancelled=true;},
+ });
+ const request=new Request('https://example.test/api/snapshots',{method:'POST',headers:{'content-type':'application/json'},body:stream,duplex:'half'});
+ const response=await onRequestPost({env:{SNAPSHOTS:{get(){},put(){throw Error('must not store')}}},request});
+ assert.equal(response.status,413);assert.equal(cancelled,true);
+});
+test('server rejects a body with an invalid UTF-8 byte inside a string',async()=>{
+ let puts=0;
+ const text=raw({}),bytes=new TextEncoder().encode(text),at=text.indexOf('Synthetic');
+ assert.ok(at>0);
+ bytes[at]=0xff;
+ const response=await onRequestPost({env:{SNAPSHOTS:{get(){},put(){puts++;}}},request:new Request('https://example.test/api/snapshots',{method:'POST',headers:{'content-type':'application/json'},body:bytes})});
+ assert.equal(response.status,400);assert.equal((await response.json()).error,'invalid_utf8');assert.equal(puts,0);
 });
 for (const patch of [{notes:['{"api_key":"abcdefghijklmnop"}']},{notes:['"password": "abcd"']},{'machine-id':'1234567890123456'},{API_TOKEN:123456789012},{token:'<actual-secret-here>'}]) test(`short/quoted/structured secret ${JSON.stringify(patch).slice(0,45)}`,()=>assert.equal(inspectPublishText(raw(patch)).ok,false));
 test('numeric-heavy payload is bounded by token count',()=>assert.equal(inspectPublishText(raw({notes:Array(100000).fill(0)})).code,'too_complex'));

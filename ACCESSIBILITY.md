@@ -48,6 +48,22 @@ as WCAG conformant.
   than shifting it. A local tool file that fails to parse marks its input
   `aria-invalid` and shows a `.field-error`, without framing the message as a
   readout.
+- Polish round two (2026-11-10): the viewer heading is a labelled region
+  (`<section class="wrap viewer-heading" aria-labelledby="viewer-heading-title">`,
+  matched by the fallback shell in `functions/s/[id].js`), so the `h1` sits
+  inside a landmark. The landing import stage `[data-stage]` is a
+  `role="region"` labelled "Snapshot preview and publish review" only while it
+  holds a rendered record; `home.js` removes both when a new import starts, and
+  the role-less `div` no longer carries an `aria-label`. The local-file
+  findings table keeps its table semantics when it stacks at ≤ 480px: the
+  header row is visually hidden but stays in the accessibility tree, rows and
+  cells keep their roles with explicit header references, and each stacked
+  cell shows a visible label. The publish outcome paragraph is focusable
+  (`tabindex="-1"`) and receives focus after a successful publication, an
+  uncertain outcome, a publication conflict (409) and a failure to prepare the
+  publication; after a retryable rejection (400, 413, 415) the button is
+  enabled again and keeps focus. Inventory wrappers no longer carry
+  `aria-label`; each table's `<caption>` names it.
 
 ## Targeted browser regression checks
 
@@ -68,6 +84,13 @@ The tests cover these native-tool controls and interactions, not every text
 node, all browser/OS combinations, assistive-technology announcements, every
 WCAG exception or a complete human usability audit. Real screen-reader testing,
 additional browsers and user testing remain valuable release checks.
+
+An axe-core 4.14.0 run on seven pages and states at 1440×900 and 390×844 found
+no violation of impact serious or critical. Its one moderate finding (a
+heading outside a landmark) and one `aria-label` on a role-less element are
+fixed as described above. The run is a rule-based scan of those states, not a
+conformance audit: it does not cover assistive-technology announcements,
+other browsers or the states it did not open.
 
 ## Primary guidance
 

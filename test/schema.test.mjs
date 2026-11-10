@@ -86,6 +86,19 @@ test("script embedding cannot close the script element", () => {
   assert.equal(JSON.parse(escaped).notes[1], "a & b");
 });
 
+test("script embedding escapes ampersands", () => {
+  const escaped = escapeForScriptJson(JSON.stringify({ notes: ["a & b"] }));
+  assert.equal(escaped.includes("&"), false);
+  assert.equal(JSON.parse(escaped).notes[0], "a & b");
+});
+
+test("script embedding escapes line and paragraph separators", () => {
+  const escaped = escapeForScriptJson(JSON.stringify({ notes: ["x\u2028y", "p\u2029q"] }));
+  assert.equal(escaped.includes("\u2028"), false);
+  assert.equal(escaped.includes("\u2029"), false);
+  assert.deepEqual(JSON.parse(escaped).notes, ["x\u2028y", "p\u2029q"]);
+});
+
 test("sha256 hex matches node crypto", async () => {
   const digest = await sha256Hex("xsnapshot");
   assert.equal(digest, createHash("sha256").update("xsnapshot").digest("hex"));

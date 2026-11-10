@@ -63,6 +63,10 @@ for (const [path, status, type] of [
   check(`route ${path}`, result.response.status === status && (type === null || (result.response.headers.get("content-type") || "").includes(type)));
 }
 
+// A shared link is useless to an agent that honours robots.txt if the paths are disallowed.
+const robots = await request("/robots.txt");
+check("robots.txt lets agents fetch shared links and the raw JSON", !/^\s*Disallow:\s*\/(s|api)(\/|\s|$)/mi.test(robots.text));
+
 const missingId = "0".repeat(32);
 const unknownPath = "/nope";
 const missingPage = await request(`/s/${missingId}`, {headers: {accept: "text/html"}});
@@ -82,6 +86,23 @@ check("unknown route is a real designed 404", notFound.response.status === 404
   && notFound.text.includes('<meta name="robots" content="noindex, nofollow">')
   && Boolean(notFound.response.headers.get("content-security-policy"))
   && (notFound.response.headers.get("content-type") || "").includes("text/html"));
+
+for (const href of ["/view?demo=1", "/recover"]) {
+  check(`designed 404 links to clean URL ${href}`, notFound.text.includes(`href="${href}"`));
+}
+
+for (const method of ["GET", "HEAD", "POST", "DELETE", "PUT", "PATCH", "OPTIONS"]) {
+  for (const path of ["/api/", "/api/nope", "/api/nope/deeper", `/api/snapshots/${missingId}/x`]) {
+    const result = await request(path, { method, headers: { accept: "text/html" } });
+    check(`${method} ${path} is a protected JSON 404`, result.response.status === 404
+      && result.response.headers.get("content-type") === "application/json; charset=utf-8"
+      && result.response.headers.get("cache-control") === "no-store"
+      && (result.response.headers.get("x-robots-tag") || "").includes("noindex")
+      && Boolean(result.response.headers.get("content-security-policy"))
+      && (method === "HEAD" ? result.text === "" : result.json?.error === "not_found"
+        && typeof result.json?.message === "string" && result.json.message.length > 0));
+  }
+}
 
 for (const [path, method, allow] of [
   ["/api/snapshots", "PATCH", "POST"],

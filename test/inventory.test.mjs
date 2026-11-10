@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { createInventoryTable } from '../public/assets/inventory.js';
+import { createInventoryTable, printInventories } from '../public/assets/inventory.js';
 function setup(t,rows=Array.from({length:325},(_,i)=>['row-'+String(i).padStart(3,'0'),String(i),'value '+i])) {
  const dom=new JSDOM('<main></main>'),saved=new Map();
  for(const [key,value]of Object.entries({document:dom.window.document,Node:dom.window.Node,fetch:()=>{throw Error('Unexpected network');}})){saved.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});}
@@ -52,4 +52,22 @@ test('multiple tables have unique IDs and zero input mutation',t=>{
 test('an empty inventory reports its state without fabricated rows or pagination',t=>{
  const {table}=setup(t,[]);assert.equal(table.querySelectorAll('.inventory-row').length,0);assert.equal(table.querySelector('.inventory-pages').hidden,true);
  assert.match(table.querySelector('[role=status]').textContent,/No matching rows \(0 total\)/);
+});
+
+test('print flattening includes every row and restores the query, page and row focus',t=>{
+ const {table,input,button,search}=setup(t);
+ search('value');button('Next page').click();
+ const beforeStatus=table.querySelector('[role=status]').textContent,rows=table.querySelectorAll('.inventory-row');
+ rows[7].focus();
+ assert.equal(document.activeElement,rows[7]);
+ const restore=printInventories(document.querySelector('main'));
+ assert.equal(table.querySelectorAll('.inventory-row').length,325,'all rows printed');
+ assert.match(table.querySelector('[role=status]').textContent,/325 recorded rows/);
+ assert.ok([...table.querySelectorAll('.inventory-row')].every(row=>!row.hasAttribute('tabindex')));
+ assert.equal(document.activeElement,document.body,'the flattened focused row is replaced');
+ restore();
+ assert.equal(table.querySelectorAll('.inventory-row').length,50, 'restore second page row count');
+ assert.equal(table.querySelector('[role=status]').textContent,beforeStatus);
+ assert.equal(input.value,'value');
+ assert.equal(document.activeElement,table.querySelectorAll('.inventory-row')[7],'recreate and focus the same table row');
 });

@@ -1,4 +1,4 @@
-import { createInventoryTable } from './inventory.js';
+import { createInventoryTable, printInventories } from './inventory.js';
 import { SCHEMA, scanSnapshot, validateSnapshot } from "./schema.js";
 import { createWorkbench } from "./workbench.js";
 import { deletionResult } from "./deletion.js";
@@ -103,6 +103,7 @@ export function renderSnapshot(root, data, { mode = "local" } = {}) {
   recordAbort = controller;
   const jump = sectionJump(blocks, controller.signal);
   root.append(el("div", { class: "layout" }, [nav, jump, article]));
+  markMode(MODES[mode] ? mode : "local", data);
   const markCurrent = trackSections([nav, jump.querySelector("nav")], blocks, controller);
   const view = root.ownerDocument.defaultView;
   // Each history entry carries its own scroll position. Chromium restores it
@@ -159,8 +160,9 @@ export async function boot(root) {
   }
 
   const demo = new URLSearchParams(location.search).get("demo") === "1";
+  if (demo) root.replaceChildren();
   if (!demo) {
-    root.append(viewerState("A machine, ready when you are", "No snapshot is loaded here. Open your snapshot.json for a local-only preview, or start with the built-in synthetic machine. Nothing uploads before you explicitly publish."));
+    if (!root.querySelector(".viewer-state")) root.append(viewerState("A machine, ready when you are", "No snapshot is loaded here. Open your snapshot.json for a local-only preview, or start with the built-in synthetic machine. Nothing uploads before you explicitly publish."));
     return;
   }
   try {
@@ -193,10 +195,10 @@ function revealHash(root) {
 
 function viewerState(title, message, { retry = false, recovery = false } = {}) {
   const actions = [
-    el("a", { class: retry ? "button ghost" : "button", href: retry ? "/view.html?demo=1" : "/#share" }, [retry ? "Retry the sample" : "Open a snapshot"]),
-    el("a", { class: "text-link", href: retry ? "/#share" : "/view.html?demo=1" }, [retry ? "Open your JSON" : "Explore the sample"]),
+    el("a", { class: retry ? "button ghost" : "button", href: retry ? "/view?demo=1" : "/#share" }, [retry ? "Retry the sample" : "Open a snapshot"]),
+    el("a", { class: "text-link", href: retry ? "/#share" : "/view?demo=1" }, [retry ? "Open your JSON" : "Explore the sample"]),
   ];
-  if (recovery) actions.push(el("a", { class: "text-link", href: "/recover.html" }, ["Recover a publication"]));
+  if (recovery) actions.push(el("a", { class: "text-link", href: "/recover" }, ["Recover a publication"]));
   return el("section", { class: "viewer-state", "aria-labelledby": "viewer-state-title" }, [
     el("p", { class: "kicker" }, ["SNAPSHOT VIEWER"]),
     el("h2", { id: "viewer-state-title" }, [title]),
@@ -239,7 +241,31 @@ function sectionJump(blocks, signal) {
 }
 
 const app = document.getElementById("xsnapshot-app");
-if (app) boot(app);
+const printable = app || document.querySelector("[data-stage]");
+if (printable) {
+  if (app) boot(app);
+  if (typeof window === "object" && typeof window.addEventListener === "function") {
+    window.addEventListener("beforeprint", () => preparePrint(printable));
+    window.addEventListener("afterprint", () => restorePrint(printable));
+  }
+}
+
+const printRestores = new WeakMap();
+function preparePrint(root) {
+  if (printRestores.has(root)) return;
+  const folds = [...root.querySelectorAll("details.fold:not([open])")];
+  for (const fold of folds) fold.open = true;
+  const restoreTables = printInventories(root);
+  printRestores.set(root, () => {
+    restoreTables();
+    for (const fold of folds) fold.open = false;
+  });
+}
+function restorePrint(root) {
+  const restore = printRestores.get(root);
+  printRestores.delete(root);
+  restore?.();
+}
 
 function summaryBlock(data, host, hw, mode) {
   const memory = asObject(hw.memory);
@@ -278,7 +304,7 @@ function summaryBlock(data, host, hw, mode) {
 function scanBlock(scan) {
   const clean = scan.reviewCount === 0;
   const intro = clean
-    ? "Nothing that blocks publishing: no UUID, MAC, routable or private IP address, machine-id, email, URL password, bearer, private-key, or secret-assignment patterns in this JSON. Addresses should already be placeholders such as <ip>, <ipv6>, <mac>, <uuid>, <email>, and <redacted>."
+    ? "Nothing that blocks publishing: no UUID, MAC, routable or private IP address, machine-id, email, URL password, bearer, private-key, or secret-assignment patterns in this JSON. Addresses should already be placeholders such as <ip>, <ipv6>, <mac>, <uuid>, <email>, and <redacted>. A pattern scan is not proof of anonymity."
     : "These matches block publishing. Correct the source capture, then import it again. There is no publish-anyway override.";
   const bits = [el("p", {}, [intro])];
   if (scan.infoCount) {
@@ -445,13 +471,13 @@ function packagesBlock(packages) {
     .filter(([key]) => data[key] === null && data[`${key}_count`] === null).map(([, label]) => label);
   if (unavailable.length) hints.push(`${unavailable.join(", ")}: unavailable or not applicable, not confirmed empty.`);
   if (typeof data.all_count === "number" && Array.isArray(data.all) && data.all_count !== data.all.length) {
-    hints.push(`all_count is ${data.all_count} but all has ${data.all.length} entries.`);
+    hints.push(`The recorded count of all packages (${data.all_count}) does not match the ${data.all.length} entries listed.`);
   }
   if (typeof data.explicit_count === "number" && Array.isArray(data.explicit) && data.explicit_count !== data.explicit.length) {
-    hints.push(`explicit_count is ${data.explicit_count} but explicit has ${data.explicit.length} entries.`);
+    hints.push(`The recorded count of explicitly installed packages (${data.explicit_count}) does not match the ${data.explicit.length} entries listed.`);
   }
   if (typeof data.foreign_count === "number" && Array.isArray(data.foreign) && data.foreign_count !== data.foreign.length) {
-    hints.push(`foreign_count is ${data.foreign_count} but foreign has ${data.foreign.length} entries.`);
+    hints.push(`The recorded count of foreign packages (${data.foreign_count}) does not match the ${data.foreign.length} entries listed.`);
   }
   return el("div", {}, [
     specGrid([
@@ -579,7 +605,7 @@ function configsBlock(data) {
   });
   return el("div", {}, [
     el("p", { class: "muted" }, [
-      "snapshot.json indexes allow-listed config files. The file bodies stay in the local snapshot directory (applied/ and etc/) and are not part of this JSON.",
+      "snapshot.json indexes allow-listed config files. The file bodies stay in the local snapshot folder (applied/ and etc/) and are not part of this JSON.",
     ]),
     areaRows.length ? table(["Area", "Files", "Bytes"], areaRows, "Config footprint") : null,
     rows.length ? filterTable(
@@ -602,7 +628,7 @@ function artifactsBlock(artifacts) {
   });
   return el("div", {}, [
     el("p", { class: "muted" }, [
-      `${artifacts.length} artifact rows. Hashes refer to files in the local snapshot directory. data/snapshot.json itself is not in this list.`,
+      `${artifacts.length} artifact rows. Hashes refer to files in the local snapshot folder. data/snapshot.json itself is not in this list.`,
     ]),
     filterTable(["Path", "Bytes", "SHA-256"], rows, "Search artifact index", "Captured artifacts"),
   ]);
@@ -730,7 +756,7 @@ function deletePanel() {
     const saved = sessionStorage.getItem(`xsnapshot:delete:${id}`);
     if (saved) {
       input.value = saved;
-      status.textContent = "Token filled from this browser tab. The raw token is not stored on the server.";
+      status.textContent = "Token filled from this browser tab. The token itself is not stored on the server.";
     }
   } catch { /* sessionStorage can be unavailable. */ }
   const consent = el("input", { type: "checkbox", "data-delete-consent": "" });
@@ -744,7 +770,7 @@ function deletePanel() {
     input,
     el("label", { class: "check" }, [consent, " I want to delete this published snapshot."]),
     button, status,
-    el("p", { class: "muted" }, ["Have a saved receipt? Use the ", el("a", { href: "/recover.html" }, ["recovery page"]), " to check or remove its prepared link."]),
+    el("p", { class: "muted" }, ["Have a saved receipt? Use the ", el("a", { href: "/recover" }, ["recovery page"]), " to check or remove its prepared link."]),
   ]);
   const sync = () => {
     button.disabled = deleting || deleted || !consent.checked;
@@ -784,7 +810,7 @@ function specGrid(pairs) {
   const dl = el("dl", { class: "specs" });
   for (const [key, value] of pairs) {
     if (value == null || value === "") continue;
-    dl.append(el("dt", {}, [String(key)]), el("dd", {}, [present(value)]));
+    dl.append(el("div", {}, [el("dt", {}, [String(key)]), el("dd", {}, [present(value)])]));
   }
   return dl.childNodes.length ? dl : null;
 }
@@ -794,7 +820,7 @@ function fold(title, value, open = false) {
   const text = typeof value === "string" ? value : jsonText(value);
   if (!text.trim()) return null;
   const lines = text.split("\n").length;
-  const details = el("details", { class: "fold", open: open || text.length < 280 }, [
+  const details = el("details", { class: lines <= 12 ? "fold fold-brief" : "fold", open: open || text.length < 280 }, [
     el("summary", {}, [title, el("span", { class: "muted" }, [` ${lines} ${lines === 1 ? "line" : "lines"}`])]),
     el("pre", {}, [text]),
   ]);

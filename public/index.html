@@ -33,7 +33,7 @@
     <nav aria-label="Main navigation">
       <a href="#why">Uses</a>
       <a href="#install">Install</a>
-      <a href="/view.html?demo=1">Sample <span aria-hidden="true">↗</span></a>
+      <a href="/view?demo=1">Sample <span aria-hidden="true">↗</span></a>
       <a class="button" href="#share">Open a snapshot</a>
     </nav>
   </header>
@@ -46,7 +46,7 @@
         <p class="lede">One local command writes your hardware, packages, config index and wiring to a dated folder. Review it here. Share only the JSON, only if you choose.</p>
         <div class="hero-actions">
           <a class="button" href="#share">Open a snapshot <span aria-hidden="true">↓</span></a>
-          <a class="text-link" href="/view.html?demo=1">Explore the sample <span aria-hidden="true">↗</span></a>
+          <a class="text-link" href="/view?demo=1">Explore the sample <span aria-hidden="true">↗</span></a>
         </div>
       </div>
 
@@ -99,11 +99,11 @@
         <p>Capture a working setup before a big change. Later, use the record to reason about what you had, what you need and what to try.</p>
       </div>
       <ul class="use-list">
-        <li><h3>Check before changing.</h3><p>Review capture age, recorded memory headroom and missing hardware details before changing settings or buying parts.</p><a href="/view.html?demo=1&amp;goal=optimize">Explore the snapshot&nbsp;checks&nbsp;<span aria-hidden="true">↗</span></a></li>
-        <li><h3>Make model memory tangible.</h3><p>Compare documented model sizes and weight precision against a memory budget. Adjust runtime and context allowances yourself.</p><a href="/view.html?demo=1&amp;goal=models">Try the local memory&nbsp;calculator&nbsp;<span aria-hidden="true">↗</span></a></li>
-        <li><h3>Start with evidence.</h3><p>Keep the recorded kernel, drivers, services and packages beside safe checklists for boot, graphics, network and update issues.</p><a href="/view.html?demo=1&amp;goal=troubleshoot">Open a troubleshooting&nbsp;checklist&nbsp;<span aria-hidden="true">↗</span></a></li>
-        <li><h3>Make a plan before you wipe.</h3><p>Turn your inventory into a reinstall checklist. Keep the local config artifacts and a separate backup for the actual rebuild.</p><a href="/view.html?demo=1&amp;goal=rebuild">Build a checklist from the&nbsp;inventory&nbsp;<span aria-hidden="true">↗</span></a></li>
-        <li><h3>Put performance in context.</h3><p>Compare RAM and VRAM with sourced game profiles. Import your own frame-time CSV to calculate average FPS and 1% lows, entirely in your browser.</p><a href="/view.html?demo=1&amp;goal=gaming">Explore requirements and measured frame&nbsp;times&nbsp;<span aria-hidden="true">↗</span></a></li>
+        <li><h3>Check before changing.</h3><p>Review capture age, recorded memory headroom and missing hardware details before changing settings or buying parts.</p><a href="/view?demo=1&amp;goal=optimize">Explore the snapshot&nbsp;checks&nbsp;<span aria-hidden="true">↗</span></a></li>
+        <li><h3>Make model memory tangible.</h3><p>Compare documented model sizes and weight precision against a memory budget. Adjust runtime and context allowances yourself.</p><a href="/view?demo=1&amp;goal=models">Try the local memory&nbsp;calculator&nbsp;<span aria-hidden="true">↗</span></a></li>
+        <li><h3>Start with evidence.</h3><p>Keep the recorded kernel, drivers, services and packages beside safe checklists for boot, graphics, network and update issues.</p><a href="/view?demo=1&amp;goal=troubleshoot">Open a troubleshooting&nbsp;checklist&nbsp;<span aria-hidden="true">↗</span></a></li>
+        <li><h3>Make a plan before you wipe.</h3><p>Turn your inventory into a reinstall checklist. Keep the local config artifacts and a separate backup for the actual rebuild.</p><a href="/view?demo=1&amp;goal=rebuild">Build a checklist from the&nbsp;inventory&nbsp;<span aria-hidden="true">↗</span></a></li>
+        <li><h3>Put performance in context.</h3><p>Compare RAM and VRAM with sourced game profiles. Import your own frame-time CSV to calculate average FPS and 1% lows, entirely in your browser.</p><a href="/view?demo=1&amp;goal=gaming">Explore requirements and measured frame&nbsp;times&nbsp;<span aria-hidden="true">↗</span></a></li>
       </ul>
       <p class="context-note">A snapshot is a point-in-time record. Memory estimates are not compatibility guarantees; publisher FPS targets are not predictions for your PC. The tools show what they know and what still needs checking.</p>
     </section>
@@ -147,7 +147,7 @@
         <div class="drop" data-drop aria-describedby="import-help">
           <p class="drop-path"><code translate="no">./xsnapshot-data/snapshots/&lt;date&gt;/</code><span>the folder the collector writes</span></p>
           <h3>Drop your snapshot folder</h3>
-          <p class="fine" id="import-help">Use the complete <code>snapshots/&lt;id&gt;/</code> folder for report and integrity review. A single JSON file opens a preview only.</p>
+          <p class="fine" id="import-help">Use the complete <code>snapshots/&lt;date&gt;/</code> folder for report and integrity review. A single JSON file opens a preview only.</p>
           <div class="import-actions"><label class="file button">Choose snapshot folder<input data-folder type="file" webkitdirectory multiple aria-describedby="import-help"></label><label class="file button ghost">Choose snapshot.json<input data-file type="file" accept="application/json,.json" aria-describedby="import-help"></label></div>
           <p class="drop-sample"><button type="button" class="quiet" data-sample>Load sample</button><span>Synthetic. Needs no personal files.</span></p>
           <p class="drop-status" data-drop-status role="status"></p>
@@ -155,7 +155,7 @@
         </div>
       </div>
       <p class="banner" data-import-progress role="status"></p>
-      <div data-stage aria-label="Snapshot preview and publish review"></div>
+      <div data-stage></div>
       <noscript><p class="banner">Enable JavaScript to import and review a snapshot in your browser. No files are uploaded by opening this page.</p></noscript>
     </section>
 
@@ -169,8 +169,8 @@
         <div class="command"><code><span class="nw">curl -fsSL</span> <span class="nw">https://xsnapshot.app/install.sh</span> <span class="nw">| bash</span></code><button type="button" class="ghost" data-copy="curl -fsSL https://xsnapshot.app/install.sh | bash">Copy</button></div>
         <dl class="spec-list">
           <div><dt>Needs</dt><dd>Linux, <code>git</code> and Python 3.10 or newer.</dd></div>
-          <div><dt>Verifies</dt><dd>The script fetches the v1.0.0 tag and checks it against that exact commit, byte for byte, before anything runs.</dd></div>
-          <div><dt>Reads</dt><dd>Allow-listed machine information. It redacts secrets, writes local files and uploads nothing.</dd></div>
+          <div><dt>Verifies</dt><dd>The script fetches the v1.0.0 tag and checks it against that exact commit, byte for byte, before the collector runs.</dd></div>
+          <div><dt>Reads</dt><dd>Allow-listed machine information. It redacts the secrets it recognises, writes local files and uploads nothing.</dd></div>
           <div><dt>Writes</dt><dd><code>./xsnapshot-data/snapshots/&lt;date&gt;/</code>. Read its <code>REPORT.md</code> before sharing anything.</dd></div>
           <div><dt>Coverage</dt><dd>Package inventory is Arch/pacman-specific today, so other distributions get a partial inventory.</dd></div>
           <div><dt>Reruns</dt><dd>Same-day reruns keep the existing capture unless you set <code>XSNAPSHOT_FORCE=1</code>.</dd></div>
@@ -188,7 +188,7 @@
         <p>Your machine changes. Keep the context.</p>
       </div>
       <div>
-        <nav aria-label="Footer"><a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source <span aria-hidden="true">↗</span></a><a href="/view.html?demo=1">Explore sample</a><a href="#install">Install the collector</a><a href="/recover.html">Recover a publication</a></nav>
+        <nav aria-label="Footer"><a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source <span aria-hidden="true">↗</span></a><a href="/view?demo=1">Explore the sample</a><a href="#install">Install the collector</a><a href="/recover">Recover a publication</a></nav>
         <p>Schema <code>xsnapshot/v1</code> · No accounts · No external fonts or analytics</p>
       </div>
     </div>

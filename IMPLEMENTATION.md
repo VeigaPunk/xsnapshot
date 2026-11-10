@@ -167,3 +167,40 @@ merged in PR #30 and deployed on 2026-11-10 (see `VERIFICATION.md`).
    `smoke ok` and still creates and deletes only its synthetic snapshots.
 
 Test and runtime evidence for this round is recorded in `VERIFICATION.md`.
+
+## Polish round two: edge answers, cache policy and gate tests (2026-11-10)
+
+Functions, headers, tests and mutation probes from branch `ship/polish-2` (base
+`77e5872`, tested head `fd45c79`). Not merged and not deployed; production still
+serves `a9afb0c` (deployment `5d6ab984`).
+
+1. **Unknown API paths.** `functions/api/[[path]].js` answers any path under
+   `/api/` that no route handles with `404` JSON
+   `{error:"not_found", message:"API route not found."}`, the full security
+   headers, `Cache-Control: no-store` and `X-Robots-Tag`, for every method;
+   `HEAD` has no body. Before, the static 404 page answered with HTML. A path
+   with an empty segment such as `/api//nope` still gets the HTML 404.
+2. **Asset cache policy.** `public/_headers` sends `/assets/*` as
+   `Cache-Control: public, max-age=0, must-revalidate` and keeps
+   `/assets/fonts/*` at `public, max-age=31536000, immutable`; each rule
+   detaches the inherited value first (`! Cache-Control`) so exactly one value
+   is sent. Observed on production on 2026-11-10: the custom domain serves
+   `/assets/*.css`, `/assets/*.js` and `/og.png` with `max-age=14400,
+   must-revalidate` while HTML is `max-age=0` and the same files on
+   `*.pages.dev` are `max-age=0`; the four hours come from the zone's Browser
+   Cache TTL, which is the owner's decision and has not been changed.
+3. **Smoke script.** `scripts/smoke.mjs` additionally asserts the JSON 404 for
+   seven methods on four unknown API paths and the clean links on the served
+   404 document. It still ends with `smoke ok`.
+4. **Mutation probes.** Probes on 2026-11-10 changed one point of gate code at
+   a time in disposable copies. Most mutants were caught; the uncaught ones
+   were missing tests, not wrong gate code, and the shipped gate code was
+   correct throughout. Tests were added so those mutants are caught and two
+   boundaries are pinned: a finite body one byte over the limit answers 413 and
+   cancels the stream; invalid UTF-8 posted to the server answers 400
+   `invalid_utf8` with nothing stored; an encrypted private key block fails the
+   browser-side scan; the script-embedding escape leaves no raw `&`, U+2028 or
+   U+2029; a `null` or unparseable `Origin` is refused on both delete handlers;
+   `0.255.255.255` still blocks.
+
+Test and runtime evidence for this round is recorded in `VERIFICATION.md`.
