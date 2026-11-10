@@ -58,9 +58,10 @@ main.wrap > .hero {
   line-height: 17px;
 }
 .hero-install .fine a {
-  display: inline-block;
-  padding-block: 12px; /* a 44px target inside a 17px line */
-  margin-block: -12px;
+  display: block;
+  width: fit-content;
+  margin: 0;
+  padding-block: 12px; /* its own line and a 44px target; no separator at either edge */
 }
 .hero .record-path {
   white-space: nowrap;
@@ -184,15 +185,20 @@ main.wrap > .hero {
 }
 .use-list a {
   position: relative;
+  display: block;
+  width: fit-content;
+  min-height: 44px;
+  padding-block: 12px;
+  margin-block: -12px;
   font-size: 14px;
   line-height: 20px;
   font-weight: 700;
 }
-/* a 44px target around a 20px line, arrow still glued to the last word */
+/* Hit area spans every wrapped line, arrow still glued to the last word. */
 .use-list a::after {
   content: "";
   position: absolute;
-  inset: -12px -4px;
+  inset: 0 -4px;
 }
 .context-note {
   grid-column: 2;
@@ -410,7 +416,7 @@ main.wrap > .hero {
 .drop-sample .quiet:disabled {
   color: var(--muted);
 }
-/* a compact loaded state, announced politely by home.js */
+/* Loading, failure and loaded status are announced beside their controls. */
 .drop-status:not(:empty) {
   margin: 16px 0 0;
   padding: 10px 12px;
