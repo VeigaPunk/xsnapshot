@@ -930,13 +930,18 @@
   }
   .specs > div {
     display: grid;
-    grid-template-columns: 112px minmax(0, 1fr);
+    grid-template-columns: 168px minmax(0, 1fr);
     padding: 0;
     border-bottom: 1px solid #000;
   }
   .specs dt,
   .specs dd {
     border-bottom: 0;
+  }
+  .specs dt {
+    /* labels wrap between words, never inside one */
+    overflow-wrap: normal;
+    word-break: normal;
   }
   .specs dd {
     min-width: 0;
