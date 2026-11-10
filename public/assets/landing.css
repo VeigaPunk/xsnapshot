@@ -151,13 +151,17 @@ main.wrap > .hero {
   line-height: 20px;
 }
 
-/* ---------- 01 uses: sticky lead, hairline rows ---------- */
+/* ---------- 01 ask, 02 commit, 03 uses: sticky lead, hairline rows ---------- */
+.ask,
+.commit,
 .uses {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   gap: 64px;
   align-items: start;
 }
+.ask .section-lead,
+.commit .section-lead,
 .uses .section-lead,
 .install .section-lead {
   position: sticky;
@@ -209,7 +213,34 @@ main.wrap > .hero {
   line-height: 17px;
 }
 
-/* ---------- 02 boundary: one ledger, two columns ---------- */
+/* 01 ask: the message you would send, then the questions it answers */
+.ask-body {
+  min-width: 0;
+}
+.ask-body .kicker {
+  margin: 0 0 8px;
+}
+.ask-example {
+  margin: 0 0 30px;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.ask-example code {
+  color: var(--text-strong);
+}
+.ask .use-list p:last-child {
+  margin-bottom: 0;
+}
+
+/* 02 commit: the same spec list the install section uses */
+.commit-body {
+  min-width: 0;
+}
+.commit .spec-list {
+  margin-top: 0;
+}
+
+/* ---------- 04 boundary: one ledger, two columns ---------- */
 .boundary-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -288,12 +319,21 @@ main.wrap > .hero {
   line-height: 17px;
 }
 
+/* the retention terms read as a second list inside the shared article */
+.ledger .ledger-terms {
+  margin-top: 20px;
+}
+.ledger .ledger-terms li:first-child {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
 /* Stacked phone rows keep their column relationships and visible labels. */
 .local-findings .local-findings-cell-label {
   display: none;
 }
 
-/* ---------- 03 import ---------- */
+/* ---------- 05 import ---------- */
 #share:focus {
   outline: none; /* the skip link's programmatic target, not a control */
 }
@@ -475,7 +515,7 @@ main.wrap > .hero {
   border: 0;
 }
 
-/* ---------- 04 install ---------- */
+/* ---------- 06 install ---------- */
 .install {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
@@ -544,6 +584,8 @@ main.wrap > .hero {
     padding: 56px 0;
   }
   .hero,
+  .ask,
+  .commit,
   .uses,
   .import-grid,
   .install {
@@ -564,6 +606,8 @@ main.wrap > .hero {
     grid-template-rows: none;
     row-gap: 30px;
   }
+  .ask,
+  .commit,
   .uses,
   .import-grid,
   .install,
@@ -575,6 +619,8 @@ main.wrap > .hero {
   .hero .record {
     max-width: 640px;
   }
+  .ask .section-lead,
+  .commit .section-lead,
   .uses .section-lead,
   .install .section-lead {
     position: static;

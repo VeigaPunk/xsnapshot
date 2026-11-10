@@ -92,9 +92,27 @@ test('without an imported record, paper media retains the landing content',async
  await page.goto('/');
  await expect(page.locator('#why')).toBeVisible();
  await page.emulateMedia({media:'print'});
- for(const selector of ['.hero','#why','.boundary','#share','#install'])await expect(page.locator(selector)).toBeVisible();
+ for(const selector of ['.hero','#ask','#commit','#why','.boundary','#share','#install'])await expect(page.locator(selector)).toBeVisible();
  await expect(page.locator('main.wrap > section.import-grid')).toHaveCount(0);
  await page.pdf({path:testInfo.outputPath('landing.pdf'),format:'A4'});
  const recordBox=await page.locator('.hero').evaluate(node=>{const hero=getComputedStyle(node),record=node.querySelector('.record');return{columns:hero.gridTemplateColumns,areas:hero.gridTemplateAreas,recordBreak:getComputedStyle(record).breakInside};});
  expect(recordBox.columns).not.toContain(' ');expect(recordBox.recordBreak).toBe('auto');
+});
+
+test('landing anchors resolve and the top bar keeps one row',async({page})=>{
+ await page.goto('/');
+ expect(await page.evaluate(()=>[...document.querySelectorAll('a[href^="#"]')].map(link=>link.getAttribute('href')).filter(href=>!document.getElementById(href.slice(1))))).toEqual([]);
+ const eyebrows=await page.evaluate(()=>[...document.querySelectorAll('main.wrap > section')].filter(section=>!section.classList.contains('hero')).map(section=>section.querySelector('.eyebrow')?.textContent.trim()??''));
+ expect(eyebrows.length).toBeGreaterThan(0);
+ expect(eyebrows.map(text=>text.match(/^(\d{2})\b/)?.[1]??'')).toEqual(eyebrows.map((_,index)=>String(index+1).padStart(2,'0')));
+ await expect(page.locator('.topbar a[href="/account"]')).toHaveCount(1);await expect(page.locator('.topbar a[href="/account"]')).toBeAttached();
+ const fits=async()=>{
+  const bar=await page.locator('.topbar').boundingBox();expect(bar.height).toBeLessThanOrEqual(54);
+  const cta=page.locator('.topbar .button');await expect(cta).toBeVisible();
+  const box=await cta.boundingBox(),width=page.viewportSize().width;
+  expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width+1);
+  await noOverflow(page);
+ };
+ await fits();
+ for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});await fits();}
 });
