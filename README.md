@@ -78,10 +78,11 @@ Objects stay until someone deletes them with the token. There is no list endpoin
 
 | Request | Result |
 |---|---|
-| `POST /api/snapshots` | Body is `snapshot.json` (`application/json`, max 8 MiB). `201` returns `{ id, path, delete_token, delete_path }`. The stored object is the request body, unchanged. |
+| `POST /api/snapshots` | Body is `snapshot.json` (`application/json`, max 8 MiB). A new publication returns `201` with `{ id, path, delete_token, delete_path }`. The stored object is the request body, unchanged. A retry that carries the recovery headers (`X-Snapshot-Id` and `X-Delete-Token`) for bytes already stored under that id and token returns `200` with `replayed: true`; the same id with different bytes or another token returns `409` `publication_conflict` and replaces nothing. |
 | `GET /s/:id` | HTML viewer with that JSON embedded. Unlisted, `noindex`. A browser `Accept` for a missing or deleted id gets the designed 404 page; other clients get `404 text/plain` "Snapshot not found." |
 | `HEAD /s/:id` | Same status and headers as `GET`, without a body. |
 | `GET /api/snapshots/:id` | The stored JSON. |
+| `HEAD /api/snapshots/:id` | `200` or `404` with the same headers, without a body. |
 | `DELETE /api/snapshots/:id` | `Authorization: Bearer <delete_token>` or `X-Delete-Token`. `200` `{ deleted: true }`. |
 | `DELETE /s/:id` | Same delete. |
 | `GET /api/snapshots` | `405` `{ error: "method_not_allowed", message }` with `Allow: POST`. There is no index. |
