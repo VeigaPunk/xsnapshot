@@ -47,6 +47,60 @@ check("fixture is served", sample.response.ok && sample.json && sample.json.sche
 const install = await request("/install.sh");
 check("install.sh is served", install.response.ok && install.text.includes("xsnapshot-pc") && install.text.includes("Nothing was uploaded."));
 
+for (const [path, status, type] of [
+  ["/", 200, "text/html"],
+  ["/view.html", 308, null],
+  ["/view?demo=1", 200, "text/html"],
+  ["/recover", 200, "text/html"],
+  ["/recover.html", 308, null],
+  ["/install.sh", 200, "text/plain"],
+  ["/robots.txt", 200, "text/plain"],
+  ["/favicon.svg", 200, "image/svg+xml"],
+  ["/assets/base.css", 200, "text/css"],
+  ["/fixtures/sample-snapshot.json", 200, "application/json"],
+]) {
+  const result = await request(path, { redirect: "manual" });
+  check(`route ${path}`, result.response.status === status && (type === null || (result.response.headers.get("content-type") || "").includes(type)));
+}
+
+const missingId = "0".repeat(32);
+const unknownPath = "/nope";
+const missingPage = await request(`/s/${missingId}`, {headers: {accept: "text/html"}});
+check("browser missing share is designed 404", missingPage.response.status === 404
+  && missingPage.text.includes('id="status-content"')
+  && missingPage.text.includes("owner can delete it at any time")
+  && !missingPage.text.includes(missingId)
+  && (missingPage.response.headers.get("cache-control") || "").includes("no-store")
+  && (missingPage.response.headers.get("x-robots-tag") || "").includes("noindex")
+  && missingPage.response.headers.get("x-content-type-options") === "nosniff");
+const nonHtmlMissing = await request(`/s/${missingId}`, {headers: {accept: "*/*"}});
+check("non-html missing share retains plain representation", nonHtmlMissing.response.status === 404 && nonHtmlMissing.text === "Snapshot not found.");
+const notFound = await request(unknownPath, {headers: {accept: "text/html"}});
+check("unknown route is a real designed 404", notFound.response.status === 404
+  && notFound.text.includes('id="status-content"')
+  && !notFound.text.includes(unknownPath)
+  && notFound.text.includes('<meta name="robots" content="noindex, nofollow">')
+  && Boolean(notFound.response.headers.get("content-security-policy"))
+  && (notFound.response.headers.get("content-type") || "").includes("text/html"));
+
+for (const [path, method, allow] of [
+  ["/api/snapshots", "PATCH", "POST"],
+  [`/api/snapshots/${missingId}`, "PUT", "GET, HEAD, DELETE"],
+  [`/s/${missingId}`, "POST", "GET, HEAD, DELETE"],
+]) {
+  const result = await request(path, { method });
+  check(`${method} ${path} rejects with Allow`, result.response.status === 405
+    && result.response.headers.get("allow") === allow
+    && result.json?.error === "method_not_allowed"
+    && typeof result.json?.message === "string" && result.json.message.length > 0);
+}
+for (const [path, expected] of [["/api/snapshots", 405], [`/api/snapshots/${missingId}`, 404]]) {
+  const result = await request(path);
+  check(`JSON error includes code and message ${path}`, result.response.status === expected
+    && typeof result.json?.error === "string"
+    && typeof result.json?.message === "string" && result.json.message.length > 0);
+}
+
 const collection = await request("/api/snapshots");
 check("no public index", collection.response.status === 405);
 

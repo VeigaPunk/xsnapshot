@@ -1,4 +1,4 @@
-import { json, readSnapshotBody, requireBucket, requireMutationOrigin } from "../_lib/http.js";
+import { json, methodNotAllowed, readSnapshotBody, requireBucket, requireMutationOrigin } from "../_lib/http.js";
 import { createId, createToken, putSnapshot, objectKey, metadataHash, tokenMatches } from "../_lib/store.js";
 import { isSnapshotId, sha256Hex } from "../../public/assets/schema.js";
 
@@ -52,16 +52,14 @@ export async function onRequestPost(context) {
 }
 
 export function onRequestGet() {
-  return json({
-    error: "method_not_allowed",
-    message: "Snapshots are unlisted. There is no index. GET /api/snapshots/:id or GET /s/:id.",
-  }, 405, { allow: "POST" });
+  return methodNotAllowed("POST", "Snapshots are unlisted. There is no index. GET /api/snapshots/:id or GET /s/:id.");
 }
 
 export function onRequestDelete() {
-  return json({
-    error: "method_not_allowed",
-    message: "DELETE /api/snapshots/:id with the delete token.",
-  }, 405, { allow: "POST" });
+  return methodNotAllowed("POST", "DELETE /api/snapshots/:id with the delete token.");
+}
+
+export function onRequest() {
+  return methodNotAllowed("POST");
 }
 
