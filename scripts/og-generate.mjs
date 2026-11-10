@@ -66,16 +66,18 @@ try {
   await page.goto(`${origin}/favicon.svg`);
   await page.setViewportSize({ width: 32, height: 32 });
   const faviconPng = await page.locator('svg').screenshot();
-  // ICO can wrap PNG directly; the 32x32 entry needs only two byte headers.
+  // ICO can wrap PNG directly; these fields use their directory-entry offsets.
+  const directory = { type: 2, count: 4, width: 6, height: 7, planes: 10, bitCount: 12, size: 14, offset: 18 };
   const ico = Buffer.alloc(22);
-  ico.writeUInt16LE(1, 2);
-  ico.writeUInt16LE(1, 4);
-  ico[6] = 32;
-  ico[7] = 32;
-  ico.writeUInt16LE(32, 10);
-  ico.writeUInt16LE(1, 12);
-  ico.writeUInt32LE(faviconPng.length, 14);
-  ico.writeUInt32LE(ico.length, 18);
+  ico.writeUInt16LE(0, 0);
+  ico.writeUInt16LE(1, directory.type);
+  ico.writeUInt16LE(1, directory.count);
+  ico[directory.width] = 32;
+  ico[directory.height] = 32;
+  ico.writeUInt16LE(1, directory.planes);
+  ico.writeUInt16LE(32, directory.bitCount);
+  ico.writeUInt32LE(faviconPng.length, directory.size);
+  ico.writeUInt32LE(ico.length, directory.offset);
   await writeFile(faviconOutput, Buffer.concat([ico, faviconPng]));
   console.log(`Wrote ${fileURLToPath(faviconOutput)} (32x32 PNG-in-ICO) from the primary SVG mark.`);
   console.log(`Wrote ${fileURLToPath(output)} (1200x630) and ${fileURLToPath(iconOutput)} (180x180) with verified JetBrains Mono NL.`);

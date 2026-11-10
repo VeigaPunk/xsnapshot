@@ -288,6 +288,11 @@ main.wrap > .hero {
   line-height: 17px;
 }
 
+/* Stacked phone rows keep their column relationships and visible labels. */
+.local-findings .local-findings-cell-label {
+  display: none;
+}
+
 /* ---------- 03 import ---------- */
 #share:focus {
   outline: none; /* the skip link's programmatic target, not a control */
@@ -644,7 +649,16 @@ main.wrap > .hero {
     display: block;
   }
   .local-findings thead {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .local-findings caption {
+    display: block;
+    width: 100%;
   }
   .local-findings tbody tr > * {
     display: block;
@@ -656,8 +670,8 @@ main.wrap > .hero {
   .local-findings tbody td {
     padding-block: 0 8px;
   }
-  .local-findings tbody td:last-child::before {
-    content: "Total matches: ";
+  .local-findings .local-findings-cell-label {
+    display: inline;
     color: var(--muted);
   }
 }
