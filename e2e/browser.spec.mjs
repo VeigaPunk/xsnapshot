@@ -45,7 +45,7 @@ test('landing and native tools render responsively without external requests',as
  const comparisonPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Download comparison report'}).click();const comparisonFile=await comparisonPromise;const comparison=JSON.parse(await readFile(await comparisonFile.path(),'utf8'));expect(comparison.schema).toBe('xsnapshot/comparison/v1');expect(comparison.beforeDate).toBe('2026-11-05T12:00:00Z');expect(comparison.packages.rows.some(row=>row.name==='old-package'&&row.status==='added')).toBe(true);
  await page.getByRole('button',{name:'Clear comparison'}).click();await expect(page.locator('.comparison-summary')).toContainText('Choose another snapshot');
  await page.getByRole('tab',{name:'Rebuild',exact:true}).click();await expect(page.getByLabel('Rebuild checklist')).toHaveValue(/REBUILD CHECKLIST/);
- const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Download checklist'}).click();const download=await downloadPromise;expect(download.suggestedFilename()).toBe('xsnapshot-rebuild-checklist.txt');
+ const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Download rebuild checklist'}).click();const download=await downloadPromise;expect(download.suggestedFilename()).toBe('xsnapshot-rebuild-checklist.txt');
  await noOverflow(page);expect(errors).toEqual([]);expect(external).toEqual([]);
 });
 
