@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as collection from '../functions/api/snapshots.js';
 import * as item from '../functions/api/snapshots/[id].js';
+import { onRequest as unknownApi, onRequestHead as unknownApiHead } from '../functions/api/[[path]].js';
+import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY } from '../functions/_lib/security.js';
 import * as share from '../functions/s/[id].js';
 
 const id = '0'.repeat(32);
@@ -67,6 +69,41 @@ test('item HEAD adds the JSON representation type and not-found errors retain th
   assert.equal(head.status, 404);
   assert.equal(head.headers.get('content-type'), 'application/json; charset=utf-8');
   assert.equal(await head.text(), '');
+});
+test('unknown API paths return JSON 404 for any method with full protections', async () => {
+  for (const path of ['/api/', '/api/nope', '/api/nope/deeper', `/api/snapshots/${id}/x`]) {
+    for (const method of ['GET', 'HEAD', 'POST', 'DELETE', 'PUT', 'PATCH', 'OPTIONS']) {
+      const response = method === 'HEAD'
+        ? unknownApiHead()
+        : unknownApi({ request: new Request(`https://example.test${path}`, { method, headers: { accept: 'text/html' } }) });
+      assert.equal(response.status, 404);
+      assert.equal(response.headers.get('content-type'), 'application/json; charset=utf-8');
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow');
+      assert.equal(response.headers.get('content-security-policy'), CONTENT_SECURITY_POLICY);
+      assert.equal(response.headers.get('permissions-policy'), PERMISSIONS_POLICY);
+      assert.equal(response.headers.get('x-frame-options'), 'DENY');
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+      assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+      assert.ok(!response.headers.has('access-control-allow-origin'));
+      if (method === 'HEAD') {
+        assert.equal(await response.text(), '');
+      } else {
+        assert.deepEqual(await response.json(), { error: 'not_found', message: 'API route not found.' });
+      }
+    }
+  }
+});
+
+test('registered collection and item errors remain specific beside the API catch-all', async () => {
+  for (const method of ['DELETE', 'PUT', 'PATCH', 'OPTIONS']) {
+    await assertMethod(await collection.onRequest({ request: new Request('https://example.test/api/snapshots', { method }), env }), 'POST');
+    await assertMethod(await item.onRequest({ request: new Request(url, { method }), params: { id }, env }), 'GET, HEAD, DELETE');
+  }
+  await assertMethod(await item.onRequestPost({ request: new Request(url, { method: 'POST' }), params: { id }, env }), 'GET, HEAD, DELETE');
+  const missing = await item.onRequestGet({ request: new Request(url), params: { id }, env });
+  assert.equal(missing.status, 404);
+  assert.deepEqual(await missing.json(), { error: 'not_found', message: 'Snapshot not found.' });
 });
 
 test('share HEAD reads only metadata and equals GET status and headers', async () => {

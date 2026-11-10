@@ -83,6 +83,23 @@ check("unknown route is a real designed 404", notFound.response.status === 404
   && Boolean(notFound.response.headers.get("content-security-policy"))
   && (notFound.response.headers.get("content-type") || "").includes("text/html"));
 
+for (const href of ["/view?demo=1", "/recover"]) {
+  check(`designed 404 links to clean URL ${href}`, notFound.text.includes(`href="${href}"`));
+}
+
+for (const method of ["GET", "HEAD", "POST", "DELETE", "PUT", "PATCH", "OPTIONS"]) {
+  for (const path of ["/api/", "/api/nope", "/api/nope/deeper", `/api/snapshots/${missingId}/x`]) {
+    const result = await request(path, { method, headers: { accept: "text/html" } });
+    check(`${method} ${path} is a protected JSON 404`, result.response.status === 404
+      && result.response.headers.get("content-type") === "application/json; charset=utf-8"
+      && result.response.headers.get("cache-control") === "no-store"
+      && (result.response.headers.get("x-robots-tag") || "").includes("noindex")
+      && Boolean(result.response.headers.get("content-security-policy"))
+      && (method === "HEAD" ? result.text === "" : result.json?.error === "not_found"
+        && typeof result.json?.message === "string" && result.json.message.length > 0));
+  }
+}
+
 for (const [path, method, allow] of [
   ["/api/snapshots", "PATCH", "POST"],
   [`/api/snapshots/${missingId}`, "PUT", "GET, HEAD, DELETE"],
