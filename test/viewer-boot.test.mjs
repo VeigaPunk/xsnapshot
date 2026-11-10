@@ -35,3 +35,34 @@ test('booting the sample with a malformed fragment still renders every section',
  assert.equal(document.querySelectorAll('.block').length, 18);
  assert.ok(document.querySelector('.workbench'));
 });
+
+test('empty-state links use clean URLs and a shared record sets its eyebrow', async t => {
+ const html = readFileSync(new URL('../public/view.html',import.meta.url),'utf8');
+ const dom = new JSDOM(html, { url: 'https://example.test/view' });
+ const keys=['document','Node','location','window'],saved=new Map();
+ for(const key of keys){saved.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{value:dom.window[key],configurable:true,writable:true});}
+ t.after(() => {
+  dom.window.close();
+  for(const [key,descriptor] of saved){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}
+ });
+ const { boot } = await import('../public/assets/viewer.js');
+ const root = dom.window.document.getElementById('xsnapshot-app');
+ root.replaceChildren(root.querySelector('.viewer-state') || []);
+ await boot(root);
+ assert.equal(root.querySelectorAll('.viewer-state').length,1);
+ assert.equal(root.querySelector('.viewer-state-actions a').getAttribute('href'),'/#share');
+ assert.equal(root.querySelector('.viewer-state-actions a[href$="demo=1"]').getAttribute('href'),'/view?demo=1');
+ const { renderSnapshot } = await import('../public/assets/viewer.js');
+ assert.doesNotMatch(dom.window.document.querySelector('h1').textContent,/Your/);
+ renderSnapshot(root,fixture,{mode:'shared'});
+ assert.equal(dom.window.document.querySelector('[data-viewer-mode]').textContent,'Shared snapshot · unlisted · captured '+fixture.captured_at.slice(0,10));
+});
+
+test('viewer shell describes a record and retains noindex', () => {
+ const html=readFileSync(new URL('../public/view.html',import.meta.url),'utf8');
+ const dom = new JSDOM(html);
+ assert.equal(dom.window.document.querySelector('meta[name="robots"]').content,'noindex');
+ assert.ok(dom.window.document.querySelector('meta[name="description"]').content.length>0);
+ assert.equal(dom.window.document.querySelector('.site-footer a[href="/view?demo=1"]').textContent,'Explore the sample');
+ assert.equal(dom.window.document.querySelector('.site-footer a[href="/recover"]').textContent,'Recover a publication');
+});

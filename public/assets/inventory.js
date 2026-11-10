@@ -1,9 +1,15 @@
 /** Accessible local inventory rendering. No network, storage, or HTML interpretation. */
 const PAGE_SIZE=50;
+const tablePrint = new WeakMap();
+/** Flatten every inventory once, returning the saved interactive restore action. */
+export function printInventories(root) {
+ const restores=[...root.querySelectorAll('.inventory')].map(shell=>tablePrint.get(shell)?.());
+ return ()=>{for(const restore of restores)restore?.();};
+}
 let sequence=0;
 export function createInventoryTable({headers,rows,caption,filterLabel}={}) {
  const key='inventory-'+(++sequence);
- const shell=node('div',{class:'inventory','aria-label':caption});
+ const shell=node('div',{class:'inventory'});
  const tbody=node('tbody',{role:'rowgroup'});
  // Short numeric columns are styled narrow (presentation only).
  const NUMERIC_COLUMNS=/^(Bytes|Files|Redactions|Exit|stdout|stderr)$/;
@@ -39,7 +45,22 @@ export function createInventoryTable({headers,rows,caption,filterLabel}={}) {
  });
  input?.addEventListener('input',()=>{page=0;draw();});
  if(input)shell.append(node('label',{class:'inventory-filter-label',for:input.id},[filterLabel]),input);
- shell.append(count,node('div',{class:'table-wrap inventory-wrap'},[table]),controls);draw();return shell;
+ shell.append(count,node('div',{class:'table-wrap inventory-wrap'},[table]),controls);draw();
+ tablePrint.set(shell,()=>{
+  const previous={query:input?.value||'',page};
+  if(input)input.value='';
+  count.textContent=rows.length?`${rows.length} recorded ${rows.length===1?'row':'rows'}.`:'No matching rows (0 total).';
+  tbody.replaceChildren(...rows.map(row=>node('tr',{class:'inventory-row',role:'row'},row.map((cell,column)=>node(column===0?'th':'td',{role:column===0?'rowheader':'cell'},[
+   node('span',{class:'inventory-cell-label','aria-hidden':'true'},[headers[column]]),
+   node('span',{class:'inventory-cell-value'},[cell]),
+  ])))));
+  return()=>{
+   if(input)input.value=previous.query;
+   page=previous.page;
+   draw();
+  };
+ });
+ return shell;
 }
 function node(tag,attributes={},children=[]) {
  const element=document.createElement(tag);

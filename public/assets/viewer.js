@@ -1,4 +1,4 @@
-import { createInventoryTable } from './inventory.js';
+import { createInventoryTable, printInventories } from './inventory.js';
 import { SCHEMA, scanSnapshot, validateSnapshot } from "./schema.js";
 import { createWorkbench } from "./workbench.js";
 import { deletionResult } from "./deletion.js";
@@ -103,6 +103,7 @@ export function renderSnapshot(root, data, { mode = "local" } = {}) {
   recordAbort = controller;
   const jump = sectionJump(blocks, controller.signal);
   root.append(el("div", { class: "layout" }, [nav, jump, article]));
+  markMode(MODES[mode] ? mode : "local", data);
   const markCurrent = trackSections([nav, jump.querySelector("nav")], blocks, controller);
   const view = root.ownerDocument.defaultView;
   // Each history entry carries its own scroll position. Chromium restores it
@@ -159,8 +160,9 @@ export async function boot(root) {
   }
 
   const demo = new URLSearchParams(location.search).get("demo") === "1";
+  if (demo) root.replaceChildren();
   if (!demo) {
-    root.append(viewerState("A machine, ready when you are", "No snapshot is loaded here. Open your snapshot.json for a local-only preview, or start with the built-in synthetic machine. Nothing uploads before you explicitly publish."));
+    if (!root.querySelector(".viewer-state")) root.append(viewerState("A machine, ready when you are", "No snapshot is loaded here. Open your snapshot.json for a local-only preview, or start with the built-in synthetic machine. Nothing uploads before you explicitly publish."));
     return;
   }
   try {
@@ -193,10 +195,10 @@ function revealHash(root) {
 
 function viewerState(title, message, { retry = false, recovery = false } = {}) {
   const actions = [
-    el("a", { class: retry ? "button ghost" : "button", href: retry ? "/view.html?demo=1" : "/#share" }, [retry ? "Retry the sample" : "Open a snapshot"]),
-    el("a", { class: "text-link", href: retry ? "/#share" : "/view.html?demo=1" }, [retry ? "Open your JSON" : "Explore the sample"]),
+    el("a", { class: retry ? "button ghost" : "button", href: retry ? "/view?demo=1" : "/#share" }, [retry ? "Retry the sample" : "Open a snapshot"]),
+    el("a", { class: "text-link", href: retry ? "/#share" : "/view?demo=1" }, [retry ? "Open your JSON" : "Explore the sample"]),
   ];
-  if (recovery) actions.push(el("a", { class: "text-link", href: "/recover.html" }, ["Recover a publication"]));
+  if (recovery) actions.push(el("a", { class: "text-link", href: "/recover" }, ["Recover a publication"]));
   return el("section", { class: "viewer-state", "aria-labelledby": "viewer-state-title" }, [
     el("p", { class: "kicker" }, ["SNAPSHOT VIEWER"]),
     el("h2", { id: "viewer-state-title" }, [title]),
@@ -239,7 +241,31 @@ function sectionJump(blocks, signal) {
 }
 
 const app = document.getElementById("xsnapshot-app");
-if (app) boot(app);
+const printable = app || document.querySelector("[data-stage]");
+if (printable) {
+  if (app) boot(app);
+  if (typeof window === "object" && typeof window.addEventListener === "function") {
+    window.addEventListener("beforeprint", () => preparePrint(printable));
+    window.addEventListener("afterprint", () => restorePrint(printable));
+  }
+}
+
+const printRestores = new WeakMap();
+function preparePrint(root) {
+  if (printRestores.has(root)) return;
+  const folds = [...root.querySelectorAll("details.fold:not([open])")];
+  for (const fold of folds) fold.open = true;
+  const restoreTables = printInventories(root);
+  printRestores.set(root, () => {
+    restoreTables();
+    for (const fold of folds) fold.open = false;
+  });
+}
+function restorePrint(root) {
+  const restore = printRestores.get(root);
+  printRestores.delete(root);
+  restore?.();
+}
 
 function summaryBlock(data, host, hw, mode) {
   const memory = asObject(hw.memory);
@@ -744,7 +770,7 @@ function deletePanel() {
     input,
     el("label", { class: "check" }, [consent, " I want to delete this published snapshot."]),
     button, status,
-    el("p", { class: "muted" }, ["Have a saved receipt? Use the ", el("a", { href: "/recover.html" }, ["recovery page"]), " to check or remove its prepared link."]),
+    el("p", { class: "muted" }, ["Have a saved receipt? Use the ", el("a", { href: "/recover" }, ["recovery page"]), " to check or remove its prepared link."]),
   ]);
   const sync = () => {
     button.disabled = deleting || deleted || !consent.checked;
@@ -784,7 +810,7 @@ function specGrid(pairs) {
   const dl = el("dl", { class: "specs" });
   for (const [key, value] of pairs) {
     if (value == null || value === "") continue;
-    dl.append(el("dt", {}, [String(key)]), el("dd", {}, [present(value)]));
+    dl.append(el("div", {}, [el("dt", {}, [String(key)]), el("dd", {}, [present(value)])]));
   }
   return dl.childNodes.length ? dl : null;
 }
@@ -794,7 +820,7 @@ function fold(title, value, open = false) {
   const text = typeof value === "string" ? value : jsonText(value);
   if (!text.trim()) return null;
   const lines = text.split("\n").length;
-  const details = el("details", { class: "fold", open: open || text.length < 280 }, [
+  const details = el("details", { class: lines <= 12 ? "fold fold-brief" : "fold", open: open || text.length < 280 }, [
     el("summary", {}, [title, el("span", { class: "muted" }, [` ${lines} ${lines === 1 ? "line" : "lines"}`])]),
     el("pre", {}, [text]),
   ]);
