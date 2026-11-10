@@ -113,3 +113,56 @@ via collector `v1.0.0`, Linux execution verified on Arch only; (3) Joao approved
 merging the release PR once CI is green and the production deployment;
 (4) `xsnapshot.app` and `www.xsnapshot.app` were already attached to the Pages
 project, so `www` is dual-hosted and no DNS change is needed.
+
+## Polish round: request outcomes and response contracts (2026-11-10)
+
+Functions and static-asset changes on branch `ship/polish` (base `5943c41`),
+not merged and not deployed. Production still serves `2ca8c8d`.
+
+1. **Designed status pages.** `public/404.html` + `public/assets/status.css`
+   are one script-free not-found document: top bar, eyebrow "HTTP 404 · Not
+   found", heading "This address is off the record.", a lede, two
+   hairline-separated facts, "Return to xsnapshot" (primary) and "Open a
+   snapshot" (ghost), and the site footer. It never contains request-derived
+   text and states that it does not confirm whether a shared link ever
+   existed. Unknown paths returned HTTP 200 with the landing page before,
+   because no `404.html` existed; they now return 404 with this document.
+2. **Missing shares.** `GET /s/<id>` for an invalid, unknown or deleted id
+   serves that same document through `env.ASSETS` with status 404,
+   `Cache-Control: private, no-store`, `X-Robots-Tag: noindex, nofollow` and
+   the full security headers, when `Accept` lists `text/html` with a non-zero
+   q. Other clients keep `404 text/plain` "Snapshot not found."; the plain
+   text is also the fallback when `ASSETS` is unavailable.
+3. **Storage failures.** `functions/_lib/status-page.js` holds a designed
+   "temporarily unavailable" document for browsers. `storageResponse()` serves
+   it with the existing 503 and `Retry-After: 30`; it states that this is not a
+   report that the snapshot is missing or deleted. Non-HTML clients keep the
+   JSON body, and `HEAD` still strips the body.
+4. **Method answers.** `methodNotAllowed()` produces 405 JSON
+   `{error:"method_not_allowed", message}` with an `Allow` header on
+   `/api/snapshots` (`POST`), `/api/snapshots/<id>` and `/s/<id>`
+   (`GET, HEAD, DELETE`), plus `HEAD /s/<id>` answering like GET without a
+   body. These routes previously returned an empty 405.
+5. **Header defaults.** `securityHeaders()` now sets `Cache-Control: no-store`
+   and `X-Robots-Tag: noindex, nofollow` when the caller sets neither; a
+   caller that needs `private, no-store` still sets it. Every JSON error body
+   carries `error` and `message`; `not_found` gained
+   `"message":"Snapshot not found."`. No error code or status changed.
+6. **`_headers`.** New rules for `/404.html` and `/404` (`X-Robots-Tag:
+   noindex, nofollow`, `Cache-Control: private, no-store`). Locally,
+   `/404.html` answers 308 to `/404`, and `/404` answers 200 with both headers.
+   An arbitrary unknown path such as `/nope` receives the global security
+   headers but no `X-Robots-Tag`, because `_headers` matches the request URL
+   rather than the served document; those responses rely on the 404 status and
+   the document's robots meta. The `no-store` seen on `/nope` locally is
+   Wrangler development behaviour, not a statement about production caching.
+7. **Smoke script.** `scripts/smoke.mjs` additionally asserts a route table
+   (status and content type for `/`, `/view.html` 308, `/view?demo=1`,
+   `/recover`, `/recover.html` 308, `/install.sh`, `/robots.txt`,
+   `/favicon.svg`, `/assets/base.css`, `/fixtures/sample-snapshot.json`), the
+   designed 404 for a browser `Accept` on a missing share, the plain 404 for
+   other clients, a real 404 for an unknown path, 405 + `Allow` on three
+   routes, and `error` + `message` on JSON errors. It still ends with
+   `smoke ok` and still creates and deletes only its synthetic snapshots.
+
+Test and runtime evidence for this round is recorded in `VERIFICATION.md`.

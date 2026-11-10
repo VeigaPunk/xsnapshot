@@ -51,3 +51,50 @@ revisions above is superseded.
 - Loading a snapshot or the sample on the landing announces it in the drop zone
   and moves focus to the rendered record; the sample states plainly that it is
   a JSON-only preview that cannot be published.
+
+## Polish round (2026-11-10)
+
+Interface changes, all specified in DESIGN.md and implemented in the files it
+names. No new page, framework or runtime dependency.
+
+- The viewer's empty and failure states are one designed panel
+  (`.viewer-state`) instead of a bare note: no record loaded, unknown schema,
+  value not a JSON object, unreadable embedded JSON (with a "Recover a
+  publication" link), and a failed sample fetch ("Retry the sample" + "Open
+  your JSON"). A failure renders no record content and leaves the eyebrow as
+  the shell's static text.
+- At ≤ 1000px the sidenav is replaced by `.section-jump`, a sticky native
+  `<details>` reading "Jump to a section" with the section count, opening a
+  two-column grid of numbered links over the record. Escape, a pointer press
+  outside and focus leaving it all close it. The section marker is now
+  measured (last block top past the top bar + 100px, last block at page end)
+  and marks both navigations, at most once per frame.
+- Section links jump in code, move focus to the section heading
+  (`tabindex="-1"`, no ring) and push the hash; a `#section` is applied again
+  after the record renders, and a malformed hash is ignored.
+- The landing head gains Open Graph metadata, `twitter:card=summary_large_image`,
+  a canonical URL and a 180×180 `apple-touch-icon`; `public/og.png` and the
+  icon come from `node scripts/og-generate.mjs` (DESIGN.md §6.14).
+- The hero install note is now "Pinned to collector v1.0.0. Uploads nothing."
+  with "Read the script first" on its own line; no "·" separators remain.
+- Import progress banners are polite `role="status"` text and rejections are
+  `role="alert"` with a `--danger` edge and a decorative `×`. Each rejection
+  has its own sentence and a machine-readable `error.reason`
+  (`too_many_files`, `too_large`, `missing_json`, `json_too_large`,
+  `invalid_json`, `schema_mismatch`, `missing_files`). What is rejected did not
+  change.
+- `.check` consent labels are ≥ 44px tall (`min-height: 44px`, `padding-block:
+  12px`); the native box stays 20×20 and the label is the target. `.use-list`
+  links span every wrapped line with a 44px minimum. At ≤ 480px the recovery
+  page's receipt picker takes the full row, so `Clear receipt` wraps beneath it.
+- Only inline links take the 4px focus-ring corner; pill links keep their pill
+  radius under keyboard focus.
+- Local tool file errors (GGUF, llama-bench, frame-time CSV, snapshot
+  comparison) show a `.field-error` and mark the input `aria-invalid`; they are
+  no longer framed as a Readout. The GGUF picker uses the standard
+  `.tool-field` wrapper.
+- Status pages are a new document (`public/404.html` + `public/assets/status.css`)
+  that shares `tokens.css` and `base.css` with the rest of the site.
+
+Unchanged on purpose: at ≤ 560px the top bar still hides `Uses`, `Install` and
+`Sample`; all three destinations stay reachable from the page body.

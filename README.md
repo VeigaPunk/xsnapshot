@@ -31,6 +31,8 @@ The browser prepares a private link/delete-token recovery receipt before uploadi
 
 Choose or drop a complete `snapshots/<id>/` folder. The browser verifies the seal, artifact/config hashes and byte sizes, report, counts and identifier scan locally. Read REPORT.md and the excluded-material list, then explicitly confirm to enable publish. Only the exact original snapshot JSON is sent to `POST /api/snapshots`; report and artifact bodies remain local. A single JSON file is preview-only. The check has two levels. An identifier or secret match in the snapshot JSON blocks publishing, with no override; the server independently rejects the same matches and stores the delete token only as a SHA-256 hash. Identifier-shaped text in local-only `etc/` and `applied/` files does not block: each such file is listed by path, rule kind and count (never the matched text), and publishing then needs a second explicit acknowledgement. Integrity failures always block. IPv6 address forms are checked alongside IPv4, including compressed, scoped and embedded-IPv4 forms. The scan is best-effort, not a proof of anonymity; see [PRIVACY_SCAN.md](PRIVACY_SCAN.md).
 
+Local rejections are announced as alerts and each carries its own sentence plus a machine-readable `error.reason`: `too_many_files`, `too_large`, `missing_json`, `json_too_large`, `invalid_json`, `schema_mismatch`, `missing_files`. What is rejected did not change.
+
 The viewer renders the `xsnapshot/v1` fields the collector writes: host, OS, hardware, storage, network, boot, desktop, services, packages, dev tools, docker, agents, config index, artifacts, privacy, and commands. Config file bodies stay in the local snapshot directory. They are not in `snapshot.json` and are not uploaded. An unknown `schema` is refused and not half-rendered.
 
 `/view.html?demo=1` renders `public/fixtures/sample-snapshot.json`, a synthetic fixture, not a real machine.
@@ -55,6 +57,8 @@ With the dev server running:
 npm run smoke
 ```
 
+`npm run smoke` checks the route table (status and content type for `/`, `/view.html` 308, `/view?demo=1`, `/recover`, `/recover.html` 308, `/install.sh`, `/robots.txt`, `/favicon.svg`, `/assets/base.css`, `/fixtures/sample-snapshot.json`), the designed 404 for a browser `Accept` on a missing share, the plain 404 for other clients, a real 404 for an unknown path, 405 + `Allow` on three routes, `error` + `message` on JSON errors, and a synthetic publish/get/delete round trip. It ends with `smoke ok`.
+
 For real-browser tests and screenshots, install Chromium with `npx playwright install chromium`, then run `npm run test:browser`. The runner starts local Pages itself. `npm run build:functions` compiles without starting the runtime. See [VERIFICATION.md](VERIFICATION.md) for actual results and limits.
 
 ## Deploy
@@ -75,13 +79,15 @@ Objects stay until someone deletes them with the token. There is no list endpoin
 | Request | Result |
 |---|---|
 | `POST /api/snapshots` | Body is `snapshot.json` (`application/json`, max 8 MiB). `201` returns `{ id, path, delete_token, delete_path }`. The stored object is the request body, unchanged. |
-| `GET /s/:id` | HTML viewer with that JSON embedded. Unlisted, `noindex`. |
+| `GET /s/:id` | HTML viewer with that JSON embedded. Unlisted, `noindex`. A browser `Accept` for a missing or deleted id gets the designed 404 page; other clients get `404 text/plain` "Snapshot not found." |
+| `HEAD /s/:id` | Same status and headers as `GET`, without a body. |
 | `GET /api/snapshots/:id` | The stored JSON. |
 | `DELETE /api/snapshots/:id` | `Authorization: Bearer <delete_token>` or `X-Delete-Token`. `200` `{ deleted: true }`. |
 | `DELETE /s/:id` | Same delete. |
-| `GET /api/snapshots` | `405`. There is no index. |
+| `GET /api/snapshots` | `405` `{ error: "method_not_allowed", message }` with `Allow: POST`. There is no index. |
+| Other methods | `405` with the same JSON shape and an `Allow` header (`POST`; `GET, HEAD, DELETE` on the two id routes). |
 
-`id` is 32 hex characters (128 random bits). A wrong or missing token is `401`. An unknown id is `404`.
+`id` is 32 hex characters (128 random bits). A wrong or missing token is `401`. An unknown id is `404`. Every JSON error body carries `error` and `message`. Any unknown path is `404` with `public/404.html`. A storage outage is `503` with `Retry-After: 30`; browsers get a designed "temporarily unavailable" page instead of JSON, which says it is not a report that the snapshot is missing.
 
 Rejected publishes: invalid UTF-8/JSON, a BOM, schema other than `xsnapshot/v1`, missing required keys, duplicate decoded keys, excessive nesting or complexity, identifier/secret matches, or a body over 8 MiB. The 8 MiB cap is a single-request limit, not a quota. The required keys match the collector's JSON check: `schema`, `snapshot_id`, `captured_at`, `host`, `os`, `hardware`, `storage`, `desktop`, `packages`, `config_index`, `artifacts`, `privacy`.
 
