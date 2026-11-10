@@ -536,3 +536,68 @@ apart from the 404 page's own status. `ds4cc.com` was not changed.
 Not verified by this release: real iOS Safari, WebKit outside CI and the
 container, a screen reader, any Linux distribution other than Arch, a real
 capture opened on this build, and publishing a real capture.
+
+### 2026-11-10, second release: accounts, the readable sheet, the new landing page
+
+Production deployment `08d76d61-dd38-48e5-8734-558ca879036c` of `main` at
+`32f0d4b` (PRs #32 and #33), serving `https://xsnapshot.app` and
+`https://www.xsnapshot.app`. João asked for the deploy on 2026-11-10. The
+previous deployment `5d6ab984` (`a9afb0c`) is the rollback target.
+
+Before deploying: the runs listed under the two sections above; CI green on
+both PR heads (#33 at `7aae7d3`: 564 Node tests, 231 browser scenarios passed
+and one Firefox scenario, `privacy-ipv6.spec.mjs:44`, passed on its retry);
+`npm test` 564 passed and the Functions build compiled on the merged `main`.
+Preview deployment `e5a7c27b-901b-47ec-9585-14d316333566` passed 26 of the 29
+request checks below; the three it failed are the sign-in checks, expected
+there because the provider secrets exist only in the production environment
+(`/api/me` answered `{"signed_in":false,"providers":[]}`). A 502 KB synthetic
+snapshot, the size of a real capture, published on the preview in 0.94 s and
+its sheet (478 KB) came back in 0.6 s.
+
+Configured for this release:
+
+- A GitHub OAuth app named "xsnapshot" in the owner's account, callback
+  `https://xsnapshot.app/auth/github/callback`. `SESSION_SECRET`,
+  `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` are encrypted secrets of the
+  Pages project's production environment. Google, X and Kimi are not
+  configured, so the site offers GitHub only.
+- The zone's Browser Cache TTL went from "4 hours" to "Respect Existing
+  Headers". Before it, `https://xsnapshot.app/assets/base.css` answered
+  `max-age=14400` while `*.pages.dev` answered `max-age=0, must-revalidate`;
+  after it both answer the `_headers` value, so a returning visitor no longer
+  gets a new page with older styles and scripts after a deploy.
+
+Checked on `https://xsnapshot.app` after deploying (29 request checks, all
+passed, and `XSNAPSHOT_BASE=https://xsnapshot.app npm run smoke` ended
+`smoke ok`):
+
+- Landing 200 with the new headline and the CSP; `/account` 200; `www` 200;
+  `install.sh` is `text/plain` and passes `bash -n`.
+- `robots.txt` has `Allow: /` and no `Disallow` for `/s/` or `/api/`.
+- `/api/me` answers `{"signed_in":false,"providers":["github"]}`;
+  `/auth/github` redirects to `github.com/login/oauth/authorize` with the
+  production client id and callback.
+- The public sample published with 201 and an `expires_at`. A plain `curl` of
+  its link returned `text/markdown` starting `# xsnapshot of`, with
+  `X-Robots-Tag: noindex, nofollow` and `X-Snapshot-Expires`; the `.md` address
+  returned the same; a request with a browser `Accept` returned the HTML page
+  with `Vary: Accept` and the brief sheet in its no-JavaScript block. Deleting
+  it with its token worked and the link then answered 404.
+- `/nope` and a missing share answer 404 with the designed document; `PATCH
+  /api/snapshots` answers 405 with `Allow: POST`.
+- A 502 KB synthetic snapshot published in 0.89 s; its 478 KB sheet came back
+  in 0.69 s; it was deleted.
+- In the owner's Chrome, signed in to GitHub: "Continue with GitHub" showed
+  GitHub's consent page for the app ("Limited access to your public data"),
+  and after authorising, `/account` showed the signed-in account with 0 of 10
+  places used. A synthetic folder opened on the landing page offered "Keep it
+  in your account" preselected; publishing it showed an expiry 180 days out
+  and "Listed on your account page"; `curl` of the link returned the sheet
+  with that expiry; the account page listed it as 1 of 10; deleting it there
+  emptied the list and the link answered 404.
+
+Not verified by this release: Google, X and Kimi sign-in against the real
+services (none is configured), real iOS Safari, a screen reader, a Linux
+distribution other than Arch, and publishing a real capture publicly (a real
+capture was opened and published only on a local runtime).
