@@ -115,8 +115,8 @@ Cloudflare's edge, was checked at release; see `## Production release record`.
 
 ## Polish round two, 2026-11-10 (not merged, not deployed)
 
-Tree: branch `ship/polish-2` at `fd45c79` (base `77e5872`). Commits after it on
-the branch change documents only. Host: the Arch Linux workstation above. These
+Tree: branch `ship/polish-2` at `fd45c79` (base `77e5872`), then at `6b93c81`
+after three later changes (below). Host: the Arch Linux workstation above. These
 runs did not touch production, and production still serves `a9afb0c`.
 
 - `npm test`: 389 passed, 0 failed.
@@ -126,6 +126,19 @@ runs did not touch production, and production still serves `a9afb0c`.
   ended `smoke ok`.
 - WebKit, in the official Playwright 1.56.1 container (the command above with
   `-e CI=`): 16 passed, 0 failed.
+
+Changes after `fd45c79`, re-verified on `6b93c81`: `robots.txt` no longer
+disallows `/s/` and `/api/` (an assistant that honours it could not open a
+shared link; the pages keep their `noindex` header), a rejected comparison file
+is explained instead of showing an internal code, and printed spec labels no
+longer break inside a word. On `6b93c81`: `npm test` 389 passed, 0 failed;
+Chromium desktop/mobile/narrow and Firefox on the host 88 passed, `smoke ok`;
+WebKit in the container 16 passed. A4 and Letter PDFs of the sample were
+checked for whole labels. Observed on production the same day, before this
+change: `/`, `/view?demo=1` and the sample JSON answered 200 to the user agents
+of GPTBot, ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, Googlebot,
+Bytespider, headless Chrome, python-requests and curl. The zone's bot settings
+in the dashboard were not inspected.
 
 Checked by hand on `fd45c79` against the local Pages runtime, in headless
 Chromium:
