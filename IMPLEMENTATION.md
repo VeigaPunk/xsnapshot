@@ -204,3 +204,75 @@ serves `a9afb0c` (deployment `5d6ab984`).
    `0.255.255.255` still blocks.
 
 Test and runtime evidence for this round is recorded in `VERIFICATION.md`.
+
+## Accounts, retention and assistant-readable records (2026-11-10)
+
+Optional accounts use OAuth authorization-code flow with PKCE S256 and signed
+HMAC cookies, WebCrypto only. Google, GitHub and X have configured client
+pairs; Kimi relies on five generic-provider URL/client variables whose real
+endpoints are not yet known. Sessions last 30 days; the one-attempt flow
+cookie lasts ten minutes. There is no server-side session store, so sign-out
+clears only the requesting browser; rotating `SESSION_SECRET` revokes all
+signed cookies. Provider answers are limited and error text is not forwarded.
+A missing stable id fails sign-in; a usable neutral provider label handles a
+missing display name. Unverified Google e-mail is not shown.
+
+Anonymous objects are stored as `snapshots/<id>.json` for 30 days and owned
+objects as `owned/<id>.json` for 180 days. The snapshot text is unchanged;
+metadata records expiry and optionally the hashed owner key. An object at or
+past its instant expire is not found on any read path and is deleted
+best-effort; a legacy object with no expiry does not expire. `/api/me` is the
+only per-user listing. Its user records hold the provider, hashed key in the
+object key, timestamps and the bounded capture/host metadata. Raw provider
+identifiers, account e-mail/name and cookie label are not stored in those
+records. ETag conditional updates retry conflicts and rotate the oldest
+entry above ten. A failed owned-list commit removes the new object. Best-effort
+rotation removes only an object whose current stored owner equals the session:
+a stale list id pointing to an anonymous or another user's object cannot delete
+it. A recovery replay cannot rotate itself out of its own list; a genuinely
+different own object rotated by a replay is still deleted best-effort.
+
+R2 delete has no conditional variant. `DELETE /api/me` writes an empty
+`users/<key>.json` conditionally on the version it read, then deletes the key
+and clears the cookie. A pre-commit concurrent list change keeps both its
+entry and object and yields 503 after attempts at the original conditional
+write. The request does not re-read and delete the new objects. The key is
+physically removed on success. A publication landing after the clear and before
+the delete may lose its list entry in the residual window accepted by the
+owner; its object still has its unlisted link, token and original expiry.
+
+The reported snapshot count only includes unexpired listed entries in the
+deleted version. Token delete works separately from the session on both owned
+and anonymous snapshots. If its owner-list update fails after deleting the
+object, a stale list entry can remain, without granting cross-user access.
+Session-authorised deletion requires matching stored ownership and an exactly
+same-origin Origin. Malformed stored owner metadata does not select an
+arbitrary user record to rewrite.
+
+Rendering and browser credentials: provider labels and snapshot-derived text
+are text nodes, not markup. Home sends a cookie only for an explicitly
+account-selected publish and otherwise requests `credentials: omit`. Intent
+checks (`GET /api/me`) own same-origin cookies, token deletes omit them.
+SessionStorage retains tab-scoped token keys and a limit of ten safe publication
+notices with id/path/expiry/owner/published timestamp, never token/snapshot
+body. A completed publish leaves the prepared receipt open; the reload notice
+survives but is dismissable. Account-page deletion clears the matching tab
+token; sign-out does not.
+
+`public/assets/agent-sheet.js` and helpers produce a deterministic full or
+brief UTF-8 Markdown record using no clock. Known sections describe the
+machine and unknown keys render generically. Scalar/control text is bounded
+and fenced values use a fence longer than their longest backtick run. The
+HTML no-JavaScript block uses the escaped brief sheet with direct sheet/JSON
+links. `functions/s/[id].js` serves `.md` and non-HTML variants with `Vary:
+Accept`, expiry headers and the same existing security/cache/robots policy;
+HEAD returns the same status/headers without a body. Robots no longer
+disallows `/s/` or `/api/` but noindex stays an indexing directive, not a
+privacy guarantee.
+
+The account release remains deployment-gated: at least one provider must
+work, the owner must verify real-size publish on the actual Cloudflare plan,
+and the frontend/protocol documentation must agree with the code. Details and
+required manual checks are in `DEPLOY.md`, `ACCOUNTS.md`, `README.md` and the
+dated frontend/accessibility entries. Test and runtime measurements are
+recorded in `VERIFICATION.md`.

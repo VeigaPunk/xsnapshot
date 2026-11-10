@@ -99,4 +99,35 @@ other browsers or the states it did not open.
 - https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html
 - https://www.w3.org/WAI/ARIA/apg/patterns/tabs/
 
+## Accounts and readable links (2026-11-10)
+
+- The home top bar's secondary destinations are `Install`, `Sample ↗` and
+  `Account`, rather than `Uses`. At the small top-bar breakpoint these hide
+  without removing the publish action, Account stays in the footer, and the
+  body still exposes installation and the sample.
+- The optional account page uses a status notice for updates and an alert
+  slot for load/sign-out errors, standard buttons for providers and
+  disclosed confirmation controls for deletion. Opening confirm moves focus
+  to the destructive action; Escape or Cancel returns it to the opener. Delete
+  success moves focus to the history list heading; sign-out/account deletion
+  moves it to the notice; unconfirmed outcomes focus a status/error. The
+  provider label and machine fields are rendered as text.
+- The publish destination is a labelled radiogroup of two native choices,
+  stated as account retention versus publish-without-account. The selected
+  account choice announces its exact signed-in label and warns before
+  rotating the oldest full-list entry; destination updates are triggered on
+  focus/visibility and do not reset the local record, review or receipt.
+- A brief non-JavaScript sheet remains readable in a normal `<pre>` within a
+  disclosure, with complete Markdown and raw JSON linked above it. The
+  extensionless shared URL negotiates Markdown for non-HTML fetchers. This is
+  not a claim about every reader's presentation or assistive technology.
+- Post-publication feedback is restored in a dismissable section labelled
+  "Published from this tab" at the start of the page; the result and private
+  recovery receipt are not closed. The import's polite status points to the
+  review heading; failed imports are scrolled into view and an empty folder
+  is rejected with its own explicit message.
+- The browser review covered native-dialog focus paths, label/value text
+  safety and current tab-storage behavior. It does not assert screen-reader
+  certification, every browser or an accessibility conformance claim.
+
 No new runtime dependency, remote asset, telemetry or API is introduced.

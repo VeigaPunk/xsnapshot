@@ -41,9 +41,15 @@ test('malformed or wrong-shaped records are treated as empty and repaired condit
 
 test('expired entries are filtered and free slots; reads and no-op removals do not write', async () => {
   const bucket = memoryBucket();
-  await addUserSnapshot(bucket, identity, { ...entry(1), expires_at: '2026-01-01T00:00:00.000Z' });
-  await addUserSnapshot(bucket, identity, entry(2));
-  assert.deepEqual((await readUserRecord(bucket, identity.userKey)).record.snapshots.map(item => item.id), [entry(2).id]);
+  const now = new Date('2027-03-01T00:00:00.000Z');
+  const exact = { ...entry(1), expires_at: now.toISOString() };
+  await addUserSnapshot(bucket, identity, exact, { now: new Date('2027-02-01T00:00:00.000Z') });
+  assert.deepEqual((await readUserRecord(bucket, identity.userKey, { now })).record.snapshots.map(item => item.id), []);
+  const freed = await addUserSnapshot(bucket, identity, entry(2), { now });
+  assert.deepEqual(freed.rotated, []);
+  assert.deepEqual(freed.record.snapshots.map(item => item.id), [entry(2).id]);
+  await addUserSnapshot(bucket, identity, { ...entry(4), expires_at: '2026-01-01T00:00:00.000Z' }, { now });
+  assert.deepEqual((await readUserRecord(bucket, identity.userKey, { now })).record.snapshots.map(item => item.id), [entry(2).id]);
   const written = bucket.objects.get(key);
   await readUserRecord(bucket, identity.userKey);
   await addUserSnapshot(bucket, identity, entry(2));

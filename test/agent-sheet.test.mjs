@@ -217,6 +217,72 @@ test('renderSheet never throws on malformed input', () => {
   }
 });
 
+test('known-section nested objects expected as scalars render without throwing', () => {
+  const broken = { toString: 1 };
+  const cases = [
+    (data) => { data.docker = { transport: broken }; },
+    (data) => { data.docker = { socket_kind: broken }; },
+    (data) => { data.docker = { daemon_identity_verified: broken }; },
+    (data) => { data.docker = { transport: { other: 1 } }; },
+    (data) => { data.storage = { lsblk_json: { blockdevices: [{ name: broken, type: 'disk' }] } }; },
+    (data) => { data.storage = { lsblk_json: { blockdevices: [{ name: 'sda', size: broken, type: 'disk' }] } }; },
+    (data) => { data.desktop = { ...(data.desktop && typeof data.desktop === 'object' ? data.desktop : {}), bindings: { raw: true } }; },
+  ];
+  for (const mutate of cases) {
+    const data = clone();
+    mutate(data);
+    assert.equal(typeof renderSheet(data), 'string');
+  }
+
+  const transport = clone();
+  transport.docker = { transport: broken };
+  const transportSheet = renderSheet(transport);
+  assert.match(transportSheet, /docker\.transport\.toString/);
+  assert.doesNotMatch(transportSheet, /\[object Object\]/);
+
+  const socket = clone();
+  socket.docker = { socket_kind: broken };
+  assert.match(renderSheet(socket), /docker\.socket_kind\.toString/);
+
+  const daemon = clone();
+  daemon.docker = { daemon_identity_verified: broken };
+  assert.match(renderSheet(daemon), /docker\.daemon_identity_verified\.toString/);
+
+  const disk = clone();
+  disk.storage = { lsblk_json: { blockdevices: [{ name: broken, type: 'disk' }] } };
+  const diskSheet = renderSheet(disk);
+  assert.match(diskSheet, /name=\{"toString":1\}/);
+  assert.match(diskSheet, /\bdisk\b/);
+  assert.doesNotMatch(diskSheet, /\[object Object\]/);
+
+  const bindings = clone();
+  bindings.desktop = { ...(bindings.desktop && typeof bindings.desktop === 'object' ? bindings.desktop : {}), bindings: { raw: true } };
+  const bindingsSheet = renderSheet(bindings);
+  // compactBindings rejects non-strings; textField then routes the object through generic.
+  assert.match(bindingsSheet, /Key bindings\.raw/);
+  assert.doesNotMatch(bindingsSheet, /\[object Object\]/);
+});
+
+test('valid docker and block-device scalars keep their prior rendering', () => {
+  const data = clone();
+  data.docker = {
+    ...(data.docker && typeof data.docker === 'object' ? data.docker : {}),
+    transport: 'local-unix-socket-only',
+    socket_kind: 'unix',
+    daemon_identity_verified: true,
+  };
+  data.storage = {
+    lsblk_json: {
+      blockdevices: [{ name: 'sda', size: '100G', type: 'disk', model: 'X', tran: 'sata', rota: false }],
+    },
+  };
+  const sheet = renderSheet(data);
+  assert.match(sheet, /^- Transport: `local-unix-socket-only` · local Unix socket only; remote contexts omitted$/m);
+  assert.match(sheet, /^- Socket kind: `unix`$/m);
+  assert.match(sheet, /^- Daemon identity verified: `yes`$/m);
+  assert.match(sheet, /^sda  100G  disk  X  sata  rota=false$/m);
+});
+
 test('the fixture facts and the section order survive', () => {
   const out = renderSheet(clone());
   for (const fact of ['Example Eight-Core Processor', '8192 MiB', '6.12.0-example', '40G', '450G', '9%', 'example-sync.service', 'bash 5.2.37-1']) {

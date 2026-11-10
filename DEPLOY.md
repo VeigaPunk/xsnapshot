@@ -9,7 +9,7 @@
 
 Production target: **xsnapshot.app** (Joao owns the domain). Stack: Cloudflare
 Pages (static `public/` + `functions/`) + one R2 bucket bound as `SNAPSHOTS`.
-No secrets are required and none belong in the repo.
+Optional accounts require `SESSION_SECRET` and provider secrets. No secrets belong in the repo; anonymous publishing needs none.
 
 State as of 2026-11-10:
 
@@ -141,6 +141,116 @@ If the POST returns `binding_missing`, the R2 binding did not apply — check
 `SNAPSHOTS → xsnapshot-snapshots` is present (dashboard is the fallback place
 to add it; wrangler.toml should have done it).
 
+## Accounts (gated — do not ship until configured and verified)
+
+> **Owner checklist only: nothing in this section has been performed.** The
+> landing page promises accounts and the readable sheet, so this release must
+> not go out before at least one provider works and the post-deploy checks
+> below pass. Configure preview and production provider settings separately
+> where appropriate. Never commit values or `.dev.vars`.
+
+With no usable `SESSION_SECRET` and no complete provider credentials, publishing
+remains anonymous. A provider is enabled only when `SESSION_SECRET` is at least
+32 characters and its required client settings are complete.
+
+### Prepare providers and secrets
+
+1. In each provider's console, create only the OAuth clients you will enable.
+   Register these production redirect URIs:
+
+   - Google: `https://xsnapshot.app/auth/google/callback`
+   - GitHub: `https://xsnapshot.app/auth/github/callback`
+   - X: `https://xsnapshot.app/auth/x/callback`
+
+   When a preview should sign in, additionally register the same paths on its
+   origin: `https://<preview-host>/auth/<provider>/callback`. The runtime uses
+   the request origin, not a fixed production callback for previews.
+
+2. Generate a random `SESSION_SECRET` of at least 32 characters. Set it and each
+   enabled provider's variables on the project with Wrangler. Wrangler prompts
+   for the secret value; do not put it in the shell command or this repository.
+
+   ```bash
+   npx wrangler pages secret put SESSION_SECRET --project-name xsnapshot
+
+   npx wrangler pages secret put GOOGLE_CLIENT_ID --project-name xsnapshot
+   npx wrangler pages secret put GOOGLE_CLIENT_SECRET --project-name xsnapshot
+   npx wrangler pages secret put GITHUB_CLIENT_ID --project-name xsnapshot
+   npx wrangler pages secret put GITHUB_CLIENT_SECRET --project-name xsnapshot
+   npx wrangler pages secret put X_CLIENT_ID --project-name xsnapshot
+   npx wrangler pages secret put X_CLIENT_SECRET --project-name xsnapshot
+   ```
+
+   These are examples for enabling all three established providers. Set only
+   complete pairs; a provider lacking either variable stays unavailable.
+
+3. Kimi is the generic OAuth 2.0 provider. Its real endpoints are not known
+   yet: leave it unset until they are known. Then set **all five** of
+   `KIMI_CLIENT_ID`, `KIMI_CLIENT_SECRET`, `KIMI_AUTHORIZE_URL`,
+   `KIMI_TOKEN_URL` and `KIMI_USERINFO_URL` with the same Wrangler command.
+   `KIMI_SCOPE`, `KIMI_SUBJECT_FIELD` (default `sub`) and `KIMI_LABEL_FIELD`
+   (default `name`) are optional. Production endpoint URLs must be HTTPS;
+   the loopback HTTP exception is only for local tests.
+
+4. Apply the settings to each Pages environment you will use. Confirm that the
+   corresponding OAuth client's callback is also registered before previewing.
+
+### Retention and R2 lifecycle (owner decision)
+
+The Function already gives new anonymous objects a 30-day `expires_at` and owned
+objects a 180-day `expires_at`. An expired object answers 404 on a later read
+and its deletion is best-effort. A user list can have 10 entries; publishing an
+eleventh rotates the oldest by publication date.
+
+R2 lifecycle expiry is optional, and can supplement that lazy cleanup for
+objects nobody requests again. If the owner chooses it, set lifecycle rules to
+expire the `snapshots/` prefix after 30 days and the `owned/` prefix after 180
+days. **The `snapshots/` rule also removes snapshots published before this
+release**, which have no `expires_at` and otherwise never expire. Do not enable
+it without Joao choosing that consequence. No bucket rule has been added here
+and no Cloudflare setting has been changed.
+
+### Production plan risk: publish a real-size capture
+
+Measured on the development workstation, the publish check takes about
+**37 ms of CPU** for a real-size capture (about **500 KB of JSON**). Workers Free
+allows 10 ms CPU per request and answers error 1102 beyond it; Workers Paid
+allows 30 s. Publishing a real-size capture to production has never been
+tested, and the account's plan was not determined. The owner's post-deploy
+check **must include publishing a real-size snapshot** (not just the small
+synthetic fixture). Do not treat the release as verified on production until
+that check passes.
+
+### Preview and production checks
+
+Run the existing anonymous preview and production checks as well. For Accounts,
+complete these against the target environment after configuring at least one
+provider and deploying the matching code:
+
+- Request `GET /api/me` with no session: `200`, `signed_in: false`, and the
+  enabled provider ids.
+- Complete a **real sign-in for each enabled provider** in a browser, landing
+  back on `/account`. The generic Kimi provider is part of this check only
+  after its five variables are known.
+- Publish one real-size snapshot while signed in; confirm the response has
+  `owner: true`, an expiry, and that `GET /api/me` lists its id with capture
+  date and host. When the list is full, also check that the intended oldest
+  entry is rotated out.
+- Delete that snapshot from the account UI or with its delete token and
+  confirm its link is no longer available.
+- Sign out from the account UI (`POST /auth/logout`, 204), then check
+  `/api/me` is signed out.
+- Fetch the shared link with curl as a non-HTML client before deletion, e.g.
+  `curl -H 'Accept: text/markdown' "$PREVIEW/s/<id>"` on the preview, or
+  `curl -H 'Accept: text/markdown' https://xsnapshot.app/s/<id>` in production.
+  It should be the full `text/markdown; charset=utf-8` sheet, not HTML. Keep a
+  separate short-lived test object for this request if the first was deleted.
+
+This release gate is not satisfied by simulated providers or local tests
+alone. Record actual results and limits in `VERIFICATION.md` after running
+the checklist. Do not loosen the publish gate or security policy to work
+around a provider or plan limit.
+
 ## 6. Production deploy
 
 From the repo root, on `main`:
@@ -221,11 +331,17 @@ owner decision above rather than changing the zone setting.
   out the previous good commit and `npm run deploy` again.
 - **Functions/config:** same rollback — each deployment carries its own
   Functions bundle and wrangler config hash.
-- **R2 objects:** published snapshots are independent objects; deleting one
-  requires its delete token (`DELETE /api/snapshots/:id`). There is no bulk
-  delete surface. Bucket-level rollback is not a thing — objects are only
-  removed deliberately. Retention is unchanged: objects stay until deleted with
-  the token.
+- **R2 objects:** anonymous and owned snapshots live at different keys and
+  have 30-day and 180-day expiry respectively. A matching delete token still
+  works for either; an owner session can remove its own object via the same
+  origin. An eleventh owned publication rotates the oldest list entry, expiry
+  cleaning is best-effort, and a signed-in account delete removes listed
+  matching owned objects. There is no anonymous bulk delete or list endpoint.
+  Historic objects without expiry remain until explicitly deleted; the
+  optional lifecycle rule described above would change that only if the owner
+  chooses it. Rolling back code or deleting a user record is not a bucket
+  rollback: it does not restore already removed objects or delete unlisted
+  ones. Treat cleanup and deliberate deletion as irreversible.
 - **Domain:** removing the custom domain in the dashboard stops serving it;
   DNS records Pages created can be deleted in the zone's DNS page. Both are
   Joao-only actions.

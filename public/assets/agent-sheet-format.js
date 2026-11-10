@@ -26,12 +26,18 @@ export function inline(value) {
   return `${ticks}${pad}${text}${pad}${ticks}`;
 }
 
+/** Single scan: no quadratic backtracking on a newline run followed by text. */
+function trimEndNewlines(text) {
+  let end = text.length - 1;
+  while (end >= 0 && text.charCodeAt(end) === 10) end -= 1;
+  return end + 1 === text.length ? text : text.slice(0, end + 1);
+}
+
 /** Multi-line value as a fenced block starting at column 0. */
 export function fence(text, info = "text") {
-  const body = String(text)
+  const body = trimEndNewlines(String(text)
     .replace(/\r\n?/g, "\n")
-    .replace(CONTROL_KEEP_NEWLINE, "")
-    .replace(/\n+$/, "");
+    .replace(CONTROL_KEEP_NEWLINE, ""));
   const ticks = "`".repeat(Math.max(3, longestRun(body, "`") + 1));
   return `${ticks}${info}\n${body}\n${ticks}`;
 }
@@ -78,8 +84,16 @@ export function textField(out, label, value) {
   }
   generic(label, value, out);
 }
+
+/** Bound copying adversarial ancestor names into every descendant's display path. */
+const MAX_GENERIC_PATH = 512;
+function boundedPath(label) {
+  return label.length <= MAX_GENERIC_PATH ? label : `${label.slice(0, MAX_GENERIC_PATH)}… [path omitted; see JSON]`;
+}
+
 /** Generic renderer: prints any value under a raw path string. */
 export function generic(label, value, out) {
+  label = boundedPath(label);
   const path = inline(label);
   if (typeof value === "string" && value.includes("\n")) {
     block(out, [`${path} (${value.split("\n").length} lines):`, fence(value)]);

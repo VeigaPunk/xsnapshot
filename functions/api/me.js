@@ -38,16 +38,24 @@ export async function onRequestDelete(context) {
 
   try {
     const current = await readUserRecord(context.env.SNAPSHOTS, session.userKey);
-    const entries = current?.record.snapshots || [];
+    if (!current) return json({ deleted: true, snapshots: 0 }, 200, clearedHeaders(context.request));
+    const entries = current.record.snapshots || [];
     for (const entry of entries) {
       const found = await findSnapshot(context.env.SNAPSHOTS, entry.id, { head: true });
       if (found?.owned && found.object.customMetadata?.owner === session.userKey) await removeSnapshot(context.env.SNAPSHOTS, entry.id);
     }
-    await deleteUserRecord(context.env.SNAPSHOTS, session.userKey);
+    // R2 has no conditional delete. Clear the list against this read's ETag,
+    // then remove the key. A concurrent publication before the conditional put
+    // fails, preserving its object and list and the user's session. A later
+    // publication in the narrow remaining window is an accepted race limit.
+    let cleared = false;
+    for (let attempt = 0; attempt < 3 && !cleared; attempt += 1) {
+      cleared = await deleteUserRecord(context.env.SNAPSHOTS, session.userKey, { etag: current.etag });
+    }
+    if (!cleared) return failed();
     return json({ deleted: true, snapshots: entries.length }, 200, clearedHeaders(context.request));
   } catch { return failed(); }
 }
-
 function clearedHeaders(request) {
   const clear = sessionClearCookie(request);
   return clear ? { "set-cookie": clear } : {};
