@@ -16,6 +16,15 @@ const files = new Map([
   ['/og-touch-icon.svg', fileURLToPath(new URL('./og-touch-icon.svg', import.meta.url))],
   ['/og-card.css', fileURLToPath(new URL('./og-card.css', import.meta.url))],
 ]);
+const fixture = JSON.parse(await readFile(fileURLToPath(new URL('../public/fixtures/sample-snapshot.json', import.meta.url)), 'utf8'));
+const sample = {
+  hostname: fixture.host?.hostname,
+  date: fixture.snapshot_id,
+  packages: fixture.packages?.all_count,
+  configs: fixture.config_index?.length,
+  redactions: fixture.privacy?.redactions_applied,
+};
+if (Object.values(sample).some(value => typeof value !== 'string' && !Number.isSafeInteger(value))) throw Error('The social-card fixture lacks its host, date or counts.');
 const server = createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
@@ -33,6 +42,13 @@ try {
   const failures = [];
   page.on('response', response => { if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`); });
   await page.goto(`${origin}/og-card.html`, { waitUntil: 'networkidle' });
+  await page.evaluate(sample => {
+    document.querySelector('[data-host-name]').textContent = sample.hostname;
+    document.querySelector('[data-sample-date]').textContent = sample.date;
+    document.querySelector('[data-package-count]').textContent = String(sample.packages);
+    document.querySelector('[data-config-count]').textContent = String(sample.configs);
+    document.querySelector('[data-redaction-count]').textContent = String(sample.redactions);
+  }, sample);
   await page.evaluate(() => document.fonts.ready);
   const fonts = await page.evaluate(() => ({
     bold: document.fonts.check('700 40px "JetBrains Mono NL"'),

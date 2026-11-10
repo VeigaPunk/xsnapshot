@@ -11,6 +11,7 @@ const stage = document.querySelector("[data-stage]");
 const sample = document.querySelector("[data-sample]");
 const dropStatus = document.querySelector("[data-drop-status]");
 const copyStatus = document.querySelector("[data-copy-status]");
+const importProgress = document.querySelector("[data-import-progress]");
 let generation = 0;
 let publishing = false;
 let importing;
@@ -18,26 +19,36 @@ function beginImport() {
   importing?.abort();
   importing = new AbortController();
   if (dropStatus) dropStatus.textContent = "";
+  stage?.replaceChildren();
   return { turn: ++generation, signal: importing.signal };
+}
+function progress(turn, message) {
+  if (turn !== generation) return;
+  importProgress.textContent = message;
+}
+function rejection(turn, message) {
+  if (turn !== generation) return;
+  importProgress.textContent = "";
+  stage.replaceChildren(banner(message, "alert"));
 }
 
 for (const button of document.querySelectorAll("[data-copy]")) {
   button.addEventListener("click", () => copyText(button.dataset.copy || "", button));
 }
-if (drop && input && stage) {
+if (drop && input && stage && importProgress) {
   drop.addEventListener("dragover", event => { event.preventDefault(); drop.classList.add("hot"); });
   drop.addEventListener("dragleave", () => drop.classList.remove("hot"));
   drop.addEventListener("drop", async event => {
     event.preventDefault(); drop.classList.remove("hot");
     if (publishing) return;
     const { turn, signal } = beginImport();
-    stage.replaceChildren(banner("Reading your selection locally…", "status"));
+    progress(turn, "Reading your selection locally…");
     try {
       const items = [...(event.dataTransfer?.items || [])];
       const entries = items.map(item => item.webkitGetAsEntry?.()).filter(Boolean);
       const files = entries.length ? await droppedFiles(entries, { signal }) : [...event.dataTransfer.files];
       await load(files, turn, signal);
-    } catch (error) { if (turn === generation) stage.replaceChildren(banner(error.message, "alert")); }
+    } catch (error) { rejection(turn, error.message); }
   });
   for (const picker of [input, folder].filter(Boolean)) {
     // Clear before opening the chooser so reselecting the same file still emits
@@ -53,22 +64,23 @@ if (drop && input && stage) {
   sample?.addEventListener("click", async () => {
     if (publishing) return;
     const { turn, signal } = beginImport();
-    stage.replaceChildren(banner("Loading the synthetic example…", "status"));
+    progress(turn, "Loading the synthetic example…");
     try {
       const response = await fetch("/fixtures/sample-snapshot.json", { signal });
       if (!response.ok) throw new Error("The sample fixture could not be loaded.");
       const text = await response.text();
       const file = new File([text], "sample-snapshot.json", { type: "application/json" });
       await load([file], turn, signal, { sample: true });
-    } catch (error) { if (turn === generation) stage.replaceChildren(banner(error.message, "alert")); }
+    } catch (error) { rejection(turn, error.message); }
   });
 }
 async function load(files, turn, signal, { sample: isSample = false } = {}) {
   if (turn !== generation) return;
-  stage.replaceChildren(banner("Verifying locally. Your files are not being uploaded…", "status"));
+  progress(turn, "Verifying locally. Your files are not being uploaded…");
   try {
     const imported = await importSnapshot(files, { signal });
     if (turn !== generation) return;
+    importProgress.textContent = "";
     stage.replaceChildren();
     const render = el("div", { class: "render" });
     stage.append(render);
@@ -77,7 +89,7 @@ async function load(files, turn, signal, { sample: isSample = false } = {}) {
     const scan = render.querySelector("#scan");
     if (scan) scan.after(panel); else render.prepend(panel);
     announceLoaded(imported, isSample, render);
-  } catch (error) { if (turn === generation) stage.replaceChildren(banner(error.message || "The selection could not be read.", "alert")); }
+  } catch (error) { rejection(turn, error.message || "The selection could not be read."); }
 }
 /** Successful loads only: a polite status in the drop zone, then focus on the rendered record. */
 function announceLoaded(imported, isSample, render) {
