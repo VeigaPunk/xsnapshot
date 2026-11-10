@@ -105,8 +105,8 @@ the sample and `Account`, rather than the old `Uses` link.
 
 ## Polish round two (2026-11-10)
 
-Interface changes on `ship/polish-2` (base `77e5872`, tested head `fd45c79`),
-not merged and not deployed. All specified in DESIGN.md and implemented in the
+Interface changes from `ship/polish-2` (base `77e5872`, tested head `fd45c79`),
+merged as PR #32 and deployed on 2026-11-10. All specified in DESIGN.md and implemented in the
 files it names. No new page, framework or runtime dependency.
 
 - Internal links use the clean form (`/view?demo=1`, `/view`, `/recover`,

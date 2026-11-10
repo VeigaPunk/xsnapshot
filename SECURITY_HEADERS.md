@@ -38,14 +38,16 @@ must-revalidate`, while `/assets/fonts/*` keeps `public, max-age=31536000,
 immutable`. Each rule detaches the inherited value first (`! Cache-Control`) so
 exactly one value is sent.
 
-Observed on production on 2026-11-10: the custom domain serves `/assets/*.css`,
-`/assets/*.js` and `/og.png` with `Cache-Control: public, max-age=14400,
-must-revalidate`, while HTML is `max-age=0` and the same files on `*.pages.dev`
-are `max-age=0`. The four hours come from the zone's Browser Cache TTL, so after
-a deploy a returning visitor can run new HTML with old CSS and old ES modules
-for up to four hours. The setting that would make the edge honour `_headers` is
-Caching, Configuration, Browser Cache TTL, "Respect Existing Headers". It is the
-owner's decision and has not been changed.
+Observed on production on 2026-11-10, before the zone setting changed: the
+custom domain served `/assets/*.css`, `/assets/*.js` and `/og.png` with
+`Cache-Control: public, max-age=14400, must-revalidate`, while HTML is
+`max-age=0` and the same files on `*.pages.dev` are `max-age=0`. The four hours
+came from the zone's Browser Cache TTL, so after a deploy a returning visitor
+could run new HTML with old CSS and old ES modules for up to four hours. The
+setting that makes the edge honour `_headers` is Caching, Configuration,
+Browser Cache TTL, "Respect Existing Headers"; it was set to that value on
+2026-11-10, and the custom domain now serves `/assets/*.css` and `/assets/*.js`
+with `max-age=0, must-revalidate`, the same as `*.pages.dev`.
 
 ## Verification and limits
 

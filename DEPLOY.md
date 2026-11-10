@@ -3,8 +3,9 @@
 > **GATE: do not run any step in this file, merge a PR, or touch DNS /
 > Cloudflare zone settings until Joao explicitly approves.** This is a standing
 > rule for every deploy. The 2026-11-09 release was approved by Joao on
-> 2026-11-09 (merge once CI is green, then deploy to production), and the
-> 2026-11-10 polish release (PR #30) on 2026-11-10. This document
+> 2026-11-09 (merge once CI is green, then deploy to production), the
+> 2026-11-10 polish release (PR #30) on 2026-11-10, and the 2026-11-10 accounts
+> release (PRs #32 and #33) on 2026-11-10. This document
 > exists so the go-live is a copy-paste checklist, not an improvisation.
 
 Production target: **xsnapshot.app** (Joao owns the domain). Stack: Cloudflare
@@ -21,22 +22,25 @@ State as of 2026-11-10:
 - Until the 2026-11-09 release the project served an older static page for a
   different product (deployment `87d732f3`, no Functions, no bindings). That
   deployment is the rollback target for the first release.
-- Since 2026-11-10 production serves deployment `5d6ab984` (`main` at
-  `a9afb0c`). Its rollback target is `6ab943b2` (`2ca8c8d`), the 2026-11-09
-  release.
+- Since 2026-11-10 production serves deployment `08d76d61` (`main` at
+  `32f0d4b`, PRs #32 and #33). Its rollback target is `5d6ab984` (`a9afb0c`),
+  the 2026-11-10 polish release; before that, `6ab943b2` (`2ca8c8d`) was the
+  rollback target for the 2026-11-09 release.
 - R2 bucket `xsnapshot-snapshots` was created on 2026-11-09.
 - Wrangler is authenticated on the owner's workstation; no credentials are in
   the repo.
-- **Owner decision, open:** the zone's Browser Cache TTL is four hours, so the
-  custom domain serves `/assets/*.css`, `/assets/*.js` and `/og.png` with
-  `Cache-Control: public, max-age=14400, must-revalidate` even though
-  `public/_headers` asks for `max-age=0, must-revalidate` (observed on
-  production 2026-11-10; HTML is `max-age=0` and the same files on
-  `*.pages.dev` are `max-age=0`). After a deploy a returning visitor can run
-  new HTML with old CSS and old ES modules for up to four hours. The setting
-  that makes the edge honour `_headers` is **Caching → Configuration → Browser
-  Cache TTL → "Respect Existing Headers"**. It has not been changed; it is
-  Joao's decision.
+- **Owner decision, resolved 2026-11-10:** until then the zone's Browser Cache
+  TTL was four hours, so the custom domain served `/assets/*.css`,
+  `/assets/*.js` and `/og.png` with `Cache-Control: public, max-age=14400,
+  must-revalidate` even though `public/_headers` asks for `max-age=0,
+  must-revalidate` (observed on production 2026-11-10; HTML is `max-age=0` and
+  the same files on `*.pages.dev` are `max-age=0`). After a deploy a returning
+  visitor could run new HTML with old CSS and old ES modules for up to four
+  hours. The setting that makes the edge honour `_headers` is **Caching →
+  Configuration → Browser Cache TTL → "Respect Existing Headers"**; it was set
+  to that value on 2026-11-10, and the custom domain now serves `/assets/*.css`
+  and `/assets/*.js` with `Cache-Control: public, max-age=0, must-revalidate`,
+  the same as `*.pages.dev`.
 - Cloudflare Web Analytics for the hostname `xsnapshot.app` was set to
   "Disable" in the dashboard on 2026-11-10 with Joao's approval. A browser load
   of `/`, `/view?demo=1`, `/recover` and `/nope` afterwards showed no beacon
@@ -141,13 +145,13 @@ If the POST returns `binding_missing`, the R2 binding did not apply — check
 `SNAPSHOTS → xsnapshot-snapshots` is present (dashboard is the fallback place
 to add it; wrangler.toml should have done it).
 
-## Accounts (gated — do not ship until configured and verified)
+## Accounts (GitHub configured on production 2026-11-10; checklist for Google, X, Kimi and new environments)
 
-> **Owner checklist only: nothing in this section has been performed.** The
-> landing page promises accounts and the readable sheet, so this release must
-> not go out before at least one provider works and the post-deploy checks
-> below pass. Configure preview and production provider settings separately
-> where appropriate. Never commit values or `.dev.vars`.
+> **GitHub is configured on production as of 2026-11-10** (see
+> `VERIFICATION.md`, `## Production release record`). The checklist below
+> remains the procedure for adding Google, X or Kimi and for a new environment.
+> Configure preview and production provider settings separately where
+> appropriate. Never commit values or `.dev.vars`.
 
 With no usable `SESSION_SECRET` and no complete provider credentials, publishing
 remains anonymous. A provider is enabled only when `SESSION_SECRET` is at least
@@ -208,7 +212,7 @@ expire the `snapshots/` prefix after 30 days and the `owned/` prefix after 180
 days. **The `snapshots/` rule also removes snapshots published before this
 release**, which have no `expires_at` and otherwise never expire. Do not enable
 it without Joao choosing that consequence. No bucket rule has been added here
-and no Cloudflare setting has been changed.
+and no Cloudflare setting has been changed for it.
 
 ### Production check: publish a real-size capture
 
@@ -317,10 +321,11 @@ curl -sI https://xsnapshot.app/assets/base.css | grep -i cache-control
 curl -sI https://xsnapshot.pages.dev/assets/base.css | grep -i cache-control
 ```
 
-`*.pages.dev` should answer `public, max-age=0, must-revalidate` (the
-`_headers` value). If the custom domain answers `max-age=14400`, the zone's
-Browser Cache TTL is overriding the header; record the two values and raise the
-owner decision above rather than changing the zone setting.
+Both hosts should answer `public, max-age=0, must-revalidate` (the `_headers`
+value); they did on 2026-11-10 after the zone's Browser Cache TTL was set to
+"Respect Existing Headers". If the custom domain answers `max-age=14400`, the
+zone setting was changed back; record the two values and raise it with Joao
+rather than changing the zone setting.
 
 ## 8. Rollback
 
