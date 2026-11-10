@@ -23,7 +23,7 @@ test('local GGUF inspection, replacement and report stay local at every viewport
  await input.setInputFiles({name:'broken.gguf',mimeType:'application/octet-stream',buffer:Buffer.alloc(24)});
  await expect(panel.locator('.status')).toContainText('not a GGUF');await expect(panel.locator('.gguf-result')).toBeEmpty();await expect(download).toBeDisabled();await expect(input).toHaveAttribute('aria-invalid','true');
  await input.setInputFiles({name:'retry.gguf',mimeType:'application/octet-stream',buffer:makeGGUF()});await expect(download).toBeEnabled();await expect(input).not.toHaveAttribute('aria-invalid','true');
- await clear.click();await expect(input).toBeFocused();await expect(panel.locator('.gguf-result')).toBeEmpty();await expect(clear).toBeDisabled();
+ await clear.click();await expect(input).toBeFocused();await expect(panel.locator('.gguf-result .tool-note')).toHaveCount(1);await expect(clear).toBeDisabled();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  expect(errors).toEqual([]);expect(outside).toEqual([]);expect(writes).toEqual([]);
 });

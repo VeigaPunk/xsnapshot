@@ -63,3 +63,24 @@ test('keyboard focus, named controls, contrast and high-contrast states remain u
  await noOverflow(page);await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.screenshot({path:testInfo.outputPath('high-contrast.png'),fullPage:true});
  expect(errors).toEqual([]);
 });
+
+test('paper media omits interactive chrome and exposes the unfolded complete record',async({page})=>{
+ const sample=JSON.parse(await readFile('public/fixtures/sample-snapshot.json','utf8'));
+ sample.storage.df+='\nsynthetic-long-fold-threshold '+('line '.repeat(30));
+ await page.route('**/fixtures/sample-snapshot.json',route=>route.fulfill({json:sample}));
+ await page.goto('/view?demo=1');
+ await page.locator('#summary .record').waitFor();
+ const before=await page.evaluate(()=>({closed:document.querySelectorAll('.fold:not([open])').length,counts:[...document.querySelectorAll('.inventory-count')].map(node=>node.textContent)}));
+ expect(before.closed).toBeGreaterThan(0);
+ await page.emulateMedia({media:'print'});
+ await page.evaluate(()=>dispatchEvent(new Event('beforeprint')));
+ expect(before.closed).toBeGreaterThan(0);
+ expect(await page.evaluate(()=>['.topbar','.sidenav','.workbench','.section-jump','.publish','.delete','.inventory-pages'].every(selector=>[...document.querySelectorAll(selector)].every(node=>node.getClientRects().length===0)))).toBe(true);
+ expect(await page.locator('body').evaluate(node=>getComputedStyle(node).backgroundColor)).toBe('rgb(255, 255, 255)');
+ expect(await page.locator('.fold:not([open])').count()).toBe(0);
+ expect(await page.locator('.inventory-row').count()).toBe(11);
+ await page.emulateMedia({media:'screen'});
+ await page.evaluate(()=>dispatchEvent(new Event('afterprint')));
+ expect(await page.locator('.fold:not([open])').count()).toBe(before.closed);
+ expect(await page.locator('.inventory-count').allTextContents()).toEqual(before.counts);
+});

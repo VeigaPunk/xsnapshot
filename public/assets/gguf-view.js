@@ -5,7 +5,7 @@ export function createGGUFInspector(key) {
  const clear=el('button',{type:'button',class:'ghost',disabled:true},['Clear model file']);
  const download=el('button',{type:'button',class:'ghost',disabled:true},['Download model inspection']);
  const status=el('p',{id:key+'-gguf-status',class:'status',role:'status','aria-live':'polite'});
- const result=el('div',{class:'gguf-result'});
+ const result=el('div',{class:'gguf-result'},[el('p',{class:'tool-note'},['Choose a GGUF file to show its declared metadata here.'])]);
  const section=el('section',{class:'gguf-inspector','aria-labelledby':key+'-gguf-title'},[
   el('h4',{id:key+'-gguf-title'},['Inspect a model you already have']),
   el('p',{id:key+'-gguf-help'},['Choose a local GGUF to read its declared architecture and training context. At most 16 MiB is read in this browser tab, even for a large model. Nothing is uploaded or run.']),
@@ -15,10 +15,10 @@ export function createGGUFInspector(key) {
   el('p',{},[el('a',{href:GGUF_SPEC,target:'_blank',rel:'noopener noreferrer'},['GGUF format specification'])]),
  ]);
  let generation=0,report=null;
- function reset(){report=null;download.disabled=true;result.replaceChildren();status.classList.remove('field-error');}
+ function reset(empty=false){report=null;download.disabled=true;result.replaceChildren();if(empty)result.append(el('p',{class:'tool-note'},['Choose a GGUF file to show its declared metadata here.']));status.classList.remove('field-error');}
  input.addEventListener('change',async()=>{
   const current=++generation;reset();input.removeAttribute('aria-invalid');const file=input.files?.[0];
-  clear.disabled=!file;if(!file){status.textContent='No model file selected.';return;}
+  clear.disabled=!file;if(!file){reset();status.textContent='No model file selected.';return;}
   status.textContent='Reading bounded model metadata locally…';
   try{
    const parsed=await readGGUFFile(file);if(current!==generation)return;
@@ -44,7 +44,7 @@ export function createGGUFInspector(key) {
    ]));
   }catch(error){if(current!==generation)return;status.classList.add('field-error');status.textContent=error instanceof Error?error.message:'The model metadata could not be read.';input.setAttribute('aria-invalid','true');}
  });
- clear.addEventListener('click',()=>{generation++;reset();input.value='';input.removeAttribute('aria-invalid');clear.disabled=true;status.textContent='Model metadata cleared from this tab.';input.focus();});
+ clear.addEventListener('click',()=>{generation++;reset(true);input.value='';input.removeAttribute('aria-invalid');clear.disabled=true;status.textContent='Model metadata cleared from this tab.';input.focus();});
  download.addEventListener('click',()=>{
   if(!report)return;
   let url;

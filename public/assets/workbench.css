@@ -160,8 +160,6 @@
 .benchmark-result:not(:empty),
 .benchmark-comparison,
 .comparison-summary:not(:empty),
-.gguf-result:not(:empty),
-.model-benchmark-result:not(:empty),
 .game-reference:not(:empty) {
   margin: 20px 0;
   padding: 20px 24px;
@@ -201,8 +199,8 @@
 }
 .calculation-result::before,
 .benchmark-result:not(:empty)::before,
-.gguf-result:not(:empty)::before,
-.model-benchmark-result:not(:empty)::before {
+.gguf-result:has(> :not(.tool-note))::before,
+.model-benchmark-result:has(> :not(.tool-note))::before {
   content: "Readout";
   content: "Readout" / "";
   display: block;

@@ -16,6 +16,6 @@ test('measured model speed distinguishes workloads and never uploads benchmark f
  await phase.selectOption('combined');await expect(result).toContainText('not a standalone generation speed');
  await input.setInputFiles({name:'broken.json',mimeType:'application/json',buffer:Buffer.from('[{"n_gen":100,"n_gen":200}]')});await expect(input).toHaveAttribute('aria-invalid','true');await expect(result).toBeEmpty();await expect(download).toBeDisabled();
  await input.setInputFiles({name:'single-phase.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([data[0]]))});await expect(download).toBeEnabled();await phase.selectOption('generation');await expect(run).toBeDisabled();await expect(result).toContainText('No recorded tests');await phase.selectOption('all');await expect(run).toBeEnabled();
- await clear.click();await expect(input).toBeFocused();await expect(result).toBeEmpty();await expect(clear).toBeDisabled();
+ await clear.click();await expect(input).toBeFocused();await expect(result.locator('.tool-note')).toHaveCount(1);await expect(clear).toBeDisabled();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(errors).toEqual([]);expect(outside).toEqual([]);expect(writes).toEqual([]);
 });
