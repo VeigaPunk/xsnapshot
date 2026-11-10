@@ -8,6 +8,7 @@ import { findSnapshot, putSnapshot, removeSnapshot, RETENTION_DAYS, HISTORY_LIMI
 import { onRequestPost } from '../functions/api/snapshots.js';
 import { onRequestGet as getSnapshot, onRequestHead as headSnapshot } from '../functions/api/snapshots/[id].js';
 import { onRequestGet as getPage, onRequestHead as headPage, onRequestDelete as deletePage } from '../functions/s/[id].js';
+import { memoryBucket } from '../test-support/memory-r2.mjs';
 
 const raw = readFileSync(new URL('../public/fixtures/sample-snapshot.json', import.meta.url), 'utf8');
 const data = JSON.parse(raw);
@@ -18,25 +19,6 @@ const context = (env, method = 'GET', extraHeaders = {}) => ({
   env, params: { id },
   request: new Request(`https://example.test/s/${id}`, { method, headers: { accept: 'text/html', ...extraHeaders } }),
 });
-const snapshotObject = entry => ({
-  customMetadata: entry.options.customMetadata,
-  async arrayBuffer() { return new TextEncoder().encode(entry.text).buffer; },
-  async text() { return entry.text; },
-});
-function memoryBucket() {
-  const objects = new Map();
-  return {
-    objects,
-    async get(key) { const entry = objects.get(key); return entry ? snapshotObject(entry) : null; },
-    async head(key) { const entry = objects.get(key); return entry ? snapshotObject(entry) : null; },
-    async put(key, text, options) {
-      if (options.onlyIf && objects.has(key)) return null;
-      objects.set(key, { text, options });
-      return { key };
-    },
-    async delete(key) { objects.delete(key); },
-  };
-}
 async function seedOwned(bucket, options = {}) {
   await putSnapshot(bucket, id, raw, data, token, { owner, now: new Date('2027-01-01T00:00:00.000Z'), ...options });
 }
