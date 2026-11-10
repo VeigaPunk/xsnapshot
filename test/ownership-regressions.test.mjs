@@ -83,8 +83,8 @@ test('new and repaired user records inherit provider and creation time from the 
   const entry={id:'1'.padStart(32,'0'),published_at:now.toISOString(),expires_at:now.toISOString(),snapshot_id:'s',host:'h'};
   for(const repair of [false,true]){
     if(repair)await bucket.put(recordKey,'{bad');
-    await addUserSnapshot(bucket,identity,entry,{now:new Date(2027,1,1)});
+    await addUserSnapshot(bucket,identity,entry,{now:new Date('2027-02-01T03:00:00.000Z')});
     const stored=JSON.parse(bucket.objects.get(recordKey).text);
-    assert.equal(stored.provider,'kimi');assert.equal(stored.created_at,'2027-02-01T03:00:00.000Z',['UTC+3']);
+    assert.equal(stored.provider,'kimi');assert.equal(stored.created_at,'2027-02-01T03:00:00.000Z');
   }
 });
