@@ -505,31 +505,17 @@
   font-size: 13px;
   line-height: 20px;
 }
-.snapshot-access dl {
+.snapshot-access .snapshot-sheet {
   margin: 4px 0 16px;
-  border-top: 1px solid var(--line);
-  font-size: 13px;
-  line-height: 20px;
-}
-.snapshot-access dl > div {
-  display: grid;
-  grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr);
-  gap: 16px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-}
-.snapshot-access dt {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 20px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.snapshot-access dd {
-  margin: 0;
+  padding: 12px;
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  font-family: var(--font);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- responsive ---------- */
@@ -656,10 +642,6 @@
   .snapshot-access {
     padding-inline: 16px;
   }
-  .snapshot-access dl > div {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
-  }
 }
 @media (max-width: 600px) {
   .inventory-wrap {
@@ -771,6 +753,7 @@
   .scan,
   .delete,
   .snapshot-access,
+  .snapshot-access .snapshot-sheet,
   .record,
   .inventory-table .inventory-row {
     border-color: CanvasText;
@@ -918,7 +901,6 @@
   .hits li,
   .disk,
   .docker-section,
-  .snapshot-access dl > div,
   .inventory-row,
   .fold-brief {
     break-inside: avoid-page;
@@ -971,15 +953,13 @@
   .hits li,
   .disk-children,
   .docker-section,
-  .snapshot-access dl,
-  .snapshot-access dl > div,
+  .snapshot-access .snapshot-sheet,
   .inventory-caption,
   .inventory-table .inventory-num {
     border-color: #000;
   }
   .record,
   .inventory-cell-value,
-  .snapshot-access dd,
   pre,
   code,
   .specs dd,
