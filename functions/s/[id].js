@@ -1,7 +1,7 @@
-import { securityHeaders } from "../_lib/security.js";
+import { acceptsHtml, securityHeaders } from "../_lib/security.js";
 import { escapeForScriptJson, isSnapshotId } from "../../public/assets/schema.js";
 import { deleteSnapshot } from "../_lib/snapshot-delete.js";
-import { json, requireBucket, routeId, storageResponse } from "../_lib/http.js";
+import { json, methodNotAllowed, requireBucket, routeId, storageResponse } from "../_lib/http.js";
 import { objectKey } from "../_lib/store.js";
 import { shareSummary } from "../_lib/share-summary.js";
 
@@ -9,11 +9,11 @@ export async function onRequestGet(context) {
   const missing = requireBucket(context.env);
   if (missing) return missing;
   const id = routeId(context.params);
-  if (!isSnapshotId(id)) return text("Snapshot not found.", 404);
+  if (!isSnapshotId(id)) return notFound(context);
 
   return storageResponse(async () => {
     const object = await context.env.SNAPSHOTS.get(objectKey(id));
-    if (!object) return text("Snapshot not found.", 404);
+    if (!object) return notFound(context);
 
     const raw = await object.text();
     const shell = await loadShell(context);
@@ -36,11 +36,47 @@ export async function onRequestGet(context) {
         "link": `</api/snapshots/${id}>; rel="alternate"; type="application/json"`,
       }),
     });
-  });
+  }, {request: context.request});
 }
 
 export function onRequestDelete(context) {
   return deleteSnapshot(context, routeId(context.params));
+}
+
+export async function onRequestHead(context) {
+  const response = await onRequestGet(context);
+  return new Response(null, { status: response.status, headers: response.headers });
+}
+
+export function onRequest() {
+  return methodNotAllowed("GET, HEAD, DELETE");
+}
+
+async function notFound(context) {
+  if (acceptsHtml(context.request)) {
+    const assets = context.env && context.env.ASSETS;
+    if (assets && typeof assets.fetch === "function") {
+      try {
+        const url = new URL("/404.html", context.request.url);
+        const response = await assets.fetch(new Request(url, {
+          method: "GET",
+          headers: { accept: "text/html" },
+        }));
+        if (response.ok) {
+          return new Response(await response.text(), {
+            status: 404,
+            headers: securityHeaders({
+              "content-type": "text/html; charset=utf-8",
+              "cache-control": "private, no-store",
+            }),
+          });
+        }
+      } catch {
+        // Keep non-visual clients usable if the static document is unavailable.
+      }
+    }
+  }
+  return text("Snapshot not found.", 404);
 }
 
 async function loadShell(context) {

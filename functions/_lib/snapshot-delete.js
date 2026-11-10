@@ -7,11 +7,11 @@ export async function deleteSnapshot(context, id) {
   if (origin) return origin;
   const missing = requireBucket(context.env);
   if (missing) return missing;
-  if (!isSnapshotId(id)) return json({ error: "not_found" }, 404);
+  if (!isSnapshotId(id)) return json({ error: "not_found", message: "Snapshot not found." }, 404);
 
   return storageResponse(async () => {
     const object = await context.env.SNAPSHOTS.head(objectKey(id));
-    if (!object) return json({ error: "not_found" }, 404);
+    if (!object) return json({ error: "not_found", message: "Snapshot not found." }, 404);
 
     const token = readDeleteToken(context.request);
     const matches = await tokenMatches(metadataHash(object), token);

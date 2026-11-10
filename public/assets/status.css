@@ -1,0 +1,45 @@
+/* Designed, script-free request outcomes. Tokens, chrome and controls stay
+   in tokens.css and base.css; this file is the status-specific composition. */
+.status-page {
+  padding-block: 80px;
+}
+.status-page h1 {
+  max-width: 16ch;
+}
+.status-page .lede {
+  max-width: 46ch;
+  margin-top: 30px;
+  margin-bottom: 24px;
+}
+.status-facts {
+  max-width: 60ch;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 30px;
+}
+@media (max-width: 720px) {
+  .status-page {
+    padding-block: 56px;
+  }
+  .status-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+@media (max-width: 480px) {
+  .status-page {
+    padding-block: 44px;
+  }
+  .status-page h1 {
+    font-size: 36px;
+    word-spacing: -0.35em;
+  }
+}

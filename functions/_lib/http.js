@@ -1,4 +1,5 @@
-import { securityHeaders } from "./security.js";
+import { acceptsHtml, securityHeaders } from "./security.js";
+import { STORAGE_UNAVAILABLE_PAGE } from "./status-page.js";
 import {
   MAX_BYTES,
   containsPrivateKey,
@@ -16,6 +17,10 @@ export function json(body, status = 200, extra = {}) {
   });
   for (const [key, value] of Object.entries(extra)) headers.set(key, value);
   return new Response(JSON.stringify(body), { status, headers });
+}
+
+export function methodNotAllowed(allow, message = "This route does not support that request method.") {
+  return json({ error: "method_not_allowed", message }, 405, { allow });
 }
 
 export function requireBucket(env) {
@@ -128,7 +133,7 @@ export function requireMutationOrigin(request) {
 }
 
 /** Storage failures must not expose diagnostics or falsely confirm deletion. */
-export async function storageResponse(operation, {head = false, deleting = false} = {}) {
+export async function storageResponse(operation, {head = false, deleting = false, request} = {}) {
   try {
     return await operation();
   } catch {
@@ -136,6 +141,17 @@ export async function storageResponse(operation, {head = false, deleting = false
       ? "Could not confirm deletion. Keep your private recovery receipt and check the link again."
       : "Snapshot storage is temporarily unavailable. Please try again.";
     const response = json({error: "storage_unavailable", message}, 503, {"retry-after": "30"});
-    return head ? new Response(null, {status: response.status, headers: response.headers}) : response;
+    if (head) return new Response(null, {status: response.status, headers: response.headers});
+    if (request && acceptsHtml(request)) {
+      return new Response(STORAGE_UNAVAILABLE_PAGE, {
+        status: response.status,
+        headers: securityHeaders({
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "private, no-store",
+          "retry-after": response.headers.get("retry-after"),
+        }),
+      });
+    }
+    return response;
   }
 }
