@@ -25,7 +25,7 @@ export function mountRecovery(root) {
     reset(); const current = turn;
     status.textContent = 'Checking the receipt locally. Nothing is being sent.';
     try {
-      if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > MAX_RECOVERY_BYTES) throw Error('Choose a private recovery JSON file no larger than 8 KiB.');
+      if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > MAX_RECOVERY_BYTES) throw Error('Choose a private recovery receipt no larger than 8 KiB.');
       const text = await file.text(); if (current !== turn) return;
       const parsed = await parseRecovery(text, location.origin); if (current !== turn) return;
       receipt = parsed;

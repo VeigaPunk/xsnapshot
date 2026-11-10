@@ -471,13 +471,13 @@ function packagesBlock(packages) {
     .filter(([key]) => data[key] === null && data[`${key}_count`] === null).map(([, label]) => label);
   if (unavailable.length) hints.push(`${unavailable.join(", ")}: unavailable or not applicable, not confirmed empty.`);
   if (typeof data.all_count === "number" && Array.isArray(data.all) && data.all_count !== data.all.length) {
-    hints.push(`all_count is ${data.all_count} but all has ${data.all.length} entries.`);
+    hints.push(`The recorded count of all packages (${data.all_count}) does not match the ${data.all.length} entries listed.`);
   }
   if (typeof data.explicit_count === "number" && Array.isArray(data.explicit) && data.explicit_count !== data.explicit.length) {
-    hints.push(`explicit_count is ${data.explicit_count} but explicit has ${data.explicit.length} entries.`);
+    hints.push(`The recorded count of explicitly installed packages (${data.explicit_count}) does not match the ${data.explicit.length} entries listed.`);
   }
   if (typeof data.foreign_count === "number" && Array.isArray(data.foreign) && data.foreign_count !== data.foreign.length) {
-    hints.push(`foreign_count is ${data.foreign_count} but foreign has ${data.foreign.length} entries.`);
+    hints.push(`The recorded count of foreign packages (${data.foreign_count}) does not match the ${data.foreign.length} entries listed.`);
   }
   return el("div", {}, [
     specGrid([
@@ -605,7 +605,7 @@ function configsBlock(data) {
   });
   return el("div", {}, [
     el("p", { class: "muted" }, [
-      "snapshot.json indexes allow-listed config files. The file bodies stay in the local snapshot directory (applied/ and etc/) and are not part of this JSON.",
+      "snapshot.json indexes allow-listed config files. The file bodies stay in the local snapshot folder (applied/ and etc/) and are not part of this JSON.",
     ]),
     areaRows.length ? table(["Area", "Files", "Bytes"], areaRows, "Config footprint") : null,
     rows.length ? filterTable(
@@ -628,7 +628,7 @@ function artifactsBlock(artifacts) {
   });
   return el("div", {}, [
     el("p", { class: "muted" }, [
-      `${artifacts.length} artifact rows. Hashes refer to files in the local snapshot directory. data/snapshot.json itself is not in this list.`,
+      `${artifacts.length} artifact rows. Hashes refer to files in the local snapshot folder. data/snapshot.json itself is not in this list.`,
     ]),
     filterTable(["Path", "Bytes", "SHA-256"], rows, "Search artifact index", "Captured artifacts"),
   ]);
@@ -756,7 +756,7 @@ function deletePanel() {
     const saved = sessionStorage.getItem(`xsnapshot:delete:${id}`);
     if (saved) {
       input.value = saved;
-      status.textContent = "Token filled from this browser tab. The raw token is not stored on the server.";
+      status.textContent = "Token filled from this browser tab. The token itself is not stored on the server.";
     }
   } catch { /* sessionStorage can be unavailable. */ }
   const consent = el("input", { type: "checkbox", "data-delete-consent": "" });

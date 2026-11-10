@@ -10,7 +10,7 @@ export function createWorkbench({data,mode='local',id,goal=new URLSearchParams(l
  const key=`workbench-${++sequence}`,profile=hardwareProfile(data);
  const card=node('section',{class:'workbench','aria-labelledby':`${key}-title`},[
   node('p',{class:'eyebrow'},['THE SNAPSHOT WORKBENCH']),node('h2',{id:`${key}-title`},['Understand what this setup can do.']),
-  node('p',{},[mode==='sample'?'Synthetic example. Explore the tools without sharing personal files.':'Built-in tools run in your browser. Calculations and benchmark files stay in this tab.']),
+  node('p',{},[mode==='sample'?'Synthetic sample. Explore the tools without sharing personal files.':'Built-in tools run in your browser. Calculations and benchmark files stay in this tab.']),
  ]);
  const tabs=node('div',{class:'workbench-tabs',role:'tablist','aria-label':'Snapshot tools'}),body=node('div');
  const panels=new Map([
@@ -223,7 +223,7 @@ function troubleshoot(data,key) {
 }
 function rebuild(data,key) {
  const plan=rebuildPlan(data),area=node('textarea',{class:'rebuild-plan',id:`${key}-plan`,readonly:'',rows:'14',spellcheck:'false'});area.value=plan;
- const copy=node('button',{type:'button'},['Copy rebuild checklist']),download=node('button',{type:'button',class:'ghost'},['Download checklist']),status=node('p',{class:'status',role:'status'});
+ const copy=node('button',{type:'button'},['Copy rebuild checklist']),download=node('button',{type:'button',class:'ghost'},['Download rebuild checklist']),status=node('p',{class:'status',role:'status'});
  copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(plan);status.textContent='Checklist copied. Review it before making changes.';}catch{area.focus();area.select();status.textContent='Clipboard unavailable. Select and copy the checklist manually.';}});
  download.addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([plan],{type:'text/plain;charset=utf-8'}));const link=node('a',{href:url,download:'xsnapshot-rebuild-checklist.txt'});link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent='Checklist prepared for download.';});
  return node('div',{},[node('h3',{},['Build a plan from the actual inventory']),note('Your package list and config index are included below. File bodies, user data and secrets must come from a separately verified backup. Nothing here is an executable script.'),field('Rebuild checklist',area),node('div',{class:'workbench-actions'},[copy,download]),status]);

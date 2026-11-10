@@ -66,7 +66,7 @@ if (drop && input && stage && importProgress) {
   sample?.addEventListener("click", async () => {
     if (publishing) return;
     const { turn, signal } = beginImport();
-    progress(turn, "Loading the synthetic example…");
+    progress(turn, "Loading the synthetic sample…");
     try {
       const response = await fetch("/fixtures/sample-snapshot.json", { signal });
       if (!response.ok) throw new Error("The sample fixture could not be loaded.");
@@ -130,7 +130,7 @@ function publishPanel(imported, turn, isSample = false) {
     const details = el("details", { class: "report-review" }, [el("summary", {}, ["Read REPORT.md · local only"]), el("pre", {}, [report])]);
     panel.append(details);
   }
-  if (!gate.ok) panel.append(banner("Publishing is blocked by the exact-byte privacy or structure check. Correct the source capture and import again. There is no override."));
+  if (!gate.ok) panel.append(banner("Publishing is blocked because the snapshot JSON failed the privacy or structure check. Correct the source capture and import again. There is no override."));
   if (isSample) panel.append(banner("This is the synthetic sample: a JSON-only preview with no report or artifact files. Publishing is disabled for it. To publish, choose a complete snapshot folder of your own."));
   else for (const reason of reasons) panel.append(banner(reason));
   if (verified) panel.append(el("p", { class: "verified-note" }, ["Selected file hashes, seal coverage, config metadata and package counts verified locally. This is not a substitute for running the collector’s own validate command or reviewing the capture."]));
@@ -166,7 +166,7 @@ function publishPanel(imported, turn, isSample = false) {
         return;
       }
       if (response.status === 409 && body?.error === 'publication_conflict') {
-        status.textContent = 'Publication conflict. No existing snapshot was replaced. Keep this receipt and contact the site operator; do not reuse it for different bytes.';
+        status.textContent = 'Publication conflict. No existing snapshot was replaced. Keep this receipt and contact the site operator; do not reuse it for a different snapshot.';
         status.focus();
         return;
       }
@@ -257,7 +257,7 @@ function recoveryCard(receipt,saved) {
     el('p',{class:'command-line'},[link]),
     el('p',{},['Delete token: ',el('code',{},[receipt.delete_token])]),
     el('p',{class:'muted'},[saved?'Delete token is also available in this tab until it closes.':'This browser could not keep the token in session storage. Save or copy this receipt before leaving.']),
-    download,smallButton('Copy recovery token',receipt.delete_token),status,
+    download,smallButton('Copy delete token',receipt.delete_token),status,
     el('p',{},['After closing this tab, open the saved receipt on the ',el('a',{href:'/recover',target:'_blank',rel:'noopener noreferrer'},['recovery page']),'.']),
   ]);
   download.addEventListener('click',()=>{

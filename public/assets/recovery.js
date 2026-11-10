@@ -19,7 +19,7 @@ export async function parseRecovery(text, expectedOrigin) {
   if (site.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(site.hostname)) throw Error('Recovery requires HTTPS, except for local development.');
   if (!['https:', 'http:'].includes(new URL(origin).protocol) || data.origin !== origin) throw Error('This receipt belongs to a different site. Open the original site yourself; nothing was sent.');
   if (!/^[a-f0-9]{32}$/.test(data.id) || !/^[A-Za-z0-9_-]{43}$/.test(data.delete_token) || data.path !== '/s/' + data.id || data.delete_path !== '/api/snapshots/' + data.id) throw Error('The receipt has invalid recovery details.');
-  if ((await sha256Hex(data.delete_token)).slice(0, 32) !== data.id) throw Error('The recovery token does not match this snapshot ID.');
+  if ((await sha256Hex(data.delete_token)).slice(0, 32) !== data.id) throw Error('The delete token does not match this snapshot ID.');
   // Keep only validated fields. Never render a file-supplied warning or URL.
   return { origin, id: data.id, path: '/s/' + data.id, delete_path: '/api/snapshots/' + data.id, delete_token: data.delete_token };
 }
