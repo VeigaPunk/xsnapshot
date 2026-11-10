@@ -4,7 +4,7 @@
 viewer (`/view.html`), shared page (`/s/<id>`), local tools (the workbench),
 recovery (`/recover.html`) and the status pages (`/404.html` and the 503
 document).
-**Owner:** João. **Date:** 2026-11-09.
+**Owner:** João. **Date:** 2026-11-10.
 **Stack:** static HTML + plain CSS + ES modules under `public/`; no build, no
 framework, no external requests (strict CSP, `font-src 'self'`).
 **Family:** sibling of xsnap.app (`~/Projects/xsnap/docs/design/DESIGN.md`).
@@ -189,7 +189,9 @@ content on the same column.
 | 1500px | Landing bands gain vertical rhythm only |
 
 Top-bar secondary links hide when the bar's own content box is ≤ 560px
-(`@container topbar`), so the CTA never wraps.
+(`@container topbar`), so the CTA never wraps. The landing bar carries three
+secondary links (`Install`, `Sample ↗`, `Account`); `Account` is also in the
+footer, so every destination stays reachable when they hide.
 
 ---
 
@@ -208,9 +210,11 @@ Top-bar secondary links hide when the bar's own content box is ≤ 560px
   value right, a `--line` rule under each row.
 
 ### Landing (`/`) order
-1. Top bar — wordmark; `Uses`, `Install`, `Sample ↗`; CTA pill `Open a snapshot`.
-2. Hero — a grid with three areas. Left top: eyebrow, `h1` "Your PC, *on the
-   record.*", a three-sentence lede, CTA + text link. Below it, 40px under the
+1. Top bar — wordmark; `Install`, `Sample ↗`, `Account` (to `/account`); CTA
+   pill `Open a snapshot`.
+2. Hero — a grid with three areas. Left top: eyebrow, `h1` "Your machine
+   changes. *Your snapshot doesn’t.*" (the italic phrase is the one accent
+   phrase), a three-sentence lede, CTA + text link. Below it, 40px under the
    CTA: the install prompt line with Copy and one fine line — "Pinned to
    collector v1.0.0. Uploads nothing." with "Read the script first" on its own
    line (a block link, `width: fit-content`, 12px block padding for a 44px
@@ -218,10 +222,22 @@ Top-bar secondary links hide when the bar's own content box is ≤ 560px
    (§6.9). ≤ 900px the order is copy → record → install, and ≤ 480px the
    record drops its spec rows so path, host, counts and folder reach the first
    screen.
-3. `01` Uses — sticky lead + five unnumbered hairline rows (h3, sentence,
-   link into `/view?demo=1&goal=…`), then the point-in-time disclaimer.
-4. `02` Boundary — one ledger, two columns: *Stays local* / *Only if you publish*.
-5. `03` Import (`#share`) — lead + muted-numbered steps left, drop zone right;
+3. `01` Ask (`#ask`) — sticky lead left; right: a Label kicker, one example
+   message as a `pre` (the share URL with `<id>`, then a question; base `pre`
+   component, no lime), then four unnumbered hairline rows from `.use-list`
+   (h3 question, one sentence on what in the record answers it, no links),
+   then the point-in-time note (`.context-note`).
+4. `02` Commit (`#commit`) — sticky lead left; right a `.spec-list` with five
+   rows (Dated, Hashed, Unchanging, Comparable, Kept) and one link to the Changes
+   tool (`/view?demo=1&goal=compare`).
+5. `03` Uses (`#why`) — sticky lead + five unnumbered hairline rows (h3,
+   sentence, link into `/view?demo=1&goal=…`), then the point-in-time
+   disclaimer; re-introduced as what you can do with the record yourself.
+6. `04` Boundary — one ledger, two columns: *Stays local* / *Only if you
+   publish*; the shared column lists the two lifetimes as `.ledger-files` rows
+   (30 days without an account, 180 days signed in, last 10 kept, an eleventh
+   replaces the oldest) above the unlisted warning.
+7. `05` Import (`#share`) — lead + muted-numbered steps left, drop zone right;
    `[data-stage]` renders the snapshot full width beneath. While it holds a
    rendered record the stage is a `role="region"` labelled "Snapshot preview
    and publish review"; `home.js` removes both when a new import starts, and
@@ -231,8 +247,13 @@ Top-bar secondary links hide when the bar's own content box is ≤ 560px
    the accessibility tree, rows and cells keep their roles with explicit
    header references, each stacked cell shows its label, and the caption spans
    the row.
-6. `04` Install (`#install`) — lead + pin left; command and a spec list right.
-7. Footer.
+8. `06` Install (`#install`) — lead + pin left; command and a spec list right.
+9. Footer.
+
+The two-column bands (`.ask`, `.commit`, `.uses`, `.import-grid`, `.install`)
+share `minmax(0,1fr) minmax(0,1.25fr)` and a 64px gap (40px ≤ 1000px), and
+collapse to one column ≤ 900px. The leads of `.ask`, `.commit`, `.uses` and
+`.install` are sticky above 900px.
 
 Only sections and import steps are numbered. Body copy in bands is 14px/20px;
 13px is for dense tool and record text, 12px for captions.
@@ -293,7 +314,7 @@ after a load take focus without a ring: they are destinations, not controls.
 
 ### 6.4 Labels and chips
 - `.eyebrow`: 11px/700/0.14em uppercase `--muted`, led by `.signal`.
-  Landing eyebrows are numbered: `01 — Less rediscovery`.
+  Landing eyebrows are numbered: `01 — Paste the link`.
 - `.kicker`: the same label without the signal (rows, cards, dl labels).
 - `.signal` / `.release-dot`: 6×6px **square** in `--accent` (xsnap's is round).
 - `.pill`, `.tag`: 12px/500, 2px 8px, 1px `--line-control`, `--r-chip` 4px.
@@ -446,6 +467,20 @@ the fixture.
   after a successful publication, an uncertain outcome, a publication
   conflict (409) and a failure to prepare the publication. After a retryable
   rejection (400, 413, 415) the button is enabled again and keeps focus.
+  The panel `h2` is `#publish-review` (`tabindex="-1"`, a destination). After
+  a successful publication the `.recovery-card` stays open, so the receipt
+  download is in view when the status says to save the link and token.
+- `.published-notice` (`landing.css`): after a reload in the tab that
+  published, the first child of `main` is a compact `--ok`-edged `--r-card`
+  notice, "Published from this tab", one hairline-separated entry per
+  publication: the link as a `.command-line` with `Copy link`, a `.fine` line
+  with the expiry (and *Kept in your account* + the account page link when it
+  was), `Copy delete token` while the token is still in this tab, and the
+  recovery page link; then `Dismiss`, which moves focus to `#share`. It reads
+  only `sessionStorage` (`xsnapshot:publications`: id, path, expiry, owner,
+  publication time; never the token) and shows an entry only while its
+  `xsnapshot:delete:<id>` token is still there, so a deletion confirmed in
+  this tab removes it.
 - `.workbench` (`workbench.css`): `--r-card` card on its own page; inside
   `.publish` it becomes a section with a top hairline. Tabs
   (`.workbench-tabs [role=tab]`) are the record's strip: 13px muted labels,
@@ -492,13 +527,79 @@ actions, then `.recovery-delete` with a danger button. ≤ 480px
 `.recovery-controls .button` (the receipt picker) takes the full row, so
 `Clear receipt` wraps onto its own row beneath it.
 
+### 6.10c Account (`/account`, `account.css`) and the signed-in states
+An optional account keeps a list; it never gates publishing. Every lifetime
+and limit on these surfaces comes from `public/assets/account-state.js`
+(30 days without an account, 180 days kept, 10 kept), and `/api/me` is the
+only source of who is signed in. The label and every listed field are text
+nodes; nothing from the server is parsed as markup.
+
+**The page.** `account.html` loads `tokens → base → account` and
+`account.js`; it is `noindex` and `no-store` (`_headers`, like `/recover`).
+It reuses the recovery page's composition: eyebrow + `h1` + lede left, a
+`--r-card` panel right, stacked ≤ 900px. Above the grid sit one
+`role="status"` banner (`[data-account-notice]`, rendered empty and
+collapsed, focusable with `tabindex="-1"`) and an alert slot for failures (a
+freshly inserted `role="alert"` banner, as in §6.5).
+- *Signed out:* `.account-rules` (the `.recovery-rules` Label rows: 180 days,
+  10 kept, 30 days, Stored) and one ghost pill per enabled provider, in
+  provider order, each going to `/auth/<provider>?return=/account`. With no
+  provider the panel says in a neutral banner that sign-in is not available
+  here yet and that publishing still works.
+- *Signed in:* `.account-who` ("Signed in as" kicker, the label in bold,
+  provider, `Sign out` ghost pill). Below the grid, full width:
+  `.account-snapshots` with a focusable `h2`, the places-used line (when all
+  places are used it names the snapshot the next publication replaces) and
+  `.account-list`: numbered hairline rows (muted `01` counters hidden from
+  assistive tech), host as `h3`, `.account-facts` Label/value rows (Captured,
+  Published, Expires, stacked ≤ 480px), the link as a `.command-line` with
+  `Copy link`, and `Delete…`. Then `.account-danger`, a `--danger`-edged card
+  for deleting the account.
+- *Confirmation:* `Delete…` and `Delete account…` open an inline
+  `.account-confirm` (top hairline) that says what is removed, with a danger
+  pill (`.account-danger-button`, the `.delete button` colours) and `Cancel`.
+  Opening focuses the danger pill; `Cancel` or Escape closes it and returns
+  focus to the opener.
+- *Focus after actions:* a deleted snapshot → the list heading; sign-out and
+  account deletion → the notice; any failure → its status line (row or
+  confirm) or the alert. `?auth=unavailable|failed|denied` shows a notice
+  (`--warn` edge for failed and denied) and is removed from the address bar
+  with `history.replaceState`.
+
+**Publish panel, signed-in states (§6.10).** A
+`.publish-destination` block sits between the review checkbox(es) and the
+publish button, led by a "Where it goes" kicker. Unknown or signed out: one
+muted sentence (the link lasts 30 days); with providers enabled it adds the
+180-day alternative, a `Sign in ↗` text link that opens `/account` in a new
+tab, a `I signed in, check again` ghost pill and a fine line saying the
+review stays loaded. The panel checks `/api/me` again when the tab regains
+focus or becomes visible, and re-renders only this block: the record, the
+review checkbox and the receipt are untouched. Signed in: a radiogroup of two
+`.check` rows, *Keep it in your account* (default; names the oldest snapshot
+it will replace when the list is full) and *Publish without the account*.
+Only a publication kept in the account is sent with the session
+(`credentials: "same-origin"`); every other one keeps `credentials: "omit"`.
+
+**Result card.** After the link rows: an `Expires` Label row with the date
+(UTC) and its lifetime. Kept in the account: a line linking to the account
+page and, when the response carries `rotated_id`, the snapshot that was
+deleted to make room. Asked to keep but answered `owner: false`: a line that
+says it was not kept.
+
+**Shared page.** With `data-expires` on `#xsnapshot-app` the eyebrow ends
+`· expires YYYY-MM-DD` and the delete panel states the date. When `/api/me`
+lists this snapshot, the delete panel hides the token field, says why, and
+deletes with the session; a refused session puts the token field back.
+
 ### 6.11 Chrome
 - `.topbar`: sticky, `--topbar-h` 53px, `rgba(0,0,0,.72)` + `blur(12px)`,
   bottom `--line`. Nav links 13px/500 `--muted-raised`, 24px min with a
   transparent 44px overlay.
 - `.skip`: fixed pill, appears below the bar on focus.
-- `.site-footer`: top `--line`, `30px 0 40px`, 12px muted; wordmark, one line,
-  footer nav (`--text` links), schema line.
+- `.site-footer`: top `--line`, `30px 0 40px`, 12px muted; wordmark, one line
+  — "Paste one link instead of auditing your PC again." — footer nav (`--text`
+  links, including `Account`), schema line: "Schema `xsnapshot/v1` · No account
+  needed · No external fonts or analytics".
 
 ### 6.12 Drop zone (`landing.css`)
 1px **dashed** `--line-control`, `--r-card`, `--fill`, 40px padding (24/20
@@ -508,7 +609,11 @@ writes, in the record's file-tree type), then the title, help, two pills
 "synthetic" note. Dragging (`.hot`) → lime edge + `--accent-wash`;
 `:focus-within` → brighter edge only. After a successful import
 `.drop-status` shows a ✓ line with an `--ok` edge (polite `role=status`) and
-focus moves to the rendered record's first heading; failures do neither.
+focus moves to the rendered record's first heading; the line ends with one
+text link, "Go to the publish review ↓", that scrolls to the panel and focuses
+`#publish-review`. Failures do neither: the rejection alert in the stage is
+scrolled into view (`block: "nearest"`) without taking focus. A folder with
+no files is a rejection like any other; a cancelled dialog changes nothing.
 
 ### 6.13 Status pages (`public/404.html`, `status.css`)
 One designed, script-free document for a request outcome: the top bar, then
@@ -528,10 +633,12 @@ generated, not hand-drawn: `node scripts/og-generate.mjs` renders
 `scripts/og-card.html` + `scripts/og-card.css` and `scripts/og-touch-icon.svg`
 in Playwright Chromium through a throwaway loopback server rooted at
 `public/`, so `tokens.css` and the fonts load from their real `/assets/…`
-URLs. The card is built to survive chat-preview sizes: wordmark, eyebrow, `h1`
-with the italic phrase, a two-line lede, the domain, and a compact record
-(host name, the three counts, three file rows), with nothing under 22 source
-pixels. Host, date and counts are read from `public/fixtures/sample-snapshot.json`.
+URLs. The card is built to survive chat-preview sizes: wordmark, eyebrow ("One
+link to your PC’s record"), `h1` — the landing headline, "Your machine
+changes. *Your snapshot doesn’t.*" — a two-line lede ("One command. / One link
+to paste."), the domain, and a compact record (host name, the
+three counts, three file rows), with nothing under 22 source pixels. Host, date
+and counts are read from `public/fixtures/sample-snapshot.json`.
 The icon is the lime crop marks and block cursor on black. The generator needs
 Playwright's Chromium (`npx playwright install chromium`) and fails unless the
 bold and italic faces loaded and no request failed. `index.html` declares

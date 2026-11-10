@@ -137,8 +137,10 @@ WebKit in the container 16 passed. A4 and Letter PDFs of the sample were
 checked for whole labels. Observed on production the same day, before this
 change: `/`, `/view?demo=1` and the sample JSON answered 200 to the user agents
 of GPTBot, ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, Googlebot,
-Bytespider, headless Chrome, python-requests and curl. The zone's bot settings
-in the dashboard were not inspected.
+Bytespider, headless Chrome, python-requests and curl. The zone's settings were
+read in the dashboard later the same day and not changed: Bot fight mode off,
+AI Labyrinth off, and the AI crawler policies for search, training and agents
+all set to "Allow (do not block)".
 
 Checked by hand on `fd45c79` against the local Pages runtime, in headless
 Chromium:
@@ -201,6 +203,134 @@ iOS Safari, WebKit outside the container, printing from Firefox or WebKit,
 and anything on production, because this round is not deployed. Two audits
 were not done: `DESIGN.md` against the stylesheets, and whether a MAC address
 written with hyphens passes the publish gate (the rule matches colons only).
+
+## Accounts, the readable sheet and the new landing page, 2026-11-10 (not merged, not deployed)
+
+Tree: branch `feat/accounts`, stacked on `ship/polish-2`. Runs were made on
+`44e7654`; commits after it change documents only. Host: the Arch Linux
+workstation above. Nothing here touched production.
+
+- `npm test`: 564 passed, 0 failed, also with `TZ` set to UTC,
+  America/Sao_Paulo and Asia/Tokyo.
+- `npm run build:functions` compiles.
+- Chromium desktop/mobile/narrow and Firefox, run on the host with no retries:
+  191 passed, 0 failed, and `npm run smoke` inside the folder-import scenario
+  ended `smoke ok`.
+- WebKit, in the official Playwright 1.56.1 container: 41 passed, 0 failed.
+  The account, account-flow, sheet and journey scenarios run on Firefox and
+  WebKit as well as Chromium.
+
+CI on PR #33 at `b876eb0`: 564 Node tests passed; across the five browser
+projects 230 scenarios passed and 2 were flaky, both on WebKit, both timing
+out at 60 seconds and passing on retry: the account publication scenario
+inside the folder upload (`setInputFiles` with a directory, the flake
+described above) and the section-navigation scenario waiting for the section
+menu's link. Each repeated 25 times in the WebKit container passed 25 times.
+The first CI run on this PR had failed one unit test that built its clock
+from local time; it is fixed and the suite passes in three time zones.
+https://github.com/VeigaPunk/xsnapshot/actions/runs/42876110821
+
+One real provider was exercised, locally: a GitHub OAuth app registered for
+this purpose ("xsnapshot (local test)", loopback callback only). In the
+owner's Chrome, "Continue with GitHub" on the local build went to GitHub's
+authorize page (public data only), came back to `/account` signed in as the
+GitHub login, a publication was kept in that account for 180 days and listed,
+a delete with the session answered 200 with the link at 404, and sign-out
+worked.
+
+Every other sign-in was made against `test-support/fake-oauth.mjs`, a loopback
+OAuth 2.0 provider wired to the generic (Kimi) provider slot through a
+git-ignored `.dev.vars`. Checked by hand that way, against the local Pages
+runtime:
+
+- With curl and a cookie jar, on `6d9cb57`: `/api/me` signed out; the three
+  redirects of a sign-in; a publication with the session answered
+  `owner: true` with an expiry 180 days ahead and appeared in `/api/me`; a
+  delete with the session but no `Origin` header answered 401, with no session
+  401, and with the session and a same-origin `Origin` 200; the link then
+  answered 404 and the list was empty; sign-out answered 204.
+- In headless Chromium, on `529f3f1`, with a synthetic snapshot folder: sign
+  in, publish kept in the account (the request carried the cookie), the
+  recovery receipt open, a reload showing the "published from this tab" notice
+  inside the viewport, the shared page with 18 sections and no token field for
+  the owner, the snapshot listed on `/account`, delete from the account page,
+  the link answering 404, no notice on the next load, sign out. No page error
+  and no console error.
+- The shared link by client, on `4dda90d`: curl with no `Accept`, `*/*`, and
+  `text/markdown` named ahead of `text/html` each got `text/markdown`; a
+  browser `Accept` got the HTML page; `/s/<id>.md` got the sheet; a missing id
+  got `404 text/plain` for the markdown-first client. The page's
+  no-JavaScript block was read through a plain HTML-to-text fetch and
+  contained the brief sheet and both links.
+- A 500 KB synthetic snapshot (9,000 packages, 2,500 bindings) published in
+  about 40 ms; its sheet (480 KB) and its page (699 KB) each answered in under
+  10 ms. These are wall-clock times on this workstation's local runtime, not
+  Cloudflare CPU time.
+- In the owner's desktop Chrome (1720px wide), on `c28d4dc` plus a radio accent
+  colour: the same journey by hand. Sign in through the loopback provider;
+  import a synthetic folder; the import status link moved focus to the publish
+  review heading; publish kept in the account; the status notice focused and
+  the receipt open; a reload showed the notice at the top with scroll at zero;
+  the shared page showed 18 sections, its expiry and no token field; `fetch`
+  of the link with markdown named first got `text/markdown`; the account page
+  listed it as 1 of 10; delete there removed the row, focused the list heading
+  and left no tab token; no notice on the next load. Then, still signed in,
+  "Publish without the account": the result said 30 days, the account list
+  stayed empty, the shared page showed the token field filled from the tab,
+  and delete with the confirmation box answered done with the link at 404.
+  Sign-out focused its notice and `/api/me` reported signed out.
+- Rotation, with curl and a session against the local runtime: eleven
+  publications in a row. The eleventh answered `rotated_id` equal to the
+  first id; the list held 10, newest to second-oldest; the first link answered
+  404. `DELETE /api/me` then answered `deleted: true` with 10 snapshots, the
+  session was gone and the newest link answered 404.
+
+Measured on the private real capture of this workstation (695 files, 506 KB of
+JSON), never published: the publish check took 37.5 ms and the full sheet
+2.9 ms (median of several runs, Node on this host); the full sheet is 362 KB
+in 4,786 lines, the brief sheet 76 KB, and all 23 top-level keys of the JSON
+are represented. A cheaper model given only the synthetic sample's sheet
+answered six questions about the machine correctly.
+
+Reported by the lanes that built and reviewed the code, on the commits they
+worked on:
+
+- Each provider flow was compared with the provider's published
+  documentation. One defect was found that no local test could show: X scopes
+  were sent joined by `+` where X documents `%20`.
+- Mutation probes: 66 mutants on the session and sign-in modules (61 killed, 5
+  equivalent, none surviving) and 73 on the ownership, expiry and sheet-route
+  modules (63 killed, 9 survived, 1 equivalent; a test was added for each
+  survivor).
+- Security probes proved and fixed: rotation deleting an object the publisher
+  does not own after an id was reused; a recovery replay rotating out the
+  snapshot it confirmed; account deletion racing a concurrent publication; the
+  sheet throwing on an object where text was expected.
+- WebKit hides the `Cookie` header from Playwright routes and cannot fulfil a
+  route with a redirect; a probe on all three engines established both, and
+  the mocked account scenarios were changed to assert the request's
+  credentials mode instead. The unmocked account-flow scenario signs in with a
+  real session on every engine.
+
+Not verified, and required before this can be called working in production:
+
+- No sign-in was made at Google or X. Their flows are built from
+  documentation and tested against mocked answers. GitHub was exercised only
+  with a loopback callback, not with the production callback.
+- Kimi's endpoints are not known; only the generic provider against the
+  loopback fake was exercised.
+- Cloudflare CPU time on production. The publish check costs about 37 ms of
+  CPU for a real-size snapshot on this host. The account is on Workers Paid
+  (read in the dashboard on 2026-11-10), whose limit is 30 s per request, so
+  the 10 ms limit of the Free plan does not apply; still, no real-size
+  snapshot has been published to production.
+- Production itself: no provider is configured there and nothing from this
+  branch is deployed.
+- Expiry over real time: tests move the clock; nothing waited 30 or 180 days.
+  No R2 lifecycle rule exists.
+- Whether any particular assistant's fetcher reads a shared link correctly.
+  Only the HTTP answers for different `Accept` headers were observed.
+- A screen reader, real iOS Safari, WebKit outside the container.
 
 ## Historical CI baseline, 2026-11-07
 

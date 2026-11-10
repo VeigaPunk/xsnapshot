@@ -27,7 +27,10 @@ test('folder → privacy review → publish → native workbench → shared view
   async head(key){return this.get(key);},async delete(key){objects.delete(key);},
  },ASSETS:{fetch:async()=>new Response(read('view.html'),{headers:{'content-type':'text/html'}})}};
  const route=async(path,options={})=>{
-  const request=new Request(new URL(path,'https://example.test'),options);const url=new URL(request.url);calls.push({path:url.pathname,method:request.method});
+  const request=new Request(new URL(path,'https://example.test'),options);const url=new URL(request.url);
+  // The account state is not part of this flow: answer it without recording a call.
+  if(url.pathname==='/api/me')return new Response(JSON.stringify({signed_in:false,providers:[]}),{status:200,headers:{'content-type':'application/json'}});
+  calls.push({path:url.pathname,method:request.method});
   const id=url.pathname.split('/').pop();const context={request,env,params:{id}};
   if(url.pathname==='/api/snapshots'&&request.method==='POST')return publish(context);
   if(url.pathname.startsWith('/api/snapshots/'))return request.method==='DELETE'?remove(context):get(context);
@@ -54,7 +57,7 @@ test('folder → privacy review → publish → native workbench → shared view
  assert.match(copied[0],/REBUILD CHECKLIST/);assert.ok(copied[0].includes('/etc/example.conf'));assert.ok(!copied[0].includes(token));
  assert.equal(calls.length,1); // Local tools did not make another request.
  assert.equal(await (await route(`/api/snapshots/${id}`)).text(),original);
- const html=await (await route(link)).text();assert.ok(!html.includes(token));
+ const html=await (await route(link,{headers:{accept:'text/html'}})).text();assert.ok(!html.includes(token));
  dom=load(html,`https://example.test${link}`);sessionStorage.setItem(`xsnapshot:delete:${id}`,token);
  await (await import('../public/assets/viewer.js')).boot(document.querySelector('#xsnapshot-app'));
  assert.ok(document.querySelector('#specs').textContent.includes('Example Eight-Core Processor'));

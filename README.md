@@ -4,7 +4,7 @@ A last-known-good checkpoint of a PC: hardware, packages, config paths, and wiri
 
 Linux first. The collector lives in [VeigaPunk/xsnapshot-pc](https://github.com/VeigaPunk/xsnapshot-pc) (schema `xsnapshot/v1`). It writes `snapshot.json` and `REPORT.md` on the machine and uploads nothing. This repo is the website: a landing page, a browser viewer, and an optional unlisted share.
 
-No accounts or fleet dashboard. Before/after comparison runs locally in the browser.
+Publishing does not require an account. Signing in is optional: it keeps a personal history of the last 10 owned snapshots for 180 days each. Without an account a published link lasts 30 days. There is no fleet dashboard. Before/after comparison runs locally in the browser. Details: [ACCOUNTS.md](ACCOUNTS.md).
 
 ## Built-in workbench
 
@@ -72,24 +72,47 @@ npm run deploy
 
 `wrangler.toml` binds the bucket as `SNAPSHOTS`. No secrets belong in the repo. `npm run deploy` is `wrangler pages deploy --project-name xsnapshot`.
 
-Objects stay until someone deletes them with the token. There is no list endpoint and no account.
+Anonymous objects live under `snapshots/<id>.json` and owned objects under `owned/<id>.json` in the `SNAPSHOTS` R2 binding. Each new object carries `expires_at` in custom metadata (ISO 8601); owned objects also carry `owner` (the session `userKey`). An expired object is treated as missing on every read path and deleted best-effort. Objects without `expires_at` (stored before expiry existed) never expire. There is still no anonymous listing endpoint: `GET /api/snapshots` answers `405`. A signed-in owner reads their own list from `GET /api/me`. Delete still works with the per-snapshot delete token for any snapshot, or with a same-origin session for an owned snapshot. Operator sign-in and provider secrets are documented in [DEPLOY.md](DEPLOY.md#accounts-gated--do-not-ship-until-configured-and-verified) and [ACCOUNTS.md](ACCOUNTS.md).
+
+### Account environment
+
+Sign-in is off unless `SESSION_SECRET` is at least 32 characters. Providers are enabled only when that secret is usable and every required variable for the provider is set:
+
+| Variable | Meaning |
+|---|---|
+| `SESSION_SECRET` | HMAC key for session and OAuth flow cookies |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub |
+| `X_CLIENT_ID`, `X_CLIENT_SECRET` | X |
+| `KIMI_CLIENT_ID`, `KIMI_CLIENT_SECRET`, `KIMI_AUTHORIZE_URL`, `KIMI_TOKEN_URL`, `KIMI_USERINFO_URL` | Kimi as a generic OAuth 2.0 provider (all five required; endpoints are not known yet) |
+| `KIMI_SCOPE`, `KIMI_SUBJECT_FIELD` (default `sub`), `KIMI_LABEL_FIELD` (default `name`) | Generic provider, optional |
+
+Generic authorize/token/userinfo URLs must be `https:` (`http:` only for `127.0.0.1` and `localhost` in tests). Provider order is `google`, `github`, `x`, `kimi`. With no provider enabled, publish/get/delete remains the anonymous product.
 
 ## HTTP contract
 
 | Request | Result |
 |---|---|
-| `POST /api/snapshots` | Body is `snapshot.json` (`application/json`, max 8 MiB). A new publication returns `201` with `{ id, path, delete_token, delete_path }`. The stored object is the request body, unchanged. A retry that carries the recovery headers (`X-Snapshot-Id` and `X-Delete-Token`) for bytes already stored under that id and token returns `200` with `replayed: true`; the same id with different bytes or another token returns `409` `publication_conflict` and replaces nothing. |
-| `GET /s/:id` | HTML viewer with that JSON embedded. Unlisted, `noindex`. A browser `Accept` for a missing or deleted id gets the designed 404 page; other clients get `404 text/plain` "Snapshot not found." |
-| `HEAD /s/:id` | Same status and headers as `GET`, without a body. |
-| `GET /api/snapshots/:id` | The stored JSON. |
+| `GET /auth/:provider` | Starts OAuth: `302` to the provider authorize URL with `state` and PKCE `S256`; sets the short-lived flow cookie. Optional `?return=` accepts only `/` and `/account` (default `/account`). Unknown or disabled provider: `302` to `/account?auth=unavailable`. |
+| `GET /auth/:provider/callback` | Checks the flow cookie, `state` and provider; exchanges the code; sets the session cookie, clears the flow cookie and redirects to the return path. Failure redirects to `/account?auth=failed` (`denied` when the provider reports refusal). Provider error text is never echoed. |
+| `POST /auth/logout` | Same-origin `Origin` required (missing also refused). Clears the session cookie. `204`. |
+| `GET /api/me` | Signed out: `{ signed_in: false, providers }`. Signed in: provider, label, `limit: 10`, `retention_days: 180`, providers, and the own list newest first with entries `{ id, path: /s/<id>, published_at, expires_at, snapshot_id, host }`; expired list entries are dropped. |
+| `DELETE /api/me` | Same-origin `Origin` required. Deletes unexpired listed objects whose stored owner matches this session, conditionally clears the read ETag and then deletes the user-record key and session cookie. A pre-commit list conflict answers `503` after retries and deletes nothing further, preserving the concurrent entry. R2 has no conditional physical delete: a publication landing between the clear and key removal can lose its list entry, but its object remains accessible by link/token until its original expiry (the owner accepts that limit). `200 { deleted: true, snapshots: n }` counts unexpired listed entries. No session: `401`; an absent list succeeds with `n: 0`. |
+| `POST /api/snapshots` | Body is `snapshot.json` (`application/json`, max 8 MiB). Without a session: anonymous object with 30-day expiry and `"owner": false`. With a valid session: owned object with 180-day expiry, ordered in the user's list by publication time; an eleventh publication removes the oldest list entry and deletes that object best-effort only when its stored owner matches this session. Responses gain `expires_at` and `owner`; owned responses also have `rotated_id` (id or null). A replay never rotates the object it confirms out of its own list. If the user record cannot be written, the new object is removed and the answer is `503 store_failed`. A new publication returns `201`; a replay with matching recovery headers returns `200` and `replayed: true`. Mismatched bytes/token return `409 publication_conflict` and replace nothing. |
+| `GET /s/:id` | A client whose `Accept` names `text/html` (non-zero q) and does not name `text/markdown` at least as strongly gets the HTML viewer with the embedded JSON and a brief no-JavaScript sheet: that is every browser. Every other client (no `Accept`, `*/*`, or `text/markdown` ahead of or level with `text/html`) gets the full sheet as `text/markdown; charset=utf-8`. Unlisted, `noindex`, `Vary: Accept`; a missing, deleted or expired id gives the designed HTML 404 or plain text by the same rule. |
+| `GET /s/:id.md` | The full sheet, `text/markdown; charset=utf-8`, with the same cache/security/robots/expiry headers as the page. |
+| `HEAD /s/:id` and `HEAD /s/:id.md` | Same status and headers as the matching GET, without a body. |
+| `GET /api/snapshots/:id` | The stored JSON, plus `X-Snapshot-Expires: <ISO>` when expiry is known. |
 | `HEAD /api/snapshots/:id` | `200` or `404` with the same headers, without a body. |
-| `DELETE /api/snapshots/:id` | `Authorization: Bearer <delete_token>` or `X-Delete-Token`. `200` `{ deleted: true }`. |
+| `DELETE /api/snapshots/:id` | `Authorization: Bearer <delete_token>` or `X-Delete-Token`, or a same-origin session matching the object's owner. `200 { deleted: true, id }`; removes an owned id from its owner's list. |
 | `DELETE /s/:id` | Same delete. |
-| `GET /api/snapshots` | `405` `{ error: "method_not_allowed", message }` with `Allow: POST`. There is no index. |
-| Other methods | `405` with the same JSON shape and an `Allow` header (`POST`; `GET, HEAD, DELETE` on the two id routes). |
-| Unknown `/api/` path | `404` JSON `{ error: "not_found", message: "API route not found." }` with the full security headers, `Cache-Control: no-store` and `X-Robots-Tag`, for every method; `HEAD` has no body. A path with an empty segment such as `/api//nope` still gets the HTML 404. |
+| `GET /api/snapshots` | `405 { error: "method_not_allowed", message }` with `Allow: POST`. There is no anonymous index. |
+| Other methods | `405` with the same JSON shape and an `Allow` header (`POST`; `GET, HEAD, DELETE` on id routes; `GET` on auth routes; `GET, DELETE` on `/api/me`). |
+| Unknown `/api/` path | `404 JSON { error: "not_found", message: "API route not found." }` with the full security headers, `Cache-Control: no-store` and `X-Robots-Tag`, for every method; `HEAD` has no body. A path with an empty segment such as `/api//nope` still gets the HTML 404. |
 
-`id` is 32 hex characters (128 random bits). A wrong or missing token is `401`. An unknown id is `404`. Every JSON error body carries `error` and `message`. Any unknown path is `404` with `public/404.html`. A storage outage is `503` with `Retry-After: 30`; browsers get a designed "temporarily unavailable" page instead of JSON, which says it is not a report that the snapshot is missing.
+`id` is 32 hex characters (128 random bits). A wrong or missing token is `401`. An unknown or expired id is `404`. Every JSON error body carries `error` and `message`. Any unknown path is `404` with `public/404.html`. A storage outage is `503` with `Retry-After: 30`; browsers get a designed "temporarily unavailable" page instead of JSON, which says it is not a report that the snapshot is missing. GET and HEAD on shared pages and JSON send `X-Snapshot-Expires: <ISO>` when the object has an expiry.
+
+The sheet is deterministic Markdown with `\n` endings and no clock access. Every top-level snapshot key is rendered, including unknown keys through the generic renderer; brief mode omits the long tails by count and links to the full sheet. Multi-line values use fences longer than their backtick runs, and the HTML brief sheet is escaped into a `<pre>`. Unknown generic display paths are bounded to 512 characters and point to the complete JSON when truncated; nested malformed values use generic rendering rather than object-to-primitive coercion. `public/robots.txt` no longer disallows `/s/` or `/api/`, so any client may fetch those routes; `noindex` remains a request not to index the unlisted page, not access control.
 
 `public/_headers` sends `/assets/*` as `Cache-Control: public, max-age=0, must-revalidate` and keeps `/assets/fonts/*` at `public, max-age=31536000, immutable`; each rule detaches the inherited value first (`! Cache-Control`). Observed on production on 2026-11-10: the custom domain serves `/assets/*.css`, `/assets/*.js` and `/og.png` with `Cache-Control: public, max-age=14400, must-revalidate`, while HTML is `max-age=0` and the same files on `*.pages.dev` are `max-age=0`. The four hours come from the zone's Browser Cache TTL, so after a deploy a returning visitor can run new HTML with old CSS and old ES modules for up to four hours. The setting that would make the edge honour `_headers` is Caching, Configuration, Browser Cache TTL, "Respect Existing Headers"; it is the owner's decision and has not been changed.
 

@@ -2,34 +2,29 @@ import { acceptsHtml, securityHeaders } from "../_lib/security.js";
 import { escapeForScriptJson, isSnapshotId } from "../../public/assets/schema.js";
 import { deleteSnapshot } from "../_lib/snapshot-delete.js";
 import { json, methodNotAllowed, requireBucket, routeId, storageResponse } from "../_lib/http.js";
-import { objectKey } from "../_lib/store.js";
+import { findSnapshot } from "../_lib/store.js";
 import { shareSummary } from "../_lib/share-summary.js";
+import { renderSheet } from "../../public/assets/agent-sheet.js";
+
+const MARKDOWN = "text/markdown; charset=utf-8";
+const PLAIN = "text/plain; charset=utf-8";
 
 export async function onRequestGet(context) {
   const missing = requireBucket(context.env);
   if (missing) return missing;
-  const id = routeId(context.params);
-  if (!isSnapshotId(id)) return notFound(context);
+  const { id, sheetPath } = sheetTarget(context.params);
+  if (!isSnapshotId(id)) return notFound(context, false, sheetPath);
 
   return storageResponse(async () => {
-    const object = await context.env.SNAPSHOTS.get(objectKey(id));
-    if (!object) return notFound(context);
-
-    const raw = await object.text();
-    const shell = await loadShell(context);
-    const embedded = `<script type="application/json" id="xsnapshot-data">${escapeForScriptJson(raw)}</script>`;
-    if (!shell.includes("<!--SNAPSHOT-->")) {
-      return json({
-        error: "viewer_template",
-        message: "view.html is missing the snapshot marker.",
-      }, 500);
-    }
-    const html = shell.replace("<!--SNAPSHOT-->", () => shareSummary(raw, id) + embedded);
-    return new Response(html, { status: 200, headers: successHeaders(id) });
+    const found = await findSnapshot(context.env.SNAPSHOTS, id);
+    if (!found) return notFound(context, false, sheetPath);
+    const origin = new URL(context.request.url).origin;
+    if (sheetPath || wantsSheet(context.request)) return sheetResponse(found, id, origin, { vary: !sheetPath });
+    return pageResponse(context, found, id, origin);
   }, {request: context.request});
 }
 
-function successHeaders(id) {
+function successHeaders(id, expiresAt = null) {
   return securityHeaders({
     "content-type": "text/html; charset=utf-8",
     "cache-control": "private, no-store",
@@ -37,6 +32,21 @@ function successHeaders(id) {
     "x-robots-tag": "noindex, nofollow",
     "referrer-policy": "no-referrer",
     "link": `</api/snapshots/${id}>; rel="alternate"; type="application/json"`,
+    ...(expiresAt ? { "x-snapshot-expires": expiresAt } : {}),
+    "vary": "Accept",
+  });
+}
+
+function sheetHeaders(id, expiresAt = null, { vary = false, contentType = MARKDOWN } = {}) {
+  return securityHeaders({
+    "content-type": contentType,
+    "cache-control": "private, no-store",
+    "x-content-type-options": "nosniff",
+    "x-robots-tag": "noindex, nofollow",
+    "referrer-policy": "no-referrer",
+    "link": `</api/snapshots/${id}>; rel="alternate"; type="application/json"`,
+    ...(expiresAt ? { "x-snapshot-expires": expiresAt } : {}),
+    ...(vary ? { "vary": "Accept" } : {}),
   });
 }
 
@@ -47,14 +57,16 @@ export function onRequestDelete(context) {
 export async function onRequestHead(context) {
   const missing = requireBucket(context.env);
   if (missing) return new Response(null, { status: missing.status, headers: missing.headers });
-  const id = routeId(context.params);
-  if (!isSnapshotId(id)) return notFound(context, true);
+  const { id, sheetPath } = sheetTarget(context.params);
+  if (!isSnapshotId(id)) return notFound(context, true, sheetPath);
 
   return storageResponse(async () => {
-    const object = await context.env.SNAPSHOTS.head(objectKey(id));
-    return object
-      ? new Response(null, { status: 200, headers: successHeaders(id) })
-      : notFound(context, true);
+    const found = await findSnapshot(context.env.SNAPSHOTS, id, { head: true });
+    if (!found) return notFound(context, true, sheetPath);
+    const headers = sheetPath || wantsSheet(context.request)
+      ? sheetHeaders(id, found.expiresAt, { vary: !sheetPath })
+      : successHeaders(id, found.expiresAt);
+    return new Response(null, { status: 200, headers });
   }, { head: true, request: context.request });
 }
 
@@ -62,8 +74,8 @@ export function onRequest() {
   return methodNotAllowed("GET, HEAD, DELETE");
 }
 
-async function notFound(context, head = false) {
-  if (acceptsHtml(context.request) && context.env && context.env.ASSETS && typeof context.env.ASSETS.fetch === "function") {
+async function notFound(context, head = false, sheetPath = false) {
+  if (!sheetPath && !wantsSheet(context.request) && context.env && context.env.ASSETS && typeof context.env.ASSETS.fetch === "function") {
     if (head) return notFoundHtml();
     for (const path of ["/404.html", "/404"]) {
       try {
@@ -78,7 +90,7 @@ async function notFound(context, head = false) {
       }
     }
   }
-  return text("Snapshot not found.", 404, head);
+  return text("Snapshot not found.", 404, head, sheetPath ? {} : { vary: "Accept" });
 }
 
 function notFoundHtml(body = null) {
@@ -87,8 +99,88 @@ function notFoundHtml(body = null) {
     headers: securityHeaders({
       "content-type": "text/html; charset=utf-8",
       "cache-control": "private, no-store",
+      "vary": "Accept",
     }),
   });
+}
+
+/** The raw route segment, split into the snapshot id and the `.md` sheet form. */
+function sheetTarget(params) {
+  const segment = routeId(params);
+  const sheetPath = typeof segment === "string" && segment.endsWith(".md");
+  return { id: sheetPath ? segment.slice(0, -3) : segment, sheetPath };
+}
+
+/** The sheet goes to a client that does not accept HTML, or that names
+ * `text/markdown` at least as strongly as `text/html`. Browsers never name it. */
+function wantsSheet(request) {
+  if (!acceptsHtml(request)) return true;
+  const quality = wanted => {
+    let best = -1;
+    for (const part of (request.headers.get("accept") || "").split(",")) {
+      const [type, ...parameters] = part.trim().toLowerCase().split(";");
+      if (type.trim() !== wanted) continue;
+      const q = parameters.map(parameter => /^\s*q\s*=\s*([0-9.]+)\s*$/.exec(parameter)).find(Boolean);
+      const value = q ? Number(q[1]) : 1;
+      if (Number.isFinite(value)) best = Math.max(best, value);
+    }
+    return best;
+  };
+  const markdown = quality("text/markdown");
+  return markdown > 0 && markdown >= quality("text/html");
+}
+
+/** Plain text for clients that asked for the sheet or cannot read HTML. */
+async function sheetResponse(found, id, origin, { vary }) {
+  const raw = await found.object.text();
+  const data = parseRecord(raw);
+  if (data) {
+    try {
+      const body = renderSheet(data, { id, origin, expiresAt: found.expiresAt || "" });
+      return new Response(body, { status: 200, headers: sheetHeaders(id, found.expiresAt, { vary }) });
+    } catch {
+      // A record the renderer rejects still has its JSON behind the link.
+    }
+  }
+  return new Response(`This snapshot could not be rendered as a sheet. The stored JSON is at ${origin}/api/snapshots/${id}\n`, {
+    status: 200,
+    headers: sheetHeaders(id, found.expiresAt, { vary, contentType: PLAIN }),
+  });
+}
+
+/** The viewer page, with the brief sheet in its no-JavaScript block. */
+async function pageResponse(context, found, id, origin) {
+  const raw = await found.object.text();
+  const shell = await loadShell(context);
+  const embedded = `<script type="application/json" id="xsnapshot-data">${escapeForScriptJson(raw)}</script>`;
+  if (!shell.includes("<!--SNAPSHOT-->")) {
+    return json({
+      error: "viewer_template",
+      message: "view.html is missing the snapshot marker.",
+    }, 500);
+  }
+  const content = found.expiresAt
+    ? shell.replace(/<main id="xsnapshot-app"([^>]*)>/, (_, attributes) => `<main id="xsnapshot-app" data-expires="${htmlAttribute(found.expiresAt)}"${attributes}>`)
+    : shell;
+  const html = content.replace("<!--SNAPSHOT-->", () => shareSummary(briefSheet(raw, id, origin, found.expiresAt), id) + embedded);
+  return new Response(html, { status: 200, headers: successHeaders(id, found.expiresAt) });
+}
+
+/** The stored record as an object, or null when it is not a JSON object. */
+function parseRecord(raw) {
+  let data;
+  try { data = JSON.parse(raw); } catch { return null; }
+  return data && typeof data === "object" && !Array.isArray(data) ? data : null;
+}
+
+function briefSheet(raw, id, origin, expiresAt) {
+  const data = parseRecord(raw);
+  if (!data) return null;
+  try {
+    return renderSheet(data, { id, origin, expiresAt: expiresAt || "", brief: true });
+  } catch {
+    return null;
+  }
 }
 
 async function loadShell(context) {
@@ -136,13 +228,18 @@ function fallbackShell() {
 </html>`;
 }
 
-function text(message, status, head = false) {
+function htmlAttribute(value) {
+  return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+}
+
+function text(message, status, head = false, extra = {}) {
   return new Response(head ? null : message, {
     status,
     headers: securityHeaders({
       "content-type": "text/plain; charset=utf-8",
       "cache-control": "no-store",
       "x-robots-tag": "noindex, nofollow",
+      ...extra,
     }),
   });
 }
