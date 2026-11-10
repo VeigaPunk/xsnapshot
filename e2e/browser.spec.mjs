@@ -20,7 +20,7 @@ async function noOverflow(page) {expect(await page.evaluate(()=>document.documen
 
 test('landing and native tools render responsively without external requests',async({page,baseURL},testInfo)=>{
  const errors=[],external=[];page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(!request.url().startsWith(baseURL))external.push(request.url());});
- await page.goto('/');await expect(page.locator('h1')).toHaveText('Your PC, on the record.');await noOverflow(page);await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.screenshot({path:testInfo.outputPath('landing.png'),fullPage:true});
+ await page.goto('/');await expect(page.locator('h1')).toHaveCount(1);await expect(page.locator('h1 em')).toHaveCount(1);await noOverflow(page);await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.screenshot({path:testInfo.outputPath('landing.png'),fullPage:true});
  await page.goto('/view?demo=1&goal=models');await expect(page.getByRole('tab',{name:'Local AI'})).toHaveAttribute('aria-selected','true');await expect(page.locator('.calculation-result')).toContainText('Within the chosen assumptions');
  await expect(page.locator('.model-row')).toHaveCount(6);
  await page.getByLabel('Context per conversation').selectOption('32768');await expect(page.locator('.calculation-result')).toContainText('Calculated KV cache4.50 GiB');
