@@ -238,7 +238,7 @@ GitHub login, a publication was kept in that account for 180 days and listed,
 a delete with the session answered 200 with the link at 404, and sign-out
 worked.
 
-Sign-in was exercised only against `test-support/fake-oauth.mjs`, a loopback
+Every other sign-in was made against `test-support/fake-oauth.mjs`, a loopback
 OAuth 2.0 provider wired to the generic (Kimi) provider slot through a
 git-ignored `.dev.vars`. Checked by hand that way, against the local Pages
 runtime:
