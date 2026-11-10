@@ -515,6 +515,34 @@ main.wrap > .hero {
   border: 0;
 }
 
+/* ---------- publications from this tab (survives a reload) ---------- */
+/* The notice is inserted above the hero after load; scroll anchoring would then
+   move a reloaded page down by the notice's height, hiding it. */
+:root:has(main.wrap > .published-notice) {
+  overflow-anchor: none;
+}
+main.wrap > .published-notice {
+  margin: 24px 0 0;
+  padding: 20px 24px;
+  border: 1px solid var(--ok);
+  border-radius: var(--r-card);
+  background: var(--bg);
+  font-size: 13px;
+  line-height: 20px;
+}
+.published-notice-entry + .published-notice-entry {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.published-notice [data-published-dismiss] {
+  margin-top: 8px;
+}
+@media (max-width: 720px) {
+  main.wrap > .published-notice {
+    padding: 16px 16px;
+  }
+}
+
 /* ---------- 06 install ---------- */
 .install {
   display: grid;

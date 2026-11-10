@@ -16,6 +16,96 @@ const importProgress = document.querySelector("[data-import-progress]");
 let generation = 0;
 let publishing = false;
 let importing;
+/* A publication from this tab survives a reload: its link, expiry and account
+   state, never the delete token or any snapshot content. */
+const PUBLICATIONS_KEY = "xsnapshot:publications";
+const PUBLICATION_LIMIT = 10;
+const PUBLICATION_ID = /^[a-f0-9]{32}$/;
+function deleteToken(id) {
+  try { return sessionStorage.getItem(`xsnapshot:delete:${id}`) || ""; } catch { return ""; }
+}
+/** Shape-checked entries only: an id, its own path, and inert text fields. */
+function storedPublications() {
+  let raw;
+  try { raw = sessionStorage.getItem(PUBLICATIONS_KEY); } catch { return []; }
+  if (typeof raw !== "string" || !raw) return [];
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { return []; }
+  if (!Array.isArray(parsed)) return [];
+  const kept = [];
+  for (const entry of parsed) {
+    if (!entry || typeof entry !== "object") continue;
+    const { id, path } = entry;
+    if (typeof id !== "string" || !PUBLICATION_ID.test(id) || path !== `/s/${id}`) continue;
+    if (kept.some(item => item.id === id)) continue;
+    kept.push({
+      id,
+      path,
+      expires_at: typeof entry.expires_at === "string" ? entry.expires_at : "",
+      owner: entry.owner === true,
+      published_at: typeof entry.published_at === "string" ? entry.published_at : "",
+    });
+    if (kept.length === PUBLICATION_LIMIT) break;
+  }
+  return kept;
+}
+function writePublications(entries) {
+  try {
+    if (entries.length) sessionStorage.setItem(PUBLICATIONS_KEY, JSON.stringify(entries));
+    else sessionStorage.removeItem(PUBLICATIONS_KEY);
+  } catch {
+    // Storage is a convenience: the result card and the receipt stay the record.
+  }
+}
+function rememberPublication({ id, path, expires_at, owner }) {
+  const entry = { id, path, expires_at: expires_at || "", owner: owner === true, published_at: new Date().toISOString() };
+  writePublications([entry, ...storedPublications().filter(item => item.id !== id)].slice(0, PUBLICATION_LIMIT));
+  // A reload of this page will show the notice at the top: do not restore today's deep scroll.
+  try { history.scrollRestoration = "manual"; } catch { /* not supported */ }
+}
+function publishedEntry(entry) {
+  const url = new URL(entry.path, location.origin).href;
+  const fine = el("p", { class: "fine" });
+  const day = isoDay(entry.expires_at);
+  if (day) fine.append(`Expires ${day} (UTC).`);
+  if (entry.owner) fine.append(" Kept in your account. ", el("a", { href: "/account" }, ["Account page"]));
+  const actions = el("div", { class: "recovery-actions" });
+  const token = deleteToken(entry.id);
+  if (token) actions.append(smallButton("Copy delete token", token));
+  actions.append(el("a", { class: "text-link", href: "/recover" }, ["Recovery page"]));
+  return el("div", { class: "published-notice-entry", "data-published-entry": entry.id }, [
+    el("p", { class: "command-line" }, [el("a", { href: entry.path }, [url]), smallButton("Copy link", url)]),
+    fine,
+    actions,
+  ]);
+}
+function publishedNotice(entries) {
+  const section = el("section", { class: "published-notice", "data-published-notice": "", "aria-labelledby": "published-notice-title" }, [
+    el("p", { class: "kicker", id: "published-notice-title" }, ["Published from this tab"]),
+  ]);
+  for (const entry of entries) section.append(publishedEntry(entry));
+  const dismiss = el("button", { type: "button", class: "ghost", "data-published-dismiss": "" }, ["Dismiss"]);
+  dismiss.addEventListener("click", () => {
+    section.remove();
+    writePublications([]);
+    document.querySelector("#share")?.focus();
+  });
+  section.append(dismiss);
+  return section;
+}
+{
+  // A missing delete token means the snapshot was deleted from this tab (or the
+  // token was never kept), so the entry is dropped and the pruned list written back.
+  const stored = storedPublications();
+  const live = stored.filter(entry => deleteToken(entry.id));
+  if (live.length !== stored.length) writePublications(live);
+  if (live.length) {
+    document.querySelector("main")?.prepend(publishedNotice(live));
+    // A reload would restore the old scroll position, deep in a page that no longer
+    // holds the record; start at the top, where the notice is.
+    try { history.scrollRestoration = "manual"; } catch { /* not supported */ }
+  }
+}
 let destinationListeners;
 function beginImport() {
   importing?.abort();
@@ -33,7 +123,9 @@ function progress(turn, message) {
 function rejection(turn, message) {
   if (turn !== generation) return;
   importProgress.textContent = "";
-  stage.replaceChildren(banner(message, "alert"));
+  const alert = banner(message, "alert");
+  stage.replaceChildren(alert);
+  alert.scrollIntoView?.({ block: "nearest" });
 }
 
 for (const button of document.querySelectorAll("[data-copy]")) {
@@ -63,6 +155,11 @@ if (drop && input && stage && importProgress) {
       if (publishing) return;
       const files = [...picker.files];
       if (files.length) { const { turn, signal } = beginImport(); load(files, turn, signal); }
+      else if (picker.hasAttribute("data-folder")) {
+        // A cancelled dialog fires no change; an empty folder is a real choice.
+        const { turn } = beginImport();
+        rejection(turn, "This folder has no files. Choose the complete dated snapshot folder the collector wrote.");
+      }
     });
   }
   sample?.addEventListener("click", async () => {
@@ -104,6 +201,17 @@ function announceLoaded(imported, isSample, render) {
     dropStatus.textContent = isSample
       ? "Synthetic sample loaded below as a JSON-only preview. Nothing was uploaded."
       : `${imported.directory ? "Snapshot folder" : "snapshot.json"}${typeof id === "string" && id ? ` ${id.slice(0, 80)}` : ""} loaded below. Nothing was uploaded.`;
+    // The status text stays a full sentence; the jump is an element after it.
+    const review = el("a", { class: "text-link", href: "#publish-review", "data-review-link": "" }, ["Go to the publish\u00a0review\u00a0", el("span", { "aria-hidden": "true" }, ["↓"])]);
+    review.addEventListener("click", event => {
+      event.preventDefault();
+      const heading = document.querySelector("#publish-review");
+      if (!heading) return;
+      // Instant: the page's smooth scrolling would leave the heading off screen while focused.
+      heading.scrollIntoView?.({ block: "start", behavior: "instant" });
+      heading.focus({ preventScroll: true });
+    });
+    dropStatus.append(review);
   }
   const heading = render.querySelector(".block > h2");
   if (heading) {
@@ -128,7 +236,7 @@ function publishPanel(imported, turn, isSample = false) {
   const workbench = gate.ok ? createWorkbench({data:gate.data,mode:"local"}) : null;
   const panel = el("section", { class: "publish" }, [
     el("p", { class: "eyebrow" }, ["Local review → optional publish"]),
-    el("h2", {}, [verified && gate.ok ? "Ready for your review" : "Preview only"]),
+    el("h2", { id: "publish-review", tabindex: -1 }, [verified && gate.ok ? "Ready for your review" : "Preview only"]),
     el("p", {}, ["Only snapshot.json is published. Report and artifact bodies stay in this browser. An unlisted link is readable by anyone who has it. Save the delete token."]),
   ]);
   if (report) {
@@ -238,9 +346,9 @@ function publishPanel(imported, turn, isSample = false) {
       if (response.status !== 201 && !(response.status === 200 && body?.replayed === true)) throw new Error("uncertain publish response");
       if (!matchingPublication(body,receipt)) throw new Error("unexpected response");
       status.textContent = "Published. Save your link and delete token below.";
-      const recovery = result.querySelector('.recovery-card');
-      if (recovery) recovery.open = false;
-      result.append(published(body, publicationOutcome(body, receipt), { keep, me }));
+      const outcome = publicationOutcome(body, receipt);
+      rememberPublication({ id: body.id, path: body.path, expires_at: outcome.expiresAt, owner: outcome.owner });
+      result.append(published(body, outcome, { keep, me }));
       workbench?.replaceWith(createWorkbench({data:gate.data,mode:"shared",id:body.id}));
       status.focus();
     } catch {
