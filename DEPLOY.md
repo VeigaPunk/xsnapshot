@@ -171,7 +171,7 @@ future work and needs Joao.
 
 ```bash
 curl -sI https://xsnapshot.app/ | head -5          # 200, HTML
-curl -s https://xsnapshot.app/robots.txt           # Disallow /s/ /api/
+curl -s https://xsnapshot.app/robots.txt           # Allow: /, no Disallow, the Sitemap line
 curl -sI https://xsnapshot.app/install.sh | grep -i content-type   # text/plain
 curl -s https://xsnapshot.app/install.sh | bash -n && echo syntax-ok
 curl -s -X POST https://xsnapshot.app/api/snapshots \

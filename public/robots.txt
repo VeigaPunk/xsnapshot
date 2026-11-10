@@ -1,5 +1,3 @@
 User-agent: *
 Allow: /
-Disallow: /s/
-Disallow: /api/
 Sitemap: https://xsnapshot.app/sitemap.xml

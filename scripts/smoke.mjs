@@ -63,6 +63,10 @@ for (const [path, status, type] of [
   check(`route ${path}`, result.response.status === status && (type === null || (result.response.headers.get("content-type") || "").includes(type)));
 }
 
+// A shared link is useless to an agent that honours robots.txt if the paths are disallowed.
+const robots = await request("/robots.txt");
+check("robots.txt lets agents fetch shared links and the raw JSON", !/^\s*Disallow:\s*\/(s|api)(\/|\s|$)/mi.test(robots.text));
+
 const missingId = "0".repeat(32);
 const unknownPath = "/nope";
 const missingPage = await request(`/s/${missingId}`, {headers: {accept: "text/html"}});
