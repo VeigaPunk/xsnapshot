@@ -2,7 +2,7 @@ import { acceptsHtml, securityHeaders } from "../_lib/security.js";
 import { escapeForScriptJson, isSnapshotId } from "../../public/assets/schema.js";
 import { deleteSnapshot } from "../_lib/snapshot-delete.js";
 import { json, methodNotAllowed, requireBucket, routeId, storageResponse } from "../_lib/http.js";
-import { objectKey } from "../_lib/store.js";
+import { findSnapshot } from "../_lib/store.js";
 import { shareSummary } from "../_lib/share-summary.js";
 
 export async function onRequestGet(context) {
@@ -12,10 +12,10 @@ export async function onRequestGet(context) {
   if (!isSnapshotId(id)) return notFound(context);
 
   return storageResponse(async () => {
-    const object = await context.env.SNAPSHOTS.get(objectKey(id));
-    if (!object) return notFound(context);
+    const found = await findSnapshot(context.env.SNAPSHOTS, id);
+    if (!found) return notFound(context);
 
-    const raw = await object.text();
+    const raw = await found.object.text();
     const shell = await loadShell(context);
     const embedded = `<script type="application/json" id="xsnapshot-data">${escapeForScriptJson(raw)}</script>`;
     if (!shell.includes("<!--SNAPSHOT-->")) {
@@ -24,12 +24,15 @@ export async function onRequestGet(context) {
         message: "view.html is missing the snapshot marker.",
       }, 500);
     }
-    const html = shell.replace("<!--SNAPSHOT-->", () => shareSummary(raw, id) + embedded);
-    return new Response(html, { status: 200, headers: successHeaders(id) });
+    const content = found.expiresAt
+      ? shell.replace(/<main id="xsnapshot-app"([^>]*)>/, (_, attributes) => `<main id="xsnapshot-app" data-expires="${htmlAttribute(found.expiresAt)}"${attributes}>`)
+      : shell;
+    const html = content.replace("<!--SNAPSHOT-->", () => shareSummary(raw, id) + embedded);
+    return new Response(html, { status: 200, headers: successHeaders(id, found.expiresAt) });
   }, {request: context.request});
 }
 
-function successHeaders(id) {
+function successHeaders(id, expiresAt = null) {
   return securityHeaders({
     "content-type": "text/html; charset=utf-8",
     "cache-control": "private, no-store",
@@ -37,6 +40,7 @@ function successHeaders(id) {
     "x-robots-tag": "noindex, nofollow",
     "referrer-policy": "no-referrer",
     "link": `</api/snapshots/${id}>; rel="alternate"; type="application/json"`,
+    ...(expiresAt ? { "x-snapshot-expires": expiresAt } : {}),
   });
 }
 
@@ -51,9 +55,9 @@ export async function onRequestHead(context) {
   if (!isSnapshotId(id)) return notFound(context, true);
 
   return storageResponse(async () => {
-    const object = await context.env.SNAPSHOTS.head(objectKey(id));
-    return object
-      ? new Response(null, { status: 200, headers: successHeaders(id) })
+    const found = await findSnapshot(context.env.SNAPSHOTS, id, { head: true });
+    return found
+      ? new Response(null, { status: 200, headers: successHeaders(id, found.expiresAt) })
       : notFound(context, true);
   }, { head: true, request: context.request });
 }
@@ -134,6 +138,10 @@ function fallbackShell() {
   <script type="module" src="/assets/viewer.js"></script>
 </body>
 </html>`;
+}
+
+function htmlAttribute(value) {
+  return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 }
 
 function text(message, status, head = false) {
