@@ -156,11 +156,20 @@ const leaked = await request("/api/snapshots", {
 });
 check("private key rejected", leaked.response.status === 400 && leaked.json.error === "private_key");
 
+const me = await request("/api/me");
+check("account endpoint reports signed out", me.response.status === 200
+ && me.json?.signed_in === false && Array.isArray(me.json.providers)
+ && (me.response.headers.get("cache-control") || "").includes("no-store"));
+const account = await request("/account");
+check("account page is served", account.response.status === 200
+ && (account.response.headers.get("content-type") || "").includes("text/html"));
+
 const published = await request("/api/snapshots", {
   method: "POST",
   headers: { "content-type": "application/json" },
   body: fixtureText,
 });
+check("anonymous publication carries owner flag", published.json.owner === false && !("rotated_id" in published.json));
 check("publish returns id and token", published.response.status === 201
   && /^[0-9a-f]{32}$/.test(published.json.id)
   && typeof published.json.delete_token === "string"
