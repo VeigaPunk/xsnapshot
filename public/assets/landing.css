@@ -6,7 +6,7 @@
 
 main.wrap > section {
   border-top: 1px solid var(--line);
-  padding: 72px 0;
+  padding: 56px 0;
 }
 main.wrap > .hero {
   border-top: 0;
@@ -174,14 +174,14 @@ main.wrap > .hero {
   border-top: 1px solid var(--line);
 }
 .use-list li {
-  padding: 22px 0;
+  padding: 16px 0;
   border-bottom: 1px solid var(--line);
 }
 .use-list h3 {
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 .use-list p {
-  max-width: 60ch;
+  max-width: 72ch;
   margin-bottom: 8px;
   color: var(--muted);
   font-size: 14px;
@@ -205,12 +205,29 @@ main.wrap > .hero {
   inset: 0 -4px;
 }
 .context-note {
-  grid-column: 2;
   max-width: 72ch;
-  margin: 0;
+  margin: 20px 0 0;
   color: var(--muted);
   font-size: 12px;
   line-height: 17px;
+}
+
+/* 03 uses: one compact row per tool, the link left and its line right */
+.uses-body {
+  min-width: 0;
+}
+.uses .use-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  gap: 0 16px;
+  align-items: baseline;
+  padding: 0;
+}
+.uses .use-list a {
+  margin-block: 0;
+}
+.uses .use-list p {
+  margin: 0;
 }
 
 /* 01 ask: the message you would send, then the questions it answers */
@@ -242,22 +259,7 @@ main.wrap > .hero {
 
 /* ---------- 04 boundary: one ledger, two columns ---------- */
 .boundary-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0 64px;
-  align-items: end;
-  margin-bottom: 36px;
-}
-.boundary-head .eyebrow {
-  grid-column: 1 / -1;
-}
-.boundary-head > p:last-child {
-  justify-self: end;
-  max-width: 46ch;
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 20px;
+  margin-bottom: 30px;
 }
 .ledger {
   display: grid;
@@ -285,7 +287,7 @@ main.wrap > .hero {
   letter-spacing: -0.03em;
 }
 .ledger p {
-  max-width: 52ch;
+  max-width: 64ch;
   color: var(--muted);
   font-size: 14px;
   line-height: 20px;
@@ -370,8 +372,6 @@ main.wrap > .hero {
   line-height: 20px;
 }
 .steps strong {
-  display: block;
-  margin-bottom: 4px;
   color: var(--text);
 }
 .drop {
@@ -604,12 +604,12 @@ main.wrap > .published-notice {
 /* ---------- responsive ---------- */
 @media (min-width: 1500px) {
   main.wrap > section {
-    padding: 88px 0;
+    padding: 72px 0;
   }
 }
 @media (max-width: 1000px) {
   main.wrap > section {
-    padding: 56px 0;
+    padding: 44px 0;
   }
   .hero,
   .ask,
@@ -638,10 +638,9 @@ main.wrap > .published-notice {
   .commit,
   .uses,
   .import-grid,
-  .install,
-  .boundary-head {
+  .install {
     grid-template-columns: minmax(0, 1fr);
-    gap: 40px;
+    gap: 30px;
   }
   .hero-copy,
   .hero .record {
@@ -653,19 +652,10 @@ main.wrap > .published-notice {
   .install .section-lead {
     position: static;
   }
-  .context-note {
-    grid-column: auto;
-  }
-  .boundary-head {
-    gap: 20px;
-  }
-  .boundary-head > p:last-child {
-    justify-self: start;
-  }
 }
 @media (max-width: 720px) {
   main.wrap > section {
-    padding: 44px 0;
+    padding: 30px 0;
   }
   .hero h1 {
     font-size: clamp(36px, 11vw, 56px);
@@ -703,9 +693,27 @@ main.wrap > .published-notice {
   .file-hash {
     display: none;
   }
+  /* the folder keeps its three kinds of file: the publishable JSON, the report, the seal */
+  .hero .file-list li:nth-child(n+4) {
+    display: none;
+  }
+  .section-lead h2 {
+    margin-bottom: 12px;
+  }
+  .use-list li {
+    padding: 12px 0;
+  }
   .spec-list > div {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px 0;
+  }
+  .uses .use-list li {
     grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
+  }
+  .uses .use-list p {
+    margin-top: -8px;
+    padding-bottom: 12px;
   }
   .steps li {
     grid-template-columns: 24px minmax(0, 1fr);
