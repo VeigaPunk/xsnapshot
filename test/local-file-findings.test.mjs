@@ -29,10 +29,14 @@ async function until(predicate) {
  for (let i = 0; i < 400; i++) { if (predicate()) return; await new Promise(resolve => setTimeout(resolve, 5)); }
  assert.fail('DOM state did not settle');
 }
-async function browser(t, {fetch = async () => { throw Error('unexpected network request'); }} = {}) {
+async function browser(t, {me = {signed_in: false, providers: []}, fetch = async () => { throw Error('unexpected network request'); }} = {}) {
  const dom = new JSDOM(page('index.html'), {url: 'https://example.test/'});
+ // The account state is answered here, so a test's own fetch only sees its own requests.
+ const answer = (url, options) => url === '/api/me'
+  ? Promise.resolve(new Response(JSON.stringify(me), {status: 200, headers: {'content-type': 'application/json'}}))
+  : fetch(url, options);
  const saved = new Map();
- for (const [key, value] of Object.entries({document: dom.window.document, Node: dom.window.Node, location: dom.window.location, sessionStorage: dom.window.sessionStorage, navigator: {clipboard: {writeText: async () => {}}}, fetch})) {
+ for (const [key, value] of Object.entries({document: dom.window.document, Node: dom.window.Node, location: dom.window.location, sessionStorage: dom.window.sessionStorage, navigator: {clipboard: {writeText: async () => {}}}, fetch: answer})) {
   saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
   Object.defineProperty(globalThis, key, {value, configurable: true, writable: true});
  }

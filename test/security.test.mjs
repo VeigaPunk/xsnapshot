@@ -27,7 +27,8 @@ test('static and Function security policies stay identical and contain no unsafe
 });
 test('shared HTML, raw JSON and bodyless HEAD have explicit protections without changing content',async()=>{
  const env={SNAPSHOTS:{get:async()=>({text:async()=>raw,arrayBuffer:async()=>new TextEncoder().encode(raw).buffer}),head:async()=>({})}};
- const html=await page({env,params,request});protectedResponse(html);assert.match(await html.text(),/xsnapshot-data/);
+ const html=await page({env,params,request:new Request(request.url,{headers:{accept:'text/html'}})});protectedResponse(html);assert.match(await html.text(),/xsnapshot-data/);
+ const sheet=await page({env,params,request});protectedResponse(sheet);assert.match(sheet.headers.get('content-type'),/^text\/markdown/);
  const data=await onRequestGet({env,params,request});protectedResponse(data);assert.equal(await data.text(),raw);
  const head=await onRequestHead({env,params,request});protectedResponse(head);assert.equal(await head.text(),'');
 });

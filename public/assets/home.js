@@ -2,7 +2,8 @@ import { inspectPublishText } from "./schema.js";
 import { importSnapshot, droppedFiles } from "./import.js";
 import { renderSnapshot } from "./viewer.js";
 import { createWorkbench } from "./workbench.js";
-import { createPublication, matchingPublication, publicationHeaders, recoveryText } from "./publication.js";
+import { createPublication, matchingPublication, publicationHeaders, publicationOutcome, recoveryText } from "./publication.js";
+import { ANONYMOUS_DAYS, HISTORY_LIMIT, OWNED_DAYS, fetchMe, isFull, isoDay, oldestSnapshot, providerName } from "./account-state.js";
 
 const drop = document.querySelector("[data-drop]");
 const input = document.querySelector("[data-file]");
@@ -15,6 +16,7 @@ const importProgress = document.querySelector("[data-import-progress]");
 let generation = 0;
 let publishing = false;
 let importing;
+let destinationListeners;
 function beginImport() {
   importing?.abort();
   importing = new AbortController();
@@ -111,6 +113,9 @@ function announceLoaded(imported, isSample, render) {
   }
 }
 function publishPanel(imported, turn, isSample = false) {
+  destinationListeners?.abort();
+  // The document's own AbortController: its signals are the ones its listeners accept.
+  destinationListeners = new (document.defaultView?.AbortController || AbortController)();
   const { text, gate, verified, report, reasons, localFindings = [] } = imported;
   const reviewed = checkbox(imported.directory
     ? "I reviewed this REPORT.md, the excluded-material list, and the identifier scan. I want to publish only this snapshot JSON."
@@ -139,14 +144,74 @@ function publishPanel(imported, turn, isSample = false) {
   // Present only with local findings, so a clean capture keeps today's DOM.
   const acknowledged = localFindings.length ? checkbox(`I checked the ${plural(localFindings.length, "local file")} reported above. They stay on this machine; only snapshot.json is published.`) : null;
   if (acknowledged) { acknowledged.label.classList.add("local-ack"); acknowledged.input.setAttribute("data-local-ack", ""); panel.append(acknowledged.label); }
+  // Where the link goes: its own block, so the review checkbox stays a direct child of .publish.
+  const destination = verified && gate.ok && !isSample ? el("div", { class: "publish-destination", "data-publish-destination": "" }) : null;
+  if (destination) panel.append(destination);
   panel.append(button, status, result);
   if (workbench) panel.append(workbench);
   let submitted = false;
   let receipt;
-  const sync = () => { button.disabled = submitted || publishing || turn !== generation || !verified || !gate.ok || !reviewed.input.checked || (acknowledged !== null && !acknowledged.input.checked); };
+  let me = null;
+  let choice = null;
+  let checking = 0;
+  const destinationId = `publish-destination-${turn}`;
+  const signal = destinationListeners.signal;
+  const check = async () => {
+    if (!destination) return;
+    const started = ++checking;
+    const state = await fetchMe({ signal });
+    if (started !== checking || turn !== generation || submitted || publishing) return;
+    me = state;
+    renderDestination();
+  };
+  const renderDestination = () => {
+    if (!destination) return;
+    const children = [el("p", { class: "kicker", id: destinationId }, ["Where it goes"])];
+    if (me?.signedIn) {
+      const name = `publish-destination-${turn}`;
+      const account = el("input", { type: "radio", name, "data-destination": "account" });
+      const anonymous = el("input", { type: "radio", name, "data-destination": "anonymous" });
+      account.checked = choice !== "anonymous";
+      anonymous.checked = choice === "anonymous";
+      const who = me.label || `${providerName(me.provider)} account`;
+      const accountText = [`Keep it in your account, signed in as ${who} (${providerName(me.provider)}). It stays up ${OWNED_DAYS} days and is listed on your account page.`];
+      if (isFull(me)) {
+        const oldest = oldestSnapshot(me);
+        accountText.push(` Your account already holds ${me.limit}, so publishing this one deletes the oldest: ${oldest?.host || "host not recorded"}, published ${oldest?.publishedAt || ""}.`);
+      }
+      const accountLabel = el("label", { class: "check" }, [account, ...accountText]);
+      const anonymousLabel = el("label", { class: "check" }, [anonymous, `Publish without the account. The link lasts ${ANONYMOUS_DAYS} days and is not listed.`]);
+      const choose = () => { choice = account.checked ? "account" : "anonymous"; };
+      account.addEventListener("change", choose, { signal });
+      anonymous.addEventListener("change", choose, { signal });
+      children.push(el("div", { role: "radiogroup", "aria-labelledby": destinationId }, [accountLabel, anonymousLabel]));
+    } else if (me && me.providers.length) {
+      children.push(el("p", { class: "fine" }, [`Without an account this link lasts ${ANONYMOUS_DAYS} days. Signed in, it would stay up ${OWNED_DAYS} days and be listed in your account, which keeps your last ${HISTORY_LIMIT}.`]));
+      const signin = el("a", { class: "text-link", href: "/account", target: "_blank", rel: "noopener", "data-account-signin": "" }, ["Sign in to keep it\u00a0", el("span", { "aria-hidden": "true" }, ["↗"])]);
+      const recheck = el("button", { type: "button", class: "ghost", "data-account-recheck": "" }, ["I signed in, check again"]);
+      recheck.addEventListener("click", check, { signal });
+      children.push(el("div", { class: "recovery-actions" }, [signin, recheck]));
+      children.push(el("p", { class: "fine" }, ["Sign-in opens in a new tab, so this review stays loaded here."]));
+    } else {
+      children.push(el("p", { class: "fine" }, [`Without an account this link lasts ${ANONYMOUS_DAYS} days.`]));
+    }
+    destination.replaceChildren(...children);
+    sync();
+  };
+  const sync = () => {
+    button.disabled = submitted || publishing || turn !== generation || !verified || !gate.ok || !reviewed.input.checked || (acknowledged !== null && !acknowledged.input.checked);
+    for (const radio of destination ? destination.querySelectorAll("input[type=radio]") : []) radio.disabled = submitted || publishing;
+  };
   reviewed.input.addEventListener("change", sync); acknowledged?.input.addEventListener("change", sync); sync();
+  if (destination) {
+    renderDestination();
+    document.defaultView?.addEventListener("focus", check, { signal });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); }, { signal });
+    check();
+  }
   button.addEventListener("click", async () => {
     if (button.disabled || turn !== generation || !inspectPublishText(text).ok) return;
+    const keep = me?.signedIn === true && destination?.querySelector('[data-destination="account"]')?.checked === true;
     publishing = true; submitted = true; sync();
     for (const control of [input, folder, sample].filter(Boolean)) control.disabled = true;
     status.textContent = "Publishing your reviewed snapshot…";
@@ -156,7 +221,7 @@ function publishPanel(imported, turn, isSample = false) {
         const saved = remember(receipt.id,receipt.delete_token);
         result.append(recoveryCard(receipt,saved));
       }
-      const response = await fetch("/api/snapshots", { method: "POST", headers: publicationHeaders(receipt), body: text, credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" });
+      const response = await fetch("/api/snapshots", { method: "POST", headers: publicationHeaders(receipt), body: text, credentials: keep ? "same-origin" : "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" });
       const body = await response.json().catch(() => ({}));
       // Only the API’s pre-write validation responses are safe to retry. A 5xx may follow
       // a committed write or come from an intermediary after the write.
@@ -175,7 +240,7 @@ function publishPanel(imported, turn, isSample = false) {
       status.textContent = "Published. Save your link and delete token below.";
       const recovery = result.querySelector('.recovery-card');
       if (recovery) recovery.open = false;
-      result.append(published(body));
+      result.append(published(body, publicationOutcome(body, receipt), { keep, me }));
       workbench?.replaceWith(createWorkbench({data:gate.data,mode:"shared",id:body.id}));
       status.focus();
     } catch {
@@ -269,7 +334,7 @@ function recoveryCard(receipt,saved) {
   return card;
 }
 
-function published(body) {
+function published(body, outcome, { keep, me }) {
   const url = new URL(body.path, location.origin).href;
   const curl = `curl -X DELETE -H "Authorization: Bearer ${body.delete_token}" ${location.origin}${body.delete_path}`;
   const wrap = document.createElement("div");
@@ -285,6 +350,25 @@ function published(body) {
   wrap.append(
     el("p", {}, ["Unlisted link"]),
     el("p", { class: "command-line" }, [link, copyLink]),
+  );
+  if (outcome.expiresAt) {
+    wrap.append(
+      el("p", {}, ["Expires"]),
+      el("p", { class: "muted", "data-result-expires": "" }, [`${isoDay(outcome.expiresAt)} (UTC). ${outcome.owner ? `Kept in your account for ${OWNED_DAYS} days.` : `This link lasts ${ANONYMOUS_DAYS} days.`}`]),
+    );
+  }
+  if (outcome.owner) {
+    wrap.append(el("p", { class: "muted", "data-result-account": "" }, ["Listed on your ", el("a", { href: "/account" }, ["account page"]), "."]));
+    if (outcome.rotatedId) {
+      const rotated = me?.snapshots?.find(item => item.id === outcome.rotatedId);
+      const described = rotated ? `${rotated.host || "host not recorded"}, published ${rotated.publishedAt}` : `/s/${outcome.rotatedId}`;
+      wrap.append(el("p", { class: "muted", "data-result-rotated": "" }, ["Your account was full, so the oldest snapshot was deleted: ", described, "."]));
+    }
+  }
+  if (keep && !outcome.owner) {
+    wrap.append(el("p", { class: "muted", "data-result-not-kept": "" }, ["Not kept in your account: the site did not see you signed in when it was published. ", outcome.expiresAt ? "" : `This link lasts ${ANONYMOUS_DAYS} days.`]));
+  }
+  wrap.append(
     el("p", {}, ["Delete token"]),
     el("p", { class: "command-line" }, [token, copyToken]),
     el("p", { class: "muted" }, ["Kept in this tab until you close it, so the snapshot page can offer delete. It is not sent anywhere else."]),

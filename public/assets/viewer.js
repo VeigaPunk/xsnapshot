@@ -2,6 +2,7 @@ import { createInventoryTable, printInventories } from './inventory.js';
 import { SCHEMA, scanSnapshot, validateSnapshot } from "./schema.js";
 import { createWorkbench } from "./workbench.js";
 import { deletionResult } from "./deletion.js";
+import { fetchMe, isoDay, providerName } from "./account-state.js";
 
 const KNOWN_KEYS = new Set([
   "schema", "snapshot_id", "captured_at", "collector", "host", "os", "omarchy",
@@ -32,16 +33,16 @@ const SCAN_LABELS = {
 // Whose record this is, said plainly: the Summary pill and the page eyebrow.
 const MODES = {
   sample: { pill: "Synthetic sample", eyebrow: () => "Synthetic sample · read-only" },
-  shared: { pill: "Shared · unlisted", eyebrow: (data) => `Shared snapshot · unlisted · captured ${captureDate(data)}` },
+  shared: { pill: "Shared · unlisted", eyebrow: (data, expires) => `Shared snapshot · unlisted · captured ${captureDate(data)}${expires ? ` · expires ${expires}` : ""}` },
   local: { pill: "Local preview", eyebrow: () => "Local preview · nothing uploaded" },
 };
 function captureDate(data) {
   const value = data && typeof data.captured_at === "string" ? data.captured_at : "";
   return /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : "date not recorded";
 }
-function markMode(mode, data) {
+function markMode(mode, data, expires = "") {
   const target = document.querySelector("[data-viewer-mode]");
-  if (target) target.textContent = MODES[mode].eyebrow(data);
+  if (target) target.textContent = MODES[mode].eyebrow(data, expires);
 }
 
 export function renderSnapshot(root, data, { mode = "local" } = {}) {
@@ -151,10 +152,11 @@ export async function boot(root) {
     }
     const shareId = location.pathname.match(/^\/s\/([0-9a-f]{32})$/)?.[1];
     const mode = shareId ? "shared" : "local";
+    const expires = shareId ? isoDay(root.getAttribute("data-expires")) : "";
     const rendered = renderSnapshot(root, data, { mode });
-    if (rendered.ok) markMode(mode, data);
+    if (rendered.ok) markMode(mode, data, expires);
     if (rendered.ok && shareId) root.prepend(createWorkbench({data,mode:"shared",id:shareId}));
-    root.append(deletePanel());
+    root.append(deletePanel({ expires }));
     revealHash(root);
     return;
   }
@@ -743,7 +745,7 @@ function trackSections(navs, blocks, controller) {
   return update;
 }
 
-function deletePanel() {
+function deletePanel({ expires = "" } = {}) {
   const match = location.pathname.match(/^\/s\/([0-9a-f]{32})$/);
   if (!match) return el("span");
   const id = match[1];
@@ -763,10 +765,17 @@ function deletePanel() {
   const button = el("button", { type: "submit", disabled: "" }, ["Delete snapshot"]);
   let deleting = false;
   let deleted = false;
+  let owner = false;
+  const heading = el("h2", { tabindex: "-1" }, ["Remove the shared copy"]);
+  const expiry = expires
+    ? el("p", { class: "muted", "data-share-expires": "" }, [`This link expires on ${expires} (UTC). After that it stops working.`])
+    : null;
+  const tokenLabel = el("label", { class: "delete-label", for: "delete-token" }, ["Delete token"]);
   const form = el("form", { class: "delete" }, [
-    el("h2", { tabindex: "-1" }, ["Remove the shared copy"]),
+    heading,
+    expiry,
     el("p", { class: "muted" }, ["Anyone with the link can read this snapshot. Deleting removes the stored JSON and shared page, not copies others saved or your local files. Keep your private recovery receipt if publication was interrupted."]),
-    el("label", { class: "delete-label", for: "delete-token" }, ["Delete token"]),
+    tokenLabel,
     input,
     el("label", { class: "check" }, [consent, " I want to delete this published snapshot."]),
     button, status,
@@ -777,19 +786,47 @@ function deletePanel() {
     input.disabled = deleting || deleted;
     consent.disabled = deleting || deleted;
   };
+  const enterOwner = state => {
+    owner = true;
+    tokenLabel.hidden = true;
+    input.hidden = true;
+    form.setAttribute("data-owner", "");
+    (expiry || heading).after(el("p", { class: "muted", "data-owner-note": "" }, [
+      "This snapshot is in your account (signed in as ", state.label,
+      `, ${providerName(state.provider)}), so you can delete it without the token.`,
+    ]));
+  };
+  const leaveOwner = () => {
+    owner = false;
+    tokenLabel.hidden = false;
+    input.hidden = false;
+    form.removeAttribute("data-owner");
+    form.querySelector("[data-owner-note]")?.remove();
+  };
   consent.addEventListener("change", sync);
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (deleting || deleted || !consent.checked) return;
-    if (!input.value.trim()) { status.textContent = "Enter the delete token first."; input.focus(); return; }
+    if (!owner && !input.value.trim()) { status.textContent = "Enter the delete token first."; input.focus(); return; }
+    const asOwner = owner;
+    let refocus = false;
     deleting = true; sync();
     status.textContent = "Deleting from this site. Keep this page open until the result is known…";
     try {
-      const response = await fetch(`/api/snapshots/${id}`, {
+      const response = await fetch(`/api/snapshots/${id}`, asOwner ? {
+        method: "DELETE", headers: { accept: "application/json" },
+        credentials: "same-origin", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
+      } : {
         method: "DELETE", headers: { authorization: `Bearer ${input.value.trim()}` },
         credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
       });
       const body = await response.json().catch(() => ({}));
+      if (asOwner && (response.status === 401 || response.status === 403)) {
+        status.textContent = "Your session did not allow this. Nothing was deleted. Use the delete token instead.";
+        leaveOwner();
+        refocus = true;
+        return;
+      }
       const outcome = deletionResult(response.status, body, id);
       status.textContent = outcome.message;
       if (outcome.deleted) {
@@ -801,7 +838,14 @@ function deletePanel() {
       status.textContent = deletionResult().message;
     } finally {
       deleting = false; consent.checked = false; sync();
+      // A disabled input cannot take focus, so the token field is focused once it is enabled again.
+      if (refocus) input.focus();
     }
+  });
+  fetchMe().then(state => {
+    if (!state?.signedIn || deleting || deleted) return;
+    if (!state.snapshots.some(item => item.id === id)) return;
+    enterOwner(state);
   });
   return form;
 }

@@ -1,0 +1,261 @@
+/* The account page (/account.html). Tokens, chrome, controls and notices stay
+   in tokens.css and base.css; this file is the account composition only. */
+.account-page {
+  padding: 72px 0;
+}
+.account-notice:empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.account-notice-warn {
+  border-color: var(--warn);
+}
+.account-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 64px;
+  align-items: start;
+}
+.account-head h1 {
+  margin-bottom: 24px;
+  font-size: clamp(36px, 4.4vw, 56px);
+}
+.account-panel {
+  min-width: 0;
+  padding: 30px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+}
+.account-panel > [data-account-view] {
+  min-width: 0;
+}
+
+/* signed out: the rules ledger, then one pill per provider */
+.account-rules {
+  margin: 0 0 24px;
+}
+.account-rules > div:first-child {
+  padding-top: 0;
+}
+.account-rules > div {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 20px;
+}
+.account-rules dt {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 20px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.account-rules dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.account-signin-title {
+  margin: 0 0 12px;
+  font-size: 17px;
+  line-height: 20px;
+  letter-spacing: -0.02em;
+}
+.account-providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.account-panel .banner {
+  margin: 0 0 12px;
+}
+
+/* signed in: who, then the list and the danger card below the grid */
+.account-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.account-who-id {
+  min-width: 0;
+}
+.account-who .kicker {
+  margin: 0 0 4px;
+}
+.account-label {
+  margin: 0;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.account-label strong {
+  font-weight: 700;
+}
+.account-snapshots,
+.account-danger {
+  margin-top: 40px;
+  min-width: 0;
+}
+.account-snapshots h2,
+.account-danger h2 {
+  margin-bottom: 12px;
+  font-size: 26px;
+  line-height: 29px;
+  letter-spacing: -0.03em;
+  word-spacing: -0.3em;
+}
+.account-snapshots h2:focus,
+.account-danger h2:focus {
+  outline: none;
+}
+.account-usage {
+  max-width: 72ch;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.account-empty p {
+  max-width: 64ch;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.account-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: account-entry;
+}
+.account-entry {
+  counter-increment: account-entry;
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+}
+.account-entry:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.account-entry::before {
+  content: counter(account-entry, decimal-leading-zero);
+  content: counter(account-entry, decimal-leading-zero) / "";
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.account-entry h3 {
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.account-facts {
+  margin: 0 0 12px;
+}
+.account-facts > div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr);
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 20px;
+}
+.account-facts > div:first-child {
+  padding-top: 0;
+}
+.account-facts dt {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 20px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.account-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.account-entry .command-line {
+  margin-bottom: 12px;
+}
+.account-entry .command-line a {
+  overflow-wrap: anywhere;
+}
+
+/* danger: the same colours as .delete button, on a --danger-edged card */
+.account-danger {
+  padding: 30px;
+  border: 1px solid var(--danger);
+  border-radius: var(--r-card);
+}
+.account-danger > p {
+  max-width: 64ch;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.account-danger-button {
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.account-danger-button:hover:not(:disabled) {
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
+  color: var(--text-strong);
+}
+.account-confirm {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.account-confirm > p {
+  max-width: 64ch;
+  color: var(--muted-raised);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.account-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .account-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+}
+@media (max-width: 720px) {
+  .account-page {
+    padding: 48px 0;
+  }
+  .account-panel,
+  .account-danger {
+    padding: 20px 16px;
+  }
+}
+@media (max-width: 480px) {
+  .account-rules > div,
+  .account-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .account-providers {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

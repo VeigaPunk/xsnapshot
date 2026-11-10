@@ -11,6 +11,17 @@ export async function createPublication() {
 export function matchingPublication(body,receipt) {
  return body!==null&&typeof body==='object'&&['id','path','delete_token','delete_path'].every(key=>typeof body[key]==='string'&&body[key]===receipt[key]);
 }
+/** The account fields of a publish answer are read here; the identity check above never changes. */
+export function publicationOutcome(body,receipt) {
+ const expires=body?.expires_at;
+ const expiresAt=typeof expires==='string'&&/^\d{4}-\d{2}-\d{2}/.test(expires)&&Number.isFinite(Date.parse(expires))?expires:'';
+ const rotated=body?.rotated_id;
+ return {
+  expiresAt,
+  owner:body?.owner===true,
+  rotatedId:typeof rotated==='string'&&/^[a-f0-9]{32}$/.test(rotated)&&rotated!==receipt.id?rotated:null,
+ };
+}
 export function publicationHeaders(receipt) {
  return {'content-type':'application/json','x-snapshot-id':receipt.id,'x-delete-token':receipt.delete_token};
 }
