@@ -2,7 +2,7 @@
 
 **Living plan (canonical UI):** [xsnapshot.app v0 project plan](https://cursor.com/canvas/store-e8681dec-b59a-4a06-97cf-e097f1b7c4b7/64fcdab6-842f-40a7-80e9-980c09709ed2)
 
-**Repo state (2026-11-10):** `main` @ `5943c41` and production serves `2ca8c8d` (deployment `6ab943b2`, the 2026-11-09 release). The 2026-11-10 polish round sits on branch `ship/polish` (base `5943c41`); it is **not merged** and **not deployed**, so nothing in it is live on xsnapshot.app. PRs #1–#29 are merged on `main`. On 2026-11-09 João approved, for that release only: merging verified PRs once CI is green, deploying to production on xsnapshot.app, releasing the collector under MIT, and the local-file findings policy below. The standing rule in `AGENTS.md` (no merge / deploy / DNS without João) is unchanged for this round — see `DEPLOY.md`.
+**Repo state (2026-11-10):** `main` @ `a9afb0c` and production serves it (deployment `5d6ab984`, the 2026-11-10 polish release; the previous deployment `6ab943b2` of `2ca8c8d` is the rollback target). PRs #1–#30 are merged on `main`; later commits on `main` record the release and change documents only. On 2026-11-09 João approved, for that release only: merging verified PRs once CI is green, deploying to production on xsnapshot.app, releasing the collector under MIT, and the local-file findings policy below. On 2026-11-10 João approved merging and deploying the polish round (PR #30). The standing rule in `AGENTS.md` (no merge / deploy / DNS without João) is unchanged for future work — see `DEPLOY.md`.
 
 This file is the implementable brief. Prefer the canvas for the product narrative; keep this file in sync when milestones move.
 

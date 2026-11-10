@@ -116,8 +116,8 @@ project, so `www` is dual-hosted and no DNS change is needed.
 
 ## Polish round: request outcomes and response contracts (2026-11-10)
 
-Functions and static-asset changes on branch `ship/polish` (base `5943c41`),
-not merged and not deployed. Production still serves `2ca8c8d`.
+Functions and static-asset changes from branch `ship/polish` (base `5943c41`),
+merged in PR #30 and deployed on 2026-11-10 (see `VERIFICATION.md`).
 
 1. **Designed status pages.** `public/404.html` + `public/assets/status.css`
    are one script-free not-found document: top bar, eyebrow "HTTP 404 · Not

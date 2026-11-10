@@ -53,11 +53,11 @@ Real collector capture:
 Only Arch Linux has been captured for real. Production deployment is not part
 of this section; see `## Production release record`.
 
-## Polish round, 2026-11-10 (not merged, not deployed)
+## Polish round, 2026-11-10
 
-Tree: branch `ship/polish` at `7b7a11b` (base `5943c41`). Commits after it on
-the branch change documents only. Host: the Arch Linux workstation above.
-Production was not touched and still serves `2ca8c8d`.
+Tree: branch `ship/polish` at `7b7a11b` (base `5943c41`), before the release.
+Commits after it on the branch change documents only. Host: the Arch Linux
+workstation above. These runs did not touch production.
 
 - `npm test`: 372 passed, 0 failed.
 - `npm run build:functions` compiles.
@@ -101,10 +101,17 @@ nothing under `public/` changed between `9062016` and `7b7a11b`.
   `apple-touch-icon.png` byte for byte; the card was inspected at 1200px and
   at 300px.
 
-Not verified in this round: any production behaviour, real iOS Safari, WebKit
-outside the container, a screen reader speaking the announcements (only the
-order of DOM changes was observed), and Cloudflare's handling of `_headers`
-for the custom 404 on the real edge.
+CI on PR #30 at `fa5d0ff`: 372 Node tests passed; across all five browser
+projects 92 scenarios passed and 1 was flaky. The flaky one was WebKit's
+interrupted-publication scenario (`e2e/publication-recovery.spec.mjs`): it
+timed out in `setInputFiles(folder)` and passed on retry, the same call as the
+directory-upload flake described above. Its trace was not inspected.
+https://github.com/VeigaPunk/xsnapshot/actions/runs/42755927217
+
+Not verified by these runs: real iOS Safari, WebKit outside the container and
+CI, and a screen reader speaking the announcements (only the order of DOM
+changes was observed). Production behaviour, including the custom 404 on
+Cloudflare's edge, was checked at release; see `## Production release record`.
 
 ## Historical CI baseline, 2026-11-07
 
@@ -254,3 +261,53 @@ and was left for João.
 
 Not verified by this release: WebKit outside CI and the container, real iOS
 Safari, any Linux distribution other than Arch, and publishing a real capture.
+
+### 2026-11-10
+
+Production deployment `5d6ab984-9821-4843-9133-d5700a095cb3` of `main` at
+`a9afb0c` (PR #30, the polish round), serving `https://xsnapshot.app` and
+`https://www.xsnapshot.app`. Approved by João on 2026-11-10. The previous
+deployment `6ab943b2` (`2ca8c8d`) is the rollback target.
+
+Before deploying: the runs listed under `## Polish round, 2026-11-10`; CI green
+on the PR head; `npm test` 372 passed on the merged `main`; preview deployment
+`5f3532aa` answered the runbook's request checks and
+`XSNAPSHOT_BASE=<preview> npm run smoke` ended `smoke ok` with 44 checks, twice.
+
+Checked on `https://xsnapshot.app` after deploying:
+
+- Landing 200 with the CSP, `Referrer-Policy: no-referrer` and
+  `X-Frame-Options: DENY`; `robots.txt` disallows `/s/` and `/api/`;
+  `GET /api/snapshots` is 405; `www` answers 200; a font file returns 200
+  `font/woff2`.
+- `install.sh` is served as `text/plain`, passes `bash -n`, and is
+  byte-identical to `public/install.sh` at `a9afb0c`.
+- The landing carries the link-preview tags; `/og.png` is 200 `image/png` and
+  byte-identical to the committed file.
+- `/nope` answers 404 with the designed document. A missing share with
+  `Accept: text/html` answers 404 with the same document,
+  `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow`, so
+  the Function does reach the document through the assets binding on the edge;
+  with a JSON `Accept` it answers `404 text/plain`. `PATCH /api/snapshots`
+  answers 405 with `Allow: POST`.
+- `XSNAPSHOT_BASE=https://xsnapshot.app npm run smoke`: `smoke ok`, 44 checks,
+  once (synthetic publish, view, delete against the real bucket). The bucket
+  reported 0 objects afterwards.
+- In headless Chromium at 1440px: the hero note reads as two sentences with
+  the script link on its own line and JetBrains Mono NL is loaded; the sample
+  viewer renders 18 sections; a jump to Storage focuses its heading, Back
+  restores the earlier scroll position and Forward returns to the section;
+  the empty viewer shows both actions; `/nope` shows the designed page with no
+  horizontal overflow.
+
+Still present on production: Cloudflare injects its Web Analytics beacon into
+pages on the custom domain, including the 404 page. The CSP refuses it, so
+each page load logs one console error and the only off-origin request is that
+blocked script. No other console error was seen on `/`, `/view.html?demo=1`,
+`/recover.html` or `/nope` (the 404 page also logs its own 404 status).
+Turning Web Analytics off for the hostname remains a dashboard setting for
+João.
+
+Not verified by this release: real iOS Safari, WebKit outside CI and the
+container, a screen reader, any Linux distribution other than Arch, a real
+capture opened on this build, and publishing a real capture.

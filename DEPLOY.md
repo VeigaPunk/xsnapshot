@@ -3,7 +3,8 @@
 > **GATE: do not run any step in this file, merge a PR, or touch DNS /
 > Cloudflare zone settings until Joao explicitly approves.** This is a standing
 > rule for every deploy. The 2026-11-09 release was approved by Joao on
-> 2026-11-09 (merge once CI is green, then deploy to production). This document
+> 2026-11-09 (merge once CI is green, then deploy to production), and the
+> 2026-11-10 polish release (PR #30) on 2026-11-10. This document
 > exists so the go-live is a copy-paste checklist, not an improvisation.
 
 Production target: **xsnapshot.app** (Joao owns the domain). Stack: Cloudflare
@@ -20,6 +21,9 @@ State as of 2026-11-09:
 - Until the 2026-11-09 release the project served an older static page for a
   different product (deployment `87d732f3`, no Functions, no bindings). That
   deployment is the rollback target for the first release.
+- Since 2026-11-10 production serves deployment `5d6ab984` (`main` at
+  `a9afb0c`). Its rollback target is `6ab943b2` (`2ca8c8d`), the 2026-11-09
+  release.
 - R2 bucket `xsnapshot-snapshots` was created on 2026-11-09.
 - Wrangler is authenticated on the owner's workstation; no credentials are in
   the repo.
