@@ -17,7 +17,7 @@ test('publish/get/view/delete integration with in-memory R2 contract double',asy
  const body=await post.json();const params={id:body.id};
  assert.ok(!JSON.stringify([...objects.values()]).includes(body.delete_token));
  const get=await onRequestGet({env,params,request:request()});assert.equal(await get.text(),raw);
- const view=await page({env,params,request:request()});assert.equal(view.status,200);assert.ok((await view.text()).includes('xsnapshot-data'));
+ const view=await page({env,params,request:new Request(`https://example.test/s/${body.id}`,{headers:{accept:'text/html'}})});assert.equal(view.status,200);assert.ok((await view.text()).includes('xsnapshot-data'));
  const denied=await onRequestDelete({env,params,request:request('DELETE','wrong')});assert.equal(denied.status,401);assert.equal(objects.size,1);
  const deleted=await onRequestDelete({env,params,request:request('DELETE',body.delete_token)});assert.equal(deleted.status,200);assert.equal(objects.size,0);
  const gone=await onRequestGet({env,params,request:request()});assert.equal(gone.status,404);

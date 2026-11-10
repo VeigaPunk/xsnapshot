@@ -54,7 +54,7 @@ test('folder → privacy review → publish → native workbench → shared view
  assert.match(copied[0],/REBUILD CHECKLIST/);assert.ok(copied[0].includes('/etc/example.conf'));assert.ok(!copied[0].includes(token));
  assert.equal(calls.length,1); // Local tools did not make another request.
  assert.equal(await (await route(`/api/snapshots/${id}`)).text(),original);
- const html=await (await route(link)).text();assert.ok(!html.includes(token));
+ const html=await (await route(link,{headers:{accept:'text/html'}})).text();assert.ok(!html.includes(token));
  dom=load(html,`https://example.test${link}`);sessionStorage.setItem(`xsnapshot:delete:${id}`,token);
  await (await import('../public/assets/viewer.js')).boot(document.querySelector('#xsnapshot-app'));
  assert.ok(document.querySelector('#specs').textContent.includes('Example Eight-Core Processor'));

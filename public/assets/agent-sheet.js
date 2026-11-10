@@ -2,7 +2,6 @@
 // for an AI assistant. Every snapshot value reaches the output through inline()
 // or fence(); nothing here reads the clock or sorts keys.
 
-import { scanSnapshot } from "./schema.js";
 import {
   inline, fence, generic, extras, asObject, formatBytes, jsonText,
   push, block, bullet, textField, isScalar, plural,
@@ -827,15 +826,6 @@ function privacy(out, data) {
       }
     }
     extras(priv, ["policy", "excluded", "redactions_applied", "config_files_captured", "artifact_seal"], "privacy", body);
-  }
-  let scan = null;
-  try {
-    scan = scanSnapshot(data);
-  } catch {
-    scan = null;
-  }
-  if (scan && typeof scan.reviewCount === "number" && typeof scan.infoCount === "number") {
-    push(body, `- Publish scan on this record: ${inline(scan.reviewCount)} blocking, ${inline(scan.infoCount)} informational matches.`);
   }
   section(out, "Privacy", body);
 }

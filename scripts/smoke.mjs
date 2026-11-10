@@ -176,8 +176,19 @@ const stored = await request(`/api/snapshots/${id}`);
 check("stored bytes match the upload", stored.response.status === 200 && stored.text === fixtureText);
 check("stored response is unlisted", (stored.response.headers.get("x-robots-tag") || "").includes("noindex"));
 check("raw JSON returns its expiry", stored.response.headers.get("x-snapshot-expires") === published.json.expires_at);
+const sheet = await request(`/s/${id}`, { headers: { accept: "*/*" } });
+check("non-html share is the markdown sheet", sheet.response.status === 200
+  && sheet.response.headers.get("content-type") === "text/markdown; charset=utf-8"
+  && sheet.text.startsWith("# xsnapshot of")
+  && (sheet.response.headers.get("vary") || "").toLowerCase().includes("accept")
+  && sheet.response.headers.get("x-snapshot-expires") === published.json.expires_at);
+const sheetFile = await request(`/s/${id}.md`);
+check(".md share is the markdown sheet", sheetFile.response.status === 200
+  && sheetFile.response.headers.get("content-type") === "text/markdown; charset=utf-8"
+  && sheetFile.text.startsWith("# xsnapshot of")
+  && sheetFile.response.headers.get("x-snapshot-expires") === published.json.expires_at);
 
-const page = await request(`/s/${id}`);
+const page = await request(`/s/${id}`, { headers: { accept: "text/html" } });
 check("viewer contains the snapshot", page.response.status === 200
   && page.response.headers.get("content-type").includes("text/html")
   && page.text.includes("checkpoint")
@@ -196,7 +207,7 @@ const hostilePost = await request("/api/snapshots", {
   body: hostileBody,
 });
 check("hostile snapshot stored", hostilePost.response.status === 201);
-const hostilePage = await request(`/s/${hostilePost.json.id}`);
+const hostilePage = await request(`/s/${hostilePost.json.id}`, { headers: { accept: "text/html" } });
 check("script payload cannot break out", hostilePage.text.includes("\\u003c/script") && !hostilePage.text.includes("<b>owned"));
 
 const missing = await request(`/api/snapshots/${"ab".repeat(16)}`);
@@ -220,6 +231,10 @@ const gone = await request(`/s/${id}`);
 check("deleted snapshot is gone", gone.response.status === 404);
 const rawGone = await request(`/api/snapshots/${id}`);
 check("deleted json is gone", rawGone.response.status === 404);
+const sheetGone = await request(`/s/${id}`, { headers: { accept: "*/*" } });
+check("deleted sheet is gone", sheetGone.response.status === 404);
+const mdGone = await request(`/s/${id}.md`);
+check("deleted .md sheet is gone", mdGone.response.status === 404);
 
 if (hostilePost.json && hostilePost.json.delete_token) {
   await request(`/api/snapshots/${hostilePost.json.id}`, {
