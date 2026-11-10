@@ -210,16 +210,16 @@ release**, which have no `expires_at` and otherwise never expire. Do not enable
 it without Joao choosing that consequence. No bucket rule has been added here
 and no Cloudflare setting has been changed.
 
-### Production plan risk: publish a real-size capture
+### Production check: publish a real-size capture
 
 Measured on the development workstation, the publish check takes about
-**37 ms of CPU** for a real-size capture (about **500 KB of JSON**). Workers Free
-allows 10 ms CPU per request and answers error 1102 beyond it; Workers Paid
-allows 30 s. Publishing a real-size capture to production has never been
-tested, and the account's plan was not determined. The owner's post-deploy
-check **must include publishing a real-size snapshot** (not just the small
-synthetic fixture). Do not treat the release as verified on production until
-that check passes.
+**37 ms of CPU** for a real-size capture (about **500 KB of JSON**). The account
+is on **Workers Paid** (read in the dashboard on 2026-11-10), which allows 30 s
+of CPU per request; Workers Free would allow 10 ms and answer error 1102
+beyond it. Publishing a real-size capture to production has still never been
+tested. The owner's post-deploy check **must include publishing a real-size
+snapshot** (not just the small synthetic fixture). If the plan is ever
+downgraded to Free, real captures will stop publishing.
 
 ### Preview and production checks
 

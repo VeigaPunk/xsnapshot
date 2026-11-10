@@ -137,8 +137,10 @@ WebKit in the container 16 passed. A4 and Letter PDFs of the sample were
 checked for whole labels. Observed on production the same day, before this
 change: `/`, `/view?demo=1` and the sample JSON answered 200 to the user agents
 of GPTBot, ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, Googlebot,
-Bytespider, headless Chrome, python-requests and curl. The zone's bot settings
-in the dashboard were not inspected.
+Bytespider, headless Chrome, python-requests and curl. The zone's settings were
+read in the dashboard later the same day and not changed: Bot fight mode off,
+AI Labyrinth off, and the AI crawler policies for search, training and agents
+all set to "Allow (do not block)".
 
 Checked by hand on `fd45c79` against the local Pages runtime, in headless
 Chromium:
@@ -245,6 +247,24 @@ runtime:
   about 40 ms; its sheet (480 KB) and its page (699 KB) each answered in under
   10 ms. These are wall-clock times on this workstation's local runtime, not
   Cloudflare CPU time.
+- In the owner's desktop Chrome (1720px wide), on `c28d4dc` plus a radio accent
+  colour: the same journey by hand. Sign in through the loopback provider;
+  import a synthetic folder; the import status link moved focus to the publish
+  review heading; publish kept in the account; the status notice focused and
+  the receipt open; a reload showed the notice at the top with scroll at zero;
+  the shared page showed 18 sections, its expiry and no token field; `fetch`
+  of the link with markdown named first got `text/markdown`; the account page
+  listed it as 1 of 10; delete there removed the row, focused the list heading
+  and left no tab token; no notice on the next load. Then, still signed in,
+  "Publish without the account": the result said 30 days, the account list
+  stayed empty, the shared page showed the token field filled from the tab,
+  and delete with the confirmation box answered done with the link at 404.
+  Sign-out focused its notice and `/api/me` reported signed out.
+- Rotation, with curl and a session against the local runtime: eleven
+  publications in a row. The eleventh answered `rotated_id` equal to the
+  first id; the list held 10, newest to second-oldest; the first link answered
+  404. `DELETE /api/me` then answered `deleted: true` with 10 snapshots, the
+  session was gone and the newest link answered 404.
 
 Measured on the private real capture of this workstation (695 files, 506 KB of
 JSON), never published: the publish check took 37.5 ms and the full sheet
@@ -279,10 +299,15 @@ Not verified, and required before this can be called working in production:
   documentation and tested against mocked answers.
 - Kimi's endpoints are not known; only the generic provider against the
   loopback fake was exercised.
-- Cloudflare CPU limits. The publish check costs about 37 ms of CPU for a
-  real-size snapshot on this host; Workers Free allows 10 ms per request. The
-  account's plan was not determined and no real-size snapshot has been
-  published to production.
+- Cloudflare CPU time on production. The publish check costs about 37 ms of
+  CPU for a real-size snapshot on this host. The account is on Workers Paid
+  (read in the dashboard on 2026-11-10), whose limit is 30 s per request, so
+  the 10 ms limit of the Free plan does not apply; still, no real-size
+  snapshot has been published to production.
+- One real provider. A GitHub OAuth app for local testing was registered
+  ("xsnapshot (local test)", loopback callback only), but GitHub asks its
+  owner to confirm access before it issues a client secret, so no real
+  sign-in was run.
 - Expiry over real time: tests move the clock; nothing waited 30 or 180 days.
   No R2 lifecycle rule exists.
 - Whether any particular assistant's fetcher reads a shared link correctly.
