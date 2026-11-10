@@ -54,19 +54,23 @@ function publicationExpiry(now, owned) {
   return new Date(now.getTime() + RETENTION_DAYS[owned ? "owned" : "anonymous"] * 24 * 60 * 60 * 1000).toISOString();
 }
 
+function displayText(value) {
+  return typeof value === "string" ? value.slice(0, 128) : "";
+}
+
 async function completeOwnedPublish(context, id, token, now, data, session) {
   let listed;
   const expiresAt = publicationExpiry(now, true);
   try {
     listed = await addUserSnapshot(context.env.SNAPSHOTS, session, {
       id, published_at: now.toISOString(), expires_at: expiresAt,
-      snapshot_id: data.snapshot_id, host: data.host?.hostname || "",
+      snapshot_id: displayText(data.snapshot_id), host: displayText(data.host?.hostname),
     });
   } catch {
     try { await removeSnapshot(context.env.SNAPSHOTS, id); } catch { /* Retry confirms the new object is absent. */ }
     throw new Error("user publication failed");
   }
-  for (const entry of listed.rotated) await removeSnapshot(context.env.SNAPSHOTS, entry.id);
+  await removeRotated(context.env.SNAPSHOTS, listed.rotated);
   return publishResponse(id, token, expiresAt, false, true, listed.rotated.at(-1)?.id || null);
 }
 
@@ -84,11 +88,18 @@ async function recoveryResponse(context, existing, id, parsed, token, session, n
     id,
     published_at: existing.object.customMetadata?.created_at || now.toISOString(),
     expires_at: existing.expiresAt || publicationExpiry(now, true),
-    snapshot_id: existing.object.customMetadata?.snapshot_id || parsed.data.snapshot_id,
-    host: parsed.data.host?.hostname || "",
+    snapshot_id: displayText(existing.object.customMetadata?.snapshot_id || parsed.data.snapshot_id),
+    host: displayText(parsed.data.host?.hostname),
   });
-  for (const entry of listed.rotated) await removeSnapshot(context.env.SNAPSHOTS, entry.id);
+  await removeRotated(context.env.SNAPSHOTS, listed.rotated);
   return publishResponse(id, token, existing.expiresAt, true, true, listed.rotated.at(-1)?.id || null);
+}
+
+async function removeRotated(bucket, entries) {
+  for (const entry of entries) {
+    // The new publication and its history update have already committed.
+    try { await removeSnapshot(bucket, entry.id); } catch { /* Best-effort rotation. */ }
+  }
 }
 
 function publishResponse(id, token, expiresAt, replayed = false, owned = false, rotatedId = undefined) {

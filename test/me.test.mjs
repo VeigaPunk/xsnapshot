@@ -98,7 +98,7 @@ test('a successful account deletion removes own objects and preserves foreign ob
 test('signed-out deletion clears the cookie without needing a bucket and other methods are refused', async () => {
   const { ctx } = await context({ session: false, method: 'DELETE', headers: { origin }, bucket: null });
   const response = await onRequestDelete(ctx);
-  assert.equal(response.status, 200); assert.deepEqual(await response.json(), { deleted: true, snapshots: 0 });
+  assert.equal(response.status, 401); assert.deepEqual(await response.json(), { error: 'unauthorized', message: 'Sign in to delete the account history.' });
   assert.match(response.headers.get('set-cookie'), /Max-Age=0/);
   const other = onRequest(); assert.equal(other.status, 405); assert.equal(other.headers.get('allow'), 'GET, DELETE');
 });
