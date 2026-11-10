@@ -171,8 +171,9 @@ Test and runtime evidence for this round is recorded in `VERIFICATION.md`.
 ## Polish round two: edge answers, cache policy and gate tests (2026-11-10)
 
 Functions, headers, tests and mutation probes from branch `ship/polish-2` (base
-`77e5872`, tested head `fd45c79`). Not merged and not deployed; production still
-serves `a9afb0c` (deployment `5d6ab984`).
+`77e5872`, tested head `fd45c79`). Merged as PR #32 and deployed on 2026-11-10
+with the accounts work (PR #33); see `VERIFICATION.md`, `## Production release
+record`.
 
 1. **Unknown API paths.** `functions/api/[[path]].js` answers any path under
    `/api/` that no route handles with `404` JSON
@@ -184,11 +185,12 @@ serves `a9afb0c` (deployment `5d6ab984`).
    `Cache-Control: public, max-age=0, must-revalidate` and keeps
    `/assets/fonts/*` at `public, max-age=31536000, immutable`; each rule
    detaches the inherited value first (`! Cache-Control`) so exactly one value
-   is sent. Observed on production on 2026-11-10: the custom domain serves
-   `/assets/*.css`, `/assets/*.js` and `/og.png` with `max-age=14400,
-   must-revalidate` while HTML is `max-age=0` and the same files on
-   `*.pages.dev` are `max-age=0`; the four hours come from the zone's Browser
-   Cache TTL, which is the owner's decision and has not been changed.
+   is sent. Until 2026-11-10 the custom domain served `/assets/*.css`,
+   `/assets/*.js` and `/og.png` with `max-age=14400, must-revalidate` while
+   HTML was `max-age=0` and the same files on `*.pages.dev` were `max-age=0`;
+   the four hours came from the zone's Browser Cache TTL. That setting was
+   changed to "Respect Existing Headers" on 2026-11-10 and the custom domain
+   now sends the `_headers` value.
 3. **Smoke script.** `scripts/smoke.mjs` additionally asserts the JSON 404 for
    seven methods on four unknown API paths and the clean links on the served
    404 document. It still ends with `smoke ok`.

@@ -113,11 +113,11 @@ CI, and a screen reader speaking the announcements (only the order of DOM
 changes was observed). Production behaviour, including the custom 404 on
 Cloudflare's edge, was checked at release; see `## Production release record`.
 
-## Polish round two, 2026-11-10 (not merged, not deployed)
+## Polish round two, 2026-11-10 (merged and deployed 2026-11-10)
 
 Tree: branch `ship/polish-2` at `fd45c79` (base `77e5872`), then at `6b93c81`
 after three later changes (below). Host: the Arch Linux workstation above. These
-runs did not touch production, and production still serves `a9afb0c`.
+runs did not touch production, which served `a9afb0c` at the time.
 
 - `npm test`: 389 passed, 0 failed.
 - `npm run build:functions` compiles.
@@ -200,11 +200,11 @@ files on `*.pages.dev` are `max-age=0`. `/view.html?demo=1` answers 308 to
 
 Not verified by these runs: a screen reader speaking the announcements, real
 iOS Safari, WebKit outside the container, printing from Firefox or WebKit,
-and anything on production, because this round is not deployed. Two audits
+and anything on production, because the round was not deployed when they ran. Two audits
 were not done: `DESIGN.md` against the stylesheets, and whether a MAC address
 written with hyphens passes the publish gate (the rule matches colons only).
 
-## Accounts, the readable sheet and the new landing page, 2026-11-10 (not merged, not deployed)
+## Accounts, the readable sheet and the new landing page, 2026-11-10 (merged and deployed 2026-11-10)
 
 Tree: branch `feat/accounts`, stacked on `ship/polish-2`. Runs were made on
 `44e7654`; commits after it change documents only. Host: the Arch Linux
@@ -601,3 +601,31 @@ Not verified by this release: Google, X and Kimi sign-in against the real
 services (none is configured), real iOS Safari, a screen reader, a Linux
 distribution other than Arch, and publishing a real capture publicly (a real
 capture was opened and published only on a local runtime).
+
+### 2026-11-10, third release: the shorter landing page and cross-tab sign-in
+
+Production deployment `2c114643-b8c2-4f9f-93f1-0c3a1635cc92` of `main` at
+`1976a85` (PR #34), serving `https://xsnapshot.app` and
+`https://www.xsnapshot.app`. The previous deployment `08d76d61` (`32f0d4b`) is
+the rollback target.
+
+Before deploying: on the merged tree from a clean worktree, 566 Node tests, the
+Functions build, 191 scenarios on Chromium desktop, mobile, narrow and Firefox
+followed by `smoke ok`, and 41 WebKit scenarios in the Playwright container; CI
+on the PR head passed 566 Node tests and 232 browser scenarios with none
+retried. Preview deployment `d2c882f2-ab10-4571-af3a-022b352a3bab` passed the
+same 26 of 29 request checks as the release before it; the three sign-in
+checks fail there because the preview environment has no provider secrets.
+
+Checked on `https://xsnapshot.app` after deploying: the 29 request checks of
+the second release all passed again and `npm run smoke` ended `smoke ok`. The
+landing page served there has four example rows and the shorter copy, and
+`/assets/account-state.js` carries the account channel.
+
+Checked before the release in the owner's Chrome on the local runtime, with a
+real GitHub sign-in: a snapshot was loaded in one tab while signed out, the
+sign-in was completed in a second tab, and the first tab then showed both
+destination choices with the snapshot still loaded, without a click.
+
+Landing page measurements (local build, same files as deployed): 1,228 to 691
+words; 6.6 to 4.56 screens at 1440x900; 10.86 to 7.48 screens at 390x844.
