@@ -31,6 +31,22 @@ as WCAG conformant.
   results and successful imports are announced in polite status regions;
   failed imports do not move focus. Footer links and link arrows have 44px
   targets and never wrap away from their label.
+- Polish round (2026-11-10): consent and acknowledgement checkboxes stay native
+  and 20 × 20 CSS pixels; the `.check` label is the click target and is at
+  least 44px high (`min-height: 44px`, `padding-block: 12px`), so the visible
+  box is deliberately smaller than the 24 × 24 control floor and its label
+  carries the target instead. Import progress banners are polite `role="status"`
+  text and rejections are `role="alert"` with a decorative `×` prefix, so a
+  failed selection is announced without moving focus. Import lines and the
+  hero's "Read the script first" link span every wrapped line with a 44px
+  target. The viewer's empty and failure states are announced by heading and
+  offer a real action; the small-screen section menu is a native `<details>`
+  that closes on Escape with focus back on its summary, and each section link
+  moves focus to the section heading (`tabindex="-1"`, no ring: a destination).
+  When focus leaves that menu it closes; opening it overlays the record rather
+  than shifting it. A local tool file that fails to parse marks its input
+  `aria-invalid` and shows a `.field-error`, without framing the message as a
+  readout.
 
 ## Targeted browser regression checks
 
@@ -39,7 +55,8 @@ The added Chromium scenario runs at desktop, 390 px and 320 px widths:
 1. Keyboard skip-link activation and tab Home/End/arrow behavior.
 2. Specific accessible validation state and correction, with focus retained.
 3. Labels, unique IDs and minimum 24 × 24 CSS-pixel targets for visible enabled
-   workbench controls.
+   workbench controls. The consent checkbox is the one exception: its box is
+   20 × 20 and its `.check` label is the ≥ 44px target.
 4. Authored control/placeholder text contrast >=4.5:1 and input boundary contrast
    >=3:1 using computed colors/background composition for these controls.
 5. Comparison pagination/clear focus destinations and count updates.

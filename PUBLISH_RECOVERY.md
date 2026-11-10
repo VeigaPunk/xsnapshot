@@ -53,6 +53,14 @@ cancelled. Unexpected/mismatched responses and unauthorized results retain the
 token. Every unsuccessful attempt requires fresh consent. Repeated submissions
 while in flight send only one request. No response-supplied message is rendered.
 
+A browser that opens a missing or deleted share now gets the designed 404
+document (`public/404.html`) with status 404, `Cache-Control: private,
+no-store` and `X-Robots-Tag: noindex, nofollow`; other clients still get
+`404 text/plain` "Snapshot not found.". The document says it does not confirm
+whether a shared link ever existed, which is the same limit as the 404 above:
+it is a statement about the stored copy now, not about a request that may
+still finish.
+
 Both browser deletion routes and browser publication omit ambient cookies,
 reject redirects and suppress referrers. The prepared destination is fixed, so a
 redirect is an uncertain outcome, not permission to forward snapshot bytes or a
