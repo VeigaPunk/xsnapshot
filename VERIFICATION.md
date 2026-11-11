@@ -689,3 +689,58 @@ Not verified by this release: how many Function invocations unmatched paths
 add on production, pressing the pointer, change and remove controls on
 production (they are covered by the end-to-end suite on the local runtime),
 and a second real account claiming a name.
+
+### 2026-11-10, fifth release: collector v1.1.0 and the private repository option
+
+Production deployment `3e8f7d2a-68f1-406a-925b-ab31d96c8d8c` of `main` at
+`1005f43` (PR #37), serving `https://xsnapshot.app` and
+`https://www.xsnapshot.app`. The previous deployment `ead96330` (`52347ca`) is
+the rollback target; rolling back also returns the installer to collector
+`v1.0.0`.
+
+The collector release it pins: `VeigaPunk/xsnapshot-pc` `v1.1.0`, annotated tag
+`0f031bac9f963b2e2bcda13d305720413c0263ac` peeling to
+`f85db15333a0e67cf62cd823112e81765cc30349`. It adds `bin/xsnapshot-repo`
+(`init`, `update`, `status`); `bin/xsnapshot` and `lib/xsnapshot.py` are
+byte-identical to `v1.0.0`. Before the tag: 144 collector tests under two
+isolated home directories; two independent reviews, the first of which found
+four defects in the new command (the privacy check was not bound to the real
+push destination, repository configuration could run programs and alter
+committed content, two symlink cases, a token in a URL could be printed), all
+fixed with tests; and a run against real GitHub with the final build (create a
+private repository and push, a public repository refused, a token in the URL
+refused and not printed, clone into a second folder, adopt, update). The
+code-only package was built twice, byte-identical, SHA-256
+`c639232ab3907769487cedb14c98bab03d26f4feb2b73fe96c56f71fbab2eef8`.
+
+Before deploying the site: 608 Node tests and the Functions build on the
+merged `main`; on the branch, 153 scenarios on Chromium desktop, mobile and
+narrow, and one real run of `public/install.sh` against the release. CI on the
+PR head passed 608 Node tests and 235 browser scenarios; two WebKit scenarios
+in `account.spec.mjs` (lines 445 and 506) passed on their retry while two CI
+runs shared the runner. Preview deployment `3bb4f5f6` passed 26 of 29 request
+checks, the three sign-in checks failing there as before, and served the
+installer with the new pin.
+
+Checked on `https://xsnapshot.app` after deploying:
+
+- The 29 request checks all passed and `npm run smoke` ended `smoke ok`.
+- `/install.sh` is byte-identical to `public/install.sh` at `1005f43` and
+  carries `COLLECTOR_TAG="v1.1.0"` with the commit above.
+- `curl -fsSL https://xsnapshot.app/install.sh | bash` in an empty directory
+  exited 0: the checkout was at the pinned commit and clean, a capture was
+  written, "Nothing was uploaded." was printed, the final lines named the
+  optional `xsnapshot-repo ... init` command with the real paths, and
+  `bin/xsnapshot-repo status` ran from that checkout. The directory was
+  deleted afterwards.
+- The landing page names `v1.1.0` in every place, has the "Your own repo" row
+  and still says the capture is not a backup. `/veigapunk/latest`,
+  `/veigapunk/2026-11-10` and `/account` answer 200.
+
+Not verified by this release: `xsnapshot-repo` on a distribution other than
+Arch, with SSH remotes against real GitHub, or by a person without the GitHub
+CLI following the printed manual steps; and the two test repositories it
+created in the owner's GitHub account (`xsnapshot-selftest`,
+`xsnapshot-selftest2`, both private, holding only the capture already public
+in `xsnapshot-pc`) still exist, because the available token cannot delete
+repositories.
