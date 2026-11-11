@@ -88,7 +88,7 @@
       <div class="hero-install">
         <p class="kicker">Capture · Linux</p>
         <div class="command"><code><span class="nw">curl -fsSL</span> <span class="nw">https://xsnapshot.app/install.sh</span> <span class="nw">| bash</span></code><button type="button" class="ghost" data-copy="curl -fsSL https://xsnapshot.app/install.sh | bash">Copy</button></div>
-        <p class="fine">Pinned to collector v1.0.0. Uploads nothing. <a href="/install.sh">Read the script first</a></p>
+        <p class="fine">Pinned to collector v1.1.0. Uploads nothing. <a href="/install.sh">Read the script first</a></p>
       </div>
     </section>
 
@@ -147,7 +147,7 @@ I just reinstalled. Help me set this PC up like it was here.</pre>
       </div>
     </section>
 
-    <section class="boundary" aria-labelledby="privacy-title">
+    <section id="boundary" class="boundary" aria-labelledby="privacy-title">
       <div class="boundary-head">
         <p class="eyebrow">04 — A clear boundary</p>
         <h2 id="privacy-title">Keep the files.<br>Share the record.</h2>
@@ -161,6 +161,7 @@ I just reinstalled. Help me set this PC up like it was here.</pre>
             <li><code>ARTIFACTS.sha256</code><small>The folder’s integrity seal.</small></li>
             <li><code>etc/ · packages/ · system/ · applied/</code><small>Supporting files and config contents.</small></li>
           </ul>
+          <p class="ledger-note">Or the same folder in <a href="https://github.com/VeigaPunk/xsnapshot-pc/blob/v1.1.0/docs/PRIVATE-REPO.md">your private repository</a>.</p>
         </article>
         <article class="is-shared">
           <p class="kicker">Only if you publish</p>
@@ -205,19 +206,19 @@ I just reinstalled. Help me set this PC up like it was here.</pre>
       <div class="section-lead">
         <p class="eyebrow">06 — The collector · Linux first</p>
         <h2 id="install-title">Capture comes before sharing.</h2>
-        <p class="release-notice"><span class="release-dot" aria-hidden="true"></span>Pinned to <a href="https://github.com/VeigaPunk/xsnapshot-pc/releases/tag/v1.0.0">collector v1.0.0</a></p>
+        <p class="release-notice"><span class="release-dot" aria-hidden="true"></span>Pinned to <a href="https://github.com/VeigaPunk/xsnapshot-pc/releases/tag/v1.1.0">collector v1.1.0</a></p>
       </div>
       <div class="install-body">
         <div class="command"><code><span class="nw">curl -fsSL</span> <span class="nw">https://xsnapshot.app/install.sh</span> <span class="nw">| bash</span></code><button type="button" class="ghost" data-copy="curl -fsSL https://xsnapshot.app/install.sh | bash">Copy</button></div>
         <dl class="spec-list">
           <div><dt>Needs</dt><dd>Linux, <code>git</code> and Python 3.10 or newer.</dd></div>
-          <div><dt>Verifies</dt><dd>The v1.0.0 tag, checked against its exact commit.</dd></div>
-          <div><dt>Reads</dt><dd>Allow-listed machine facts. Known secrets are redacted.</dd></div>
+          <div><dt>Verifies</dt><dd>The v1.1.0 tag, checked against its exact commit.</dd></div>
+          <div><dt>Reads</dt><dd>Machine facts, not a backup. Known secrets redacted.</dd></div>
           <div><dt>Writes</dt><dd><code>./xsnapshot-data/snapshots/&lt;date&gt;/</code>. Uploads nothing.</dd></div>
           <div><dt>Coverage</dt><dd>Full package inventory on Arch; partial elsewhere.</dd></div>
-          <div><dt>Is not</dt><dd>A backup or a disk image.</dd></div>
+          <div><dt>Your own repo</dt><dd>Optional: <code>xsnapshot-repo init</code> puts the folder in your private GitHub repo; <code>update</code> adds a snapshot. No website.</dd></div>
         </dl>
-        <p class="install-links"><a href="/install.sh">Read the script first</a><a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source&nbsp;<span aria-hidden="true">↗</span></a><a href="#share">Then open that folder&nbsp;<span aria-hidden="true">↑</span></a></p>
+        <p class="install-links"><a href="/install.sh">Read the script first</a><a href="https://github.com/VeigaPunk/xsnapshot-pc">Collector source&nbsp;<span aria-hidden="true">↗</span></a></p>
       </div>
     </section>
   </main>

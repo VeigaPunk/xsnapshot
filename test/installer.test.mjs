@@ -9,8 +9,8 @@ const source = readFileSync(new URL('../public/install.sh', import.meta.url), 'u
 const official = 'https://github.com/VeigaPunk/xsnapshot-pc.git';
 const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
 const quote = s => `'${s.replaceAll("'", "'\\''")}'`;
-const RELEASE_TAG = 'v1.0.0';
-const RELEASE_COMMIT = '022c6f91eaf0e84b55b2c53e92218e6c7ef39e4f';
+const RELEASE_TAG = 'v1.1.0';
+const RELEASE_COMMIT = 'f85db15333a0e67cf62cd823112e81765cc30349';
 const tagLine = /^COLLECTOR_TAG="[^"\n]*"$/m;
 const commitLine = /^COLLECTOR_COMMIT="[^"\n]*"$/m;
 // Replace the shipped release constants in an in-memory copy only. Throws if the
@@ -95,11 +95,11 @@ function refused(f, result, message) {
   assert.equal(f.log(), '');
 }
 
-test('shipped installer pins collector v1.0.0 to its exact commit, once, as constants', () => {
+test('shipped installer pins collector v1.1.0 to its exact commit, once, as constants', () => {
   assert.equal(source.match(new RegExp(tagLine, 'gm')).length, 1);
   assert.equal(source.match(new RegExp(commitLine, 'gm')).length, 1);
-  assert.match(source, /^COLLECTOR_TAG="v1\.0\.0"$/m);
-  assert.match(source, /^COLLECTOR_COMMIT="022c6f91eaf0e84b55b2c53e92218e6c7ef39e4f"$/m);
+  assert.match(source, /^COLLECTOR_TAG="v1\.1\.0"$/m);
+  assert.match(source, /^COLLECTOR_COMMIT="f85db15333a0e67cf62cd823112e81765cc30349"$/m);
   assert.match(RELEASE_COMMIT, /^[0-9a-f]{40}$/);
   assert.match(source, new RegExp(`^REPO_URL="${official.replaceAll('.', '\\.')}"$`, 'm'));
   // The pin is never read from the environment (no ${VAR:-default} or := forms).
@@ -118,13 +118,16 @@ for (const [tag, commit, label] of [['', RELEASE_COMMIT, 'empty tag'], [RELEASE_
   refused(f, f.run({ XSNAPSHOT_DIR: destination }, pinned(tag, commit)), /verified tagged collector release/);
   assert.equal(existsSync(destination), false);
 });
-test('final messages name the complete dated folder and say nothing was uploaded', t => {
+test('final messages name the complete dated folder, the optional repository command and the upload distinction', t => {
   const f = fixture(t), folder = join(f.env.XSNAPSHOT_STATE_DIR, 'snapshots', '2020-01-02');
   const first = f.run();
   assert.equal(first.status, 0, first.stderr);
   assert.ok(first.stdout.includes(`Local snapshot folder: ${folder}`), first.stdout);
   assert.ok(first.stdout.includes(`complete folder (not just data/snapshot.json):\n  ${folder}\n`), first.stdout);
   assert.match(first.stdout, /Nothing was uploaded\./);
+  assert.match(first.stdout, /Optional: keep this folder in a private GitHub repository you own \(uploads the folder\)/);
+  assert.ok(first.stdout.includes(`${join(f.repo, 'bin/xsnapshot-repo')} --root ${f.env.XSNAPSHOT_STATE_DIR} init`), first.stdout);
+  assert.doesNotMatch(source, /(?:exec|spawn|system|popen|subprocess|os\.system)[^\n]*xsnapshot-repo/);
   const repeat = f.run();
   assert.ok(repeat.stdout.includes(`choose this complete folder: ${folder}`), repeat.stdout);
   assert.match(repeat.stdout, /nothing was uploaded/);

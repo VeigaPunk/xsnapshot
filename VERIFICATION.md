@@ -629,3 +629,63 @@ destination choices with the snapshot still loaded, without a click.
 
 Landing page measurements (local build, same files as deployed): 1,228 to 691
 words; 6.6 to 4.56 screens at 1440x900; 10.86 to 7.48 screens at 390x844.
+
+### 2026-11-10, fourth release: usernames and public addresses
+
+Production deployment `ead96330-0658-46b5-a9ec-2594ee442e69` of `main` at
+`52347ca` (PR #36), serving `https://xsnapshot.app` and
+`https://www.xsnapshot.app`. The previous deployment `2c114643` (`1976a85`) is
+the rollback target. Rolling back does not remove claimed usernames or
+pointers from storage; the older build ignores them.
+
+Before deploying: on the branch, 607 Node tests, the Functions build, 195
+scenarios on Chromium desktop, mobile, narrow and Firefox, 42 WebKit scenarios
+in the Playwright container, `smoke ok` against a local runtime, the route
+check (`node scripts/function-routes.mjs`, 44 of 44: no static path invoked a
+Function), and 50 of 50 mutants of the claim, resolver, authorization and
+routing code killed. An independent review blocked an earlier state of the
+branch: a failed record write left an orphan claim, so one account could block
+any number of names (40 concurrent requests left 34 names taken). The claim is
+now undone on failure, released by a conditional tombstone, and every claim of
+an account is freed when it is deleted; the same 40 requests then left one name
+held and 39 claimable. CI on the PR head passed 608 Node tests and 236 browser
+scenarios; one WebKit scenario (`journey.spec.mjs:172`) passed on its retry.
+Preview deployment `bb4d1aed-f183-42c8-ab8f-eb15263161c8` passed the same 26
+of 29 request checks as before (the three sign-in checks need the production
+secrets), answered 404 with the designed page for `/nope`, `/nope/latest` and
+an unclaimed `/veigapunk/latest`, 404 for `/_routes.json`, and served
+`/assets/base.css`, `/account` and `/view` unchanged.
+
+Checked on `https://xsnapshot.app` after deploying:
+
+- The 29 request checks all passed and `npm run smoke` ended `smoke ok`.
+- With the owner's signed-in session, `GET /api/me` reported no username and
+  one kept snapshot; `PUT /api/me/username` claimed `veigapunk` (200).
+- Without a session and without an HTML `Accept`, `/veigapunk/latest`,
+  `/veigapunk/lkg`, `/veigapunk`, `/veigapunk/2026-11-10`,
+  `/veigapunk/latest.md` and `/veigapunk.md` each answered 200
+  `text/markdown` with `X-Robots-Tag: noindex, nofollow` and
+  `Cache-Control: private, no-store`, starting `# xsnapshot of`. A date with
+  no snapshot answered 404 `text/plain`. A name nobody holds answered the
+  designed 404 page, as before this release.
+- With a browser `Accept`, `/veigapunk/latest` answered 200 `text/html`; in
+  the owner's Chrome it rendered 18 sections under "Public address ·
+  captured 2026-11-10", with the address as the link to share and no
+  horizontal overflow.
+- The landing page served there shows the real machine in the hero and links
+  the example to `/veigapunk/2026-11-10`.
+
+The snapshot behind these addresses is a real capture of the owner's
+workstation, published into his account through `POST /api/snapshots` with his
+session at his request ("serve me the hosted link we have on my build"). It
+was published as JSON only, without the folder review the page performs.
+
+In the owner's Chrome the live account page showed the username, the root,
+latest, last-known-good and dated addresses, and on the snapshot row the
+controls "Mark as last known good" and "Show at xsnapshot.app/veigapunk/",
+with no horizontal overflow. The controls were not pressed on production.
+
+Not verified by this release: how many Function invocations unmatched paths
+add on production, pressing the pointer, change and remove controls on
+production (they are covered by the end-to-end suite on the local runtime),
+and a second real account claiming a name.

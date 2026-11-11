@@ -292,6 +292,11 @@ main.wrap > .hero {
   font-size: 14px;
   line-height: 20px;
 }
+.ledger p.ledger-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 17px;
+}
 .ledger .ledger-warning {
   margin: 20px 0 0;
   padding-top: 16px;
