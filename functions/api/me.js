@@ -1,6 +1,6 @@
 import { json, methodNotAllowed, requireBucket } from "../_lib/http.js";
 import { enabledProviders } from "../_lib/oauth.js";
-import { readSession, sessionClearCookie } from "../_lib/session.js";
+import { authConfigured, readSession, sessionClearCookie } from "../_lib/session.js";
 import { findSnapshot, removeSnapshot, RETENTION_DAYS, HISTORY_LIMIT } from "../_lib/store.js";
 import { deleteUserRecord, readUserRecord } from "../_lib/users.js";
 import { heldUsername, releaseAllUsernames } from "../_lib/usernames.js";
@@ -12,7 +12,7 @@ function failed() {
 
 export async function onRequestGet(context) {
   const session = await readSession(context.request, context.env);
-  if (!session) return json({ signed_in: false, providers: enabledProviders(context.env) });
+  if (!session) return json({ signed_in: false, providers: enabledProviders(context.env), email_auth: authConfigured(context.env) });
   const missing = requireBucket(context.env);
   if (missing) return missing;
   try {

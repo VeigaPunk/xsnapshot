@@ -1,6 +1,6 @@
 import {
   ANONYMOUS_DAYS, HISTORY_LIMIT, OWNED_DAYS,
-  announceAccountChange, datedAddresses, fetchMe, oldestSnapshot, providerName, servedBy,
+  announceAccountChange, datedAddresses, normalizeMe, oldestSnapshot, providerName, servedBy,
 } from './account-state.js';
 import { checkUsername, suggestUsername } from './username.js';
 
@@ -10,6 +10,7 @@ const AUTH_NOTICES = {
   denied: 'Sign-in was cancelled at the provider. You are not signed in.',
 };
 const LOAD_FAILED = 'Your account could not be loaded. Nothing was changed. Try again in a moment.';
+const EMAIL_FAILED = 'Email sign-in did not complete. You are not signed in. Try again.';
 const DELETE_UNCONFIRMED = 'The deletion could not be confirmed. The snapshot is still listed. Try again, or reload this page to check.';
 const DELETE_REFUSED = 'Your session did not allow this. Nothing was deleted. Sign in again, or use the snapshot’s delete token on its page.';
 const ERASE_UNCONFIRMED = 'The account could not be confirmed deleted. Reload this page to see what is still listed.';
@@ -44,6 +45,17 @@ export function mountAccount(root) {
   const firstRun = el('div', { class: 'account-first-run-slot' });
   root.querySelector('.account-grid').before(firstRun);
   let state = null, turn = 0, loading = false, known = null;
+  // The email form is static markup in the panel; it is shown only while signed
+  // out on a site where email sign-in is enabled, and hidden at every other time.
+  const emailBlock = root.querySelector('[data-email-auth]');
+  const emailForm = root.querySelector('[data-email-form]');
+  const emailAddress = root.querySelector('[data-email-address]');
+  const emailPassword = root.querySelector('[data-email-password]');
+  const emailError = root.querySelector('[data-email-error]');
+  const emailStatus = root.querySelector('[data-email-status]');
+  const emailButtons = [...root.querySelectorAll('[data-email-submit]')];
+  let emailAuth = false;
+  const showEmailAuth = show => { if (emailBlock) emailBlock.hidden = !show; };
 
   const copyButton = (href, attribute, label) => {
     const button = el('button', { type: 'button', class: 'ghost', [attribute]: '' }, [label]);
@@ -99,17 +111,19 @@ export function mountAccount(root) {
     sections.replaceChildren();
     firstRun.replaceChildren();
     view.replaceChildren(checking());
-    const next = await fetchMe();
+    const next = await loadMe();
     if (current !== turn) return;
     loading = false;
     state = next;
     if (!next) { renderFailure(); return; }
+    emailAuth = next.emailAuth;
     note(next.signedIn);
     if (next.signedIn) renderSignedIn(next);
     else renderSignedOut(next.providers);
   }
 
   function renderFailure() {
+    showEmailAuth(false);
     setAlert(LOAD_FAILED);
     const retry = el('button', { type: 'button', class: 'ghost', 'data-account-retry': '' }, ['Try again']);
     retry.addEventListener('click', () => { if (loading) return; clearNotice(); load(); });
@@ -129,16 +143,18 @@ export function mountAccount(root) {
       nodes.push(el('div', { class: 'account-providers' }, providers.map(provider => el('a', {
         class: 'button ghost', href: `/auth/${provider}?return=/account`, 'data-provider': provider,
       }, [`Continue with ${providerName(provider)}`]))));
-    } else {
+    } else if (!emailAuth) {
       nodes.push(el('p', { class: 'banner' }, [`Sign-in is not available on this site yet. You can still publish without an account; the link lasts ${ANONYMOUS_DAYS} days.`]));
       nodes.push(el('a', { class: 'text-link', href: '/#share' }, ['Open a snapshot']));
     }
     sections.replaceChildren();
     firstRun.replaceChildren();
     view.replaceChildren(...nodes);
+    showEmailAuth(emailAuth);
   }
 
   function renderSignedIn(next) {
+    showEmailAuth(false);
     const name = providerName(next.provider);
     const signOut = el('button', { type: 'button', class: 'ghost', 'data-account-signout': '' }, ['Sign out']);
     const who = el('div', { class: 'account-who' }, [
@@ -605,7 +621,65 @@ export function mountAccount(root) {
     });
   }
 
+  let emailBusy = false;
+  const emailFail = text => {
+    emailStatus.textContent = '';
+    emailError.textContent = text;
+    emailError.hidden = false;
+    emailError.focus();
+  };
+  if (emailForm) {
+    for (const input of [emailAddress, emailPassword]) {
+      input?.addEventListener('input', () => { emailError.hidden = true; });
+    }
+    emailForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (emailBusy) return;
+      const action = event.submitter?.getAttribute('data-email-submit') === 'register' ? 'register' : 'login';
+      const email = emailAddress.value.trim();
+      const password = emailPassword.value;
+      if (!email || !password) { emailFail('Enter your email address and your password.'); return; }
+      emailBusy = true;
+      clearNotice();
+      emailError.hidden = true;
+      for (const node of [emailAddress, emailPassword, ...emailButtons]) node.disabled = true;
+      emailStatus.textContent = action === 'register' ? 'Creating your account…' : 'Signing in…';
+      let signedIn = false, message = EMAIL_FAILED;
+      try {
+        const response = await fetch('/auth/email', { ...REQUEST, method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify({ action, email, password }) });
+        const body = await response.json().catch(() => ({}));
+        if (response.status === 200 && body?.signed_in === true) signedIn = true;
+        else if (response.status === 401) message = 'That email address and password did not match. You are not signed in.';
+        else if (response.status === 409) message = 'An account with this email address already exists. Sign in instead.';
+        else if (response.status === 429) message = 'Too many attempts. Wait a moment, then try again.';
+        else if (response.status === 503) message = 'Email sign-in is not available right now. Try again in a moment.';
+      } catch { /* A lost response is not a sign-in. */ }
+      emailBusy = false;
+      for (const node of [emailAddress, emailPassword, ...emailButtons]) node.disabled = false;
+      if (!signedIn) { emailFail(message); return; }
+      emailPassword.value = '';
+      emailStatus.textContent = '';
+      // The session cookie is set; reload the account state, as after an OAuth return.
+      load();
+    });
+  }
+
   load();
+}
+
+/** `GET /api/me` as fetchMe does it, plus the one field normalizeMe does not
+ * carry: whether email sign-in is enabled here. Null on any failure, like fetchMe. */
+async function loadMe() {
+  try {
+    const response = await fetch('/api/me', { ...REQUEST, method: 'GET', headers: { accept: 'application/json' } });
+    if (response.status !== 200) return null;
+    const body = await response.json();
+    const checked = normalizeMe(body);
+    if (!checked) return null;
+    return { ...checked, emailAuth: body?.email_auth === true };
+  } catch {
+    return null;
+  }
 }
 
 function rule(label, text) {

@@ -34,6 +34,22 @@
       </div>
       <div class="account-panel">
         <div data-account-view><p class="status" role="status">Checking whether you are signed in…</p></div>
+        <div data-email-auth hidden>
+          <h2 class="account-signin-title">Sign in with email</h2>
+          <form class="account-username-form" data-email-form novalidate>
+            <label for="account-email-address">Email</label>
+            <input id="account-email-address" type="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" data-email-address>
+            <label for="account-email-password">Password</label>
+            <input id="account-email-password" type="password" name="password" autocomplete="current-password" data-email-password>
+            <p class="field-error" id="account-email-error" data-email-error tabindex="-1" hidden></p>
+            <p class="fine">Your account is keyed by this email address, and your password is stored hashed, never as plain text.</p>
+            <div class="account-confirm-actions">
+              <button type="submit" data-email-submit="login">Sign in</button>
+              <button type="submit" class="ghost" data-email-submit="register">Create account</button>
+            </div>
+            <p class="status" role="status" data-email-status tabindex="-1"></p>
+          </form>
+        </div>
       </div>
     </div>
     <noscript><p class="banner">Enable JavaScript to see your account. Publishing and shared links do not need an account.</p></noscript>

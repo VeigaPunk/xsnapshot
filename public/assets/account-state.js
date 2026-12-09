@@ -7,8 +7,8 @@ import { USERNAME_SHAPE, calendarDay } from './username.js';
 export const ANONYMOUS_DAYS = 30;
 export const OWNED_DAYS = 180;
 export const HISTORY_LIMIT = 10;
-export const PROVIDERS = ['google', 'github', 'x', 'kimi'];
-const NAMES = { google: 'Google', github: 'GitHub', x: 'X', kimi: 'Kimi' };
+export const PROVIDERS = ['google', 'github', 'x', 'kimi', 'email'];
+const NAMES = { google: 'Google', github: 'GitHub', x: 'X', kimi: 'Kimi', email: 'Email' };
 const ID = /^[a-f0-9]{32}$/;
 
 export function providerName(provider) {

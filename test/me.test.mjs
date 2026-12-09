@@ -30,7 +30,7 @@ test('signed-out me is always safe, has an ordered provider list and no-store se
     const { ctx } = await context({ bucket: { get: async () => { throw Error('unused'); } }, session });
     if (session) ctx.request.headers.set('cookie', '__Host-xs_session=v1.invalid.tampered');
     const response = await onRequestGet(ctx); const body = await response.json();
-    assert.equal(response.status, 200); assert.deepEqual(body, { signed_in: false, providers: ['kimi'] });
+    assert.equal(response.status, 200); assert.deepEqual(body, { signed_in: false, providers: ['kimi'], email_auth: true });
     assert.equal(response.headers.get('cache-control'), 'no-store');
     assert.ok(response.headers.get('content-security-policy'));
   }

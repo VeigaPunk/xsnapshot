@@ -1,7 +1,7 @@
 import { sha256Hex } from "../../public/assets/schema.js";
 
 // Provider order everywhere: google, github, x, kimi.
-export const PROVIDER_IDS = Object.freeze(["google", "github", "x", "kimi"]);
+export const PROVIDER_IDS = Object.freeze(["google", "github", "x", "kimi", "email"]);
 
 const SESSION_COOKIE = "xs_session";
 const SESSION_SECONDS = 30 * 24 * 60 * 60;

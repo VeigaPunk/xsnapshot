@@ -104,6 +104,7 @@ export function enabledProviders(env) {
 function providerSettings(env, provider) {
   if (!authConfigured(env) || !PROVIDER_IDS.includes(provider)) return null;
   const definition = PROVIDERS[provider];
+  if (!definition) return null;
   if (!definition.required.every(name => nonEmpty(env[name]))) return null;
   return definition.settings(env);
 }
