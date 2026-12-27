@@ -1,14 +1,15 @@
 import { json, methodNotAllowed, requireBucket } from "./http.js";
-import { inputSchema, runTool, TOOLS, ToolError } from "./agent-tools.js";
+import { inputSchema, PUBLIC_TOOLS, runTool, ToolError } from "./agent-tools.js";
 import { securityHeaders } from "./security.js";
 
-/** The two agent surfaces answer pages on any site. They read no cookie and no
- * credential and serve only what a link or a username already opens to anyone. */
-export const CORS = { "access-control-allow-origin": "*" };
+/** The agent surfaces answer pages on any site, because none of them reads a cookie. The GET
+ * routes serve only what a link or a username already opens to anyone; MCP answers only to a
+ * token, which a page has only if the person gave it one. */
+export const CORS = { "access-control-allow-origin": "*", "access-control-expose-headers": "WWW-Authenticate" };
 
 export function preflight(allow) {
   return new Response(null, { status: 204, headers: securityHeaders({
-    ...CORS, "access-control-allow-methods": allow, "access-control-allow-headers": "*", "access-control-max-age": "86400",
+    ...CORS, "access-control-allow-methods": allow, "access-control-allow-headers": "authorization, content-type, last-event-id, mcp-method, mcp-name, mcp-protocol-version, mcp-session-id", "access-control-max-age": "86400",
   }) });
 }
 
@@ -16,8 +17,8 @@ export function preflight(allow) {
 export async function readRoute({ request, env, params }) {
   if (request.method === "OPTIONS") return preflight("GET");
   if (request.method !== "GET") return methodNotAllowed("GET, OPTIONS");
-  const tool = TOOLS.find(item => item.name === params.tool);
-  if (!tool) return json({ error: "not_found", message: `Unknown tool. Use ${TOOLS.map(item => item.name).join(", ")}.` }, 404, CORS);
+  const tool = PUBLIC_TOOLS.find(item => item.name === params.tool);
+  if (!tool) return json({ error: "not_found", message: `Unknown tool. Use ${PUBLIC_TOOLS.map(item => item.name).join(", ")}.` }, 404, CORS);
   const missing = requireBucket(env);
   if (missing) return missing;
   const url = new URL(request.url);
@@ -42,7 +43,7 @@ export function openapi(origin) {
     },
     servers: [{ url: origin }],
     security: [],
-    paths: Object.fromEntries(TOOLS.map(tool => {
+    paths: Object.fromEntries(PUBLIC_TOOLS.map(tool => {
       const schema = inputSchema(tool);
       return [`/api/read/${tool.name}`, { get: {
         operationId: camel(tool.name), summary: tool.title, description: tool.description,

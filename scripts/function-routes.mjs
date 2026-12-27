@@ -32,7 +32,7 @@ const STATIC = [
 ];
 // Routes that must keep invoking their Function.
 const ROUTES = [
-  '/api/me', '/api/nope', '/api/openapi.json', '/api/read/get_overview', '/api/mcp', '/api/mcp/veigapunk', '/api/snapshots/' + '0'.repeat(32), '/s/' + '0'.repeat(32), '/s/' + '0'.repeat(32) + '.md',
+  '/api/me', '/api/nope', '/api/openapi.json', '/api/read/get_overview', '/api/mcp', '/oauth/authorize', '/oauth/token', '/oauth/agents', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/api/mcp', '/.well-known/oauth-authorization-server', '/api/snapshots/' + '0'.repeat(32), '/s/' + '0'.repeat(32), '/s/' + '0'.repeat(32) + '.md',
   '/auth/logout', '/veigapunk', '/veigapunk/', '/veigapunk.md', '/veigapunk/latest', '/veigapunk/lkg.md', '/veigapunk/2026-11-10',
 ];
 // Paths nothing serves. They invoke a Function now (the username routes are

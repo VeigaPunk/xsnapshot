@@ -65,6 +65,13 @@ for (const [path, status, type] of [
   check(`route ${path}`, result.response.status === status && (type === null || (result.response.headers.get("content-type") || "").includes(type)));
 }
 
+// Without SESSION_SECRET, as in plain local dev, there is no sign-in for assistants either.
+const discovery = await request("/.well-known/oauth-protected-resource/api/mcp");
+const assistant = await request("/api/mcp", { method: "POST", body: "{}" });
+check("assistants are pointed at the sign-in", discovery.response.status === 200
+  ? discovery.json?.resource === `${base}/api/mcp` && assistant.response.status === 401 && (assistant.response.headers.get("www-authenticate") || "").includes("resource_metadata=")
+  : discovery.response.status === 503 && assistant.response.status === 503);
+
 // A shared link is useless to an agent that honours robots.txt if the paths are disallowed.
 const robots = await request("/robots.txt");
 check("robots.txt lets agents fetch shared links and the raw JSON", !/^\s*Disallow:\s*\/(s|api)(\/|\s|$)/mi.test(robots.text));

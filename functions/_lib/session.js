@@ -108,6 +108,27 @@ function cookieValue(header, name) {
   return null;
 }
 
+/** A sealed value for one purpose. `label` is part of the signature, so a value sealed
+ * for one use never opens as another, nor as one of the cookies above. */
+export async function sealAs(env, label, payload) {
+  if (!authConfigured(env)) throw new Error("SESSION_SECRET is not configured");
+  const body = base64urlEncode(encoder.encode(JSON.stringify(payload)));
+  return `${body}.${await sign(env.SESSION_SECRET, `xsnapshot:${label}:${body}`)}`;
+}
+
+/** The payload of `sealAs`, or null. Never throws. */
+export async function openAs(env, label, value) {
+  try {
+    const parts = typeof value === "string" && value.length <= 4096 && /^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]{43})$/.exec(value);
+    if (!parts || !authConfigured(env)) return null;
+    if (!timingSafeEqual(await sign(env.SESSION_SECRET, `xsnapshot:${label}:${parts[1]}`), parts[2])) return null;
+    const payload = JSON.parse(base64urlDecodeText(parts[1]));
+    return payload && typeof payload === "object" && !Array.isArray(payload) ? payload : null;
+  } catch {
+    return null;
+  }
+}
+
 async function sign(secret, body) {
   const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return base64urlEncode(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(body))));

@@ -2,15 +2,20 @@ import { renderSheet } from "../../public/assets/agent-sheet.js";
 import { compareSnapshots } from "../../public/assets/comparison.js";
 import { isSnapshotId } from "../../public/assets/schema.js";
 import { captureDay } from "../../public/assets/username.js";
-import { addressPath, parseName, parseSelector, resolveAddress, storedCaptureDay } from "./addresses.js";
+import { addressPath, parseName, parseSelector, resolveAddress, resolveOwned, storedCaptureDay } from "./addresses.js";
 import { fence, inline } from "../../public/assets/agent-sheet-format.js";
 import { findSnapshot } from "./store.js";
 import { claimHolder } from "./usernames.js";
-import { readUserRecord } from "./users.js";
+import { readUserRecord, setUserPins } from "./users.js";
 
-/** The read tools behind both agent surfaces: MCP (`mcp.js`) and the plain GET
- * routes with their OpenAPI description (`agent-http.js`). A tool only reads
- * what `/s/<id>` and the username addresses already serve to anyone. */
+/** The tools behind both agent surfaces.
+ *
+ * - MCP (`mcp.js`) always acts for a signed-in person, `owner` below: every tool works on
+ *   the snapshots that account keeps, and on no one else's.
+ * - The plain GET routes with their OpenAPI description (`agent-http.js`) have no owner.
+ *   They only read what `/s/<id>` and the username addresses already serve to anyone.
+ *
+ * `owner` is `{ userKey, canEdit, username, record }` from `authenticate` in agent-auth.js. */
 
 /** Characters of one answer, about 7,000 tokens. A full sheet can be 50 times that. */
 export const PAGE_CHARS = 20_000;
@@ -38,7 +43,7 @@ export class ToolError extends Error {
 
 /** `{ id }` or `{ name, selector }` for anything a person may paste: a username,
  * `name/latest`, `name/lkg`, `name/2026-11-10`, a snapshot id, or a link to any of these. */
-export function parseReference(value, origin, defaultName = null) {
+export function parseReference(value, origin, owner = null) {
   let text = String(value ?? "").trim();
   if (/^https?:\/\//i.test(text) || /^(?:www\.)?xsnapshot\.app\//i.test(text)) {
     let url;
@@ -47,29 +52,38 @@ export function parseReference(value, origin, defaultName = null) {
     text = url.pathname;
   }
   const parts = text.replace(/^@/, "").split("/").filter(Boolean);
-  if (!parts.length && defaultName) return { name: defaultName, selector: "front" };
+  if (!parts.length && owner) return { name: owner.username, selector: "latest" };
   if (!parts.length) throw new ToolError("Say which snapshot: a username such as veigapunk, a username and date such as veigapunk/2026-11-10, or an xsnapshot.app link.");
   const last = parts.at(-1).replace(/\.md$/, "");
   if (isSnapshotId(last) && (parts.length === 1 || ["s", "api/snapshots"].includes(parts.slice(0, -1).join("/")))) return { id: last };
-  if (parts.length === 1 && defaultName) {
+  if (parts.length === 1 && owner) {
     const selector = parseSelector(parts[0]);
-    if (selector) return { name: defaultName, selector: selector.selector };
+    if (selector) return { name: owner.username, selector: selector.selector };
   }
   const name = parseName(parts[0]);
   const selector = parts.length === 2 ? parseSelector(parts[1]) : { selector: "front" };
   if (!name || !selector || parts.length > 2) throw badReference();
+  if (owner && name.name !== owner.username) throw notYours();
   return { name: name.name, selector: selector.selector };
 }
 
 const badReference = () => new ToolError("That is not a snapshot. Use a username, username/latest, username/lkg, username/YYYY-MM-DD, or an xsnapshot.app link.");
-const notFound = () => new ToolError("Snapshot not found. It may have expired, been deleted, or the name or date may be wrong. list_snapshots shows the dates a username keeps.", 404);
+const notYours = () => new ToolError("This connection reaches only the snapshots kept in the signed-in account. list_snapshots shows them.", 403);
+const notFound = () => new ToolError("Snapshot not found. It may have expired, been deleted, or the name or date may be wrong. list_snapshots shows the kept dates.", 404);
 
 async function load(context, value) {
-  const reference = parseReference(value, context.origin, context.defaultName);
+  const { bucket, owner } = context;
+  const reference = parseReference(value, context.origin, owner);
   let found, id = reference.id, path = `/s/${id}`;
-  if (id) found = await findSnapshot(context.bucket, id);
-  else {
-    ({ found, id } = await resolveAddress(context.bucket, reference.name, reference.selector));
+  if (id) {
+    found = await findSnapshot(bucket, id);
+    if (found && owner && !(found.owned && found.object.customMetadata?.owner === owner.userKey)) throw notYours();
+  } else if (owner) {
+    ({ found, id } = await resolveOwned(bucket, owner.userKey, owner.record, reference.selector));
+    // An account without a username has no addresses, only links.
+    path = reference.name ? addressPath(reference.name, reference.selector) : `/s/${id}`;
+  } else {
+    ({ found, id } = await resolveAddress(bucket, reference.name, reference.selector));
     path = addressPath(reference.name, reference.selector);
   }
   if (!found) throw notFound();
@@ -155,8 +169,11 @@ const words = value => String(value).split(/[\s,]+/).filter(Boolean);
 
 // ---------- tools ----------
 
+const MINE = "`latest`, `lkg` (last known good), a capture date such as `2026-11-10`, or its link.";
+/** With an owner, `mine` replaces the description and the newest snapshot is the default, unless `needed`. */
 const SNAPSHOT = {
   type: "string", maxLength: 300,
+  mine: `Which of your snapshots: ${MINE} Leave it out for the newest.`,
   description: "Which snapshot: a username (`veigapunk`), `veigapunk/latest`, `veigapunk/lkg` (last known good), `veigapunk/2026-11-10`, or any xsnapshot.app link.",
 };
 const CURSOR = { type: "string", maxLength: 40, description: "`next_cursor` of the previous answer. Keep the other parameters the same." };
@@ -250,8 +267,8 @@ export const TOOLS = [
     name: "compare_snapshots", title: "Compare two snapshots",
     description: "What changed between two snapshots: system facts, packages added, removed or updated, and config files whose hash differs. Use it for \"it worked last month\".",
     properties: {
-      before: { ...SNAPSHOT, description: `The older snapshot. ${SNAPSHOT.description}` },
-      after: { ...SNAPSHOT, description: `The newer snapshot. ${SNAPSHOT.description}` },
+      before: { ...SNAPSHOT, mine: `The older of your snapshots. ${MINE}`, needed: true, description: `The older snapshot. ${SNAPSHOT.description}` },
+      after: { ...SNAPSHOT, mine: `The newer of your snapshots. ${MINE}`, needed: true, description: `The newer snapshot. ${SNAPSHOT.description}` },
       packages: { type: "string", enum: ["all", "explicit", "foreign"], default: "all", description: "Which package list to compare." },
       cursor: CURSOR,
     },
@@ -286,11 +303,12 @@ export const TOOLS = [
   },
   {
     name: "list_snapshots", title: "List kept snapshots",
-    description: "The capture dates a username keeps, newest first, with the address of each. Pass two of them to compare_snapshots.",
-    properties: { username: { type: "string", maxLength: 100, description: "Username on xsnapshot.app, such as veigapunk." } },
+    description: "The kept snapshots by capture date, newest first, with the address of each and its marks. Pass two of them to compare_snapshots.",
+    properties: { username: { publicOnly: true, type: "string", maxLength: 100, description: "Username on xsnapshot.app, such as veigapunk." } },
     required: ["username"],
     async run(context, args) {
-      const reference = parseReference(args.username, context.origin, context.defaultName);
+      if (context.owner) return listOwn(context);
+      const reference = parseReference(args.username, context.origin);
       if (!reference.name) throw new ToolError("An unlisted link belongs to one snapshot and does not show others. Give a username.");
       const { name } = reference;
       const holder = await claimHolder(context.bucket, name);
@@ -309,19 +327,69 @@ export const TOOLS = [
       return { source: { url: `${context.origin}/${name}` }, text: lines.length ? lines.join("\n") : "This username keeps no snapshot now." };
     },
   },
+  {
+    name: "mark_snapshot", title: "Mark a snapshot", edit: true,
+    description: "Change which snapshot is the last known good one, or which one the person's public username address shows. Do it only when they ask for it. Without a mark, both follow the newest snapshot. Nothing else about a snapshot changes, and marking another one undoes it.",
+    properties: {
+      mark: { type: "string", enum: ["last_known_good", "shown_at_username"], description: "`last_known_good` is what `lkg` means in every tool. `shown_at_username` is what xsnapshot.app/<username> opens." },
+      snapshot: { type: "string", maxLength: 300, description: "The snapshot to mark: `latest`, a capture date such as `2026-11-10`, or its link. `none` removes the mark." },
+    },
+    required: ["mark", "snapshot"],
+    async run(context, args) {
+      const { bucket, owner, origin } = context;
+      const pin = args.mark === "last_known_good" ? "lkg" : "front";
+      const target = args.snapshot === "none" ? null : await load(context, args.snapshot);
+      const result = await setUserPins(bucket, { userKey: owner.userKey, provider: "" }, { [pin]: target?.id ?? null });
+      if (result.error) throw notFound();
+      const before = owner.record.pins[pin], label = pin === "lkg" ? "Last known good" : "Shown at the username";
+      const name = async id => id ? `${await dayOf(bucket, owner.record.snapshots.find(entry => entry.id === id) ?? { id }) || "date not recorded"} (${origin}/s/${id})` : "not marked, so the newest";
+      return {
+        source: target ? sourceOf(context, target) : { url: owner.username ? `${origin}/${owner.username}` : `${origin}/account` },
+        text: `${label} was: ${await name(before)}.\n${label} is now: ${await name(result.record.pins[pin])}.`,
+      };
+    },
+  },
 ];
 
-/** The JSON Schema of a tool's arguments. On an address that names a person, that person is the default. */
-export function inputSchema(tool, defaultName = null) {
-  const optional = key => defaultName && ["snapshot", "username"].includes(key);
-  const properties = Object.fromEntries(Object.entries(tool.properties).map(([key, schema]) => [key,
-    optional(key) ? { ...schema, description: `${schema.description} Leave it out for ${defaultName}.` } : schema]));
-  return { type: "object", properties, required: tool.required.filter(key => !optional(key)), additionalProperties: false };
+/** What anyone may call without signing in. */
+export const PUBLIC_TOOLS = TOOLS.filter(tool => !tool.edit);
+
+const dayOf = async (bucket, entry) => captureDay(entry) || await storedCaptureDay(bucket, entry.id);
+
+/** Every snapshot the account keeps, also two of one day and those of an account without a username. */
+async function listOwn({ bucket, origin, owner }) {
+  const { record, username, userKey } = owner, lines = [], days = new Set();
+  for (const entry of record.snapshots) {
+    const found = await findSnapshot(bucket, entry.id);
+    if (!found?.owned || found.object.customMetadata?.owner !== userKey) continue;
+    const day = await dayOf(bucket, entry);
+    const marks = [entry.id === record.pins.lkg && "last known good", username && entry.id === record.pins.front && "shown at the username"].filter(Boolean);
+    // A day's address answers for its newest publication; an earlier one of that day has only its link.
+    const address = username && day && !days.has(day) ? `, ${origin}/${username}/${day}` : "";
+    days.add(day);
+    lines.push({ day, text: `- ${day || "date not recorded"}${entry.host ? `, ${inline(entry.host)}` : ""}${marks.length ? ` (${marks.join(", ")})` : ""}: ${origin}/s/${entry.id}${address}` });
+  }
+  lines.sort((a, b) => b.day.localeCompare(a.day));
+  return {
+    source: { url: username ? `${origin}/${username}` : `${origin}/account` },
+    text: lines.length ? lines.map(line => line.text).join("\n") : `This account keeps no snapshot yet. ${origin}/ explains how to publish one while signed in.`,
+  };
 }
 
-function checkArguments(tool, args, defaultName) {
-  const schema = inputSchema(tool, defaultName);
-  for (const key of Object.keys(args)) if (!Object.hasOwn(schema.properties, key)) throw new ToolError(`Unknown parameter ${key.slice(0, 40)}. ${tool.name} takes ${Object.keys(schema.properties).join(", ")}.`);
+/** The JSON Schema of a tool's arguments, for a signed-in person or for anyone. */
+export function inputSchema(tool, signedIn = false) {
+  const properties = {}, required = [];
+  for (const [key, { mine, needed, publicOnly, ...schema }] of Object.entries(tool.properties)) {
+    if (publicOnly && signedIn) continue;
+    properties[key] = signedIn && mine ? { ...schema, description: mine } : schema;
+    if (tool.required.includes(key) && !(signedIn && mine && !needed)) required.push(key);
+  }
+  return { type: "object", properties, required, additionalProperties: false };
+}
+
+function checkArguments(tool, args, signedIn) {
+  const schema = inputSchema(tool, signedIn);
+  for (const key of Object.keys(args)) if (!Object.hasOwn(schema.properties, key)) throw new ToolError(`Unknown parameter ${key.slice(0, 40)}. ${tool.name} takes ${Object.keys(schema.properties).join(", ") || "none"}.`);
   const clean = {};
   for (const [key, rule] of Object.entries(schema.properties)) {
     const value = args[key];
@@ -338,7 +406,8 @@ function checkArguments(tool, args, defaultName) {
 }
 
 /** Runs a tool. `{ source, text, next_cursor }`; throws ToolError for what the caller can correct. */
-export async function runTool(tool, args, { bucket, origin, defaultName = null }) {
-  const result = await tool.run({ bucket, origin, defaultName }, checkArguments(tool, args, defaultName));
+export async function runTool(tool, args, { bucket, origin, owner = null }) {
+  if (tool.edit && !owner?.canEdit) throw new Error("not permitted");
+  const result = await tool.run({ bucket, origin, owner }, checkArguments(tool, args, owner !== null));
   return { source: result.source, text: result.text, next_cursor: result.next_cursor ?? null };
 }
