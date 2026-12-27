@@ -103,6 +103,10 @@ export function mountAccount(root) {
     history.replaceState(history.state, '', location.pathname + (search ? '?' + search : '') + location.hash);
   }
 
+  // An assistant sent the person here to sign in. Its request waits in a cookie; go back to it once signed in.
+  const connecting = params.get('connect') === '1';
+  if (connecting && outcome === null) setNotice('Sign in to connect your assistant. You choose what it may do on the next page.');
+
   async function load() {
     if (loading) return;
     loading = true;
@@ -118,6 +122,7 @@ export function mountAccount(root) {
     if (!next) { renderFailure(); return; }
     emailAuth = next.emailAuth;
     note(next.signedIn);
+    if (next.signedIn && connecting) { location.replace('/oauth/authorize'); return; }
     if (next.signedIn) renderSignedIn(next);
     else renderSignedOut(next.providers);
   }
@@ -141,7 +146,7 @@ export function mountAccount(root) {
     if (providers.length) {
       nodes.push(el('h2', { class: 'account-signin-title' }, ['Sign in']));
       nodes.push(el('div', { class: 'account-providers' }, providers.map(provider => el('a', {
-        class: 'button ghost', href: `/auth/${provider}?return=/account`, 'data-provider': provider,
+        class: 'button ghost', href: `/auth/${provider}?return=${connecting ? '/oauth/authorize' : '/account'}`, 'data-provider': provider,
       }, [`Continue with ${providerName(provider)}`]))));
     } else if (!emailAuth) {
       nodes.push(el('p', { class: 'banner' }, [`Sign-in is not available on this site yet. You can still publish without an account; the link lasts ${ANONYMOUS_DAYS} days.`]));
@@ -192,7 +197,12 @@ export function mountAccount(root) {
       eraseBox,
     ]);
 
-    view.replaceChildren(who);
+    const assistants = el('p', { class: 'account-usage' }, [
+      'Claude and other assistants can read your snapshots when you connect them. ',
+      el('a', { class: 'text-link', href: '/oauth/agents', 'data-account-agents': '' }, ['Connected assistants']),
+    ]);
+
+    view.replaceChildren(who, assistants);
     sections.replaceChildren(snapshots, danger);
     let nameSection = null;
 

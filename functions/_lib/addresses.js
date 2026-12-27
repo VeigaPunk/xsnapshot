@@ -46,7 +46,12 @@ export async function resolveAddress(bucket, name, selector, { now = new Date() 
   if (!userKey) return unclaimed;
   const current = await readUserRecord(bucket, userKey, { now });
   if (!current || current.record.username !== name) return unclaimed;
-  const { snapshots, pins } = current.record;
+  return { claimed: true, ...await resolveOwned(bucket, userKey, current.record, selector) };
+}
+
+/** `{ found, id }` for a selector among one account's kept snapshots, both null when nothing matches. */
+export async function resolveOwned(bucket, userKey, record, selector) {
+  const { snapshots, pins } = record;
   let candidates = [];
   if (selector === "latest") candidates = snapshots;
   else if (selector === "lkg" || selector === "front") {
@@ -59,13 +64,13 @@ export async function resolveAddress(bucket, name, selector, { now = new Date() 
   }
   for (const entry of candidates) {
     const found = await findSnapshot(bucket, entry.id);
-    if (found?.owned && found.object.customMetadata?.owner === userKey) return { claimed: true, found, id: entry.id };
+    if (found?.owned && found.object.customMetadata?.owner === userKey) return { found, id: entry.id };
   }
-  return { claimed: true, found: null, id: null };
+  return { found: null, id: null };
 }
 
 /** An entry listed before `captured_at` was kept: read the day from the stored record. */
-async function storedCaptureDay(bucket, id) {
+export async function storedCaptureDay(bucket, id) {
   const found = await findSnapshot(bucket, id);
   if (!found) return "";
   try {

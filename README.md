@@ -41,6 +41,10 @@ The viewer renders the `xsnapshot/v1` fields the collector writes: host, OS, har
 
 `/view?demo=1` renders `public/fixtures/sample-snapshot.json`, a synthetic fixture, not a real machine; the five tool links, "Load sample" and the sample links on the 404 and recovery pages use it. The site's example ("Example ↗" in the header, "A real snapshot ↗" in the hero, "Explore a real snapshot" in the footers) is the owner's real machine at `/veigapunk/2026-11-10`, and the hero's record card shows that capture's values written into the static HTML. Internal links use the clean form (`/view?demo=1`, `/view`, `/recover`, `/#share`); Pages answers `/view.html` and `/recover.html` with a 308, which cost about 790 ms per click on a throttled phone (Lighthouse on production, 2026-11-10). The files keep their names.
 
+## Connect an assistant
+
+Add `https://xsnapshot.app/api/mcp` as an MCP server or custom connector and sign in with your xsnapshot account. The assistant reads, searches and compares the snapshots you keep and, if you allow it, marks one as last known good. `/oauth/agents` lists and disconnects what you connected. Published snapshots can also be read without sign-in, by GET requests described at `/api/openapi.json`, or from `/llms.txt`. Tools, sign-in and limits: [AGENT-CONNECTOR.md](AGENT-CONNECTOR.md).
+
 ## Local dev
 
 Node 22 or newer.
@@ -118,6 +122,12 @@ Generic authorize/token/userinfo URLs must be `https:` (`http:` only for `127.0.
 | `DELETE /api/snapshots/:id` | `Authorization: Bearer <delete_token>` or `X-Delete-Token`, or a same-origin session matching the object's owner. `200 { deleted: true, id }`; removes an owned id from its owner's list. |
 | `DELETE /s/:id` | Same delete. |
 | `GET /api/snapshots` | `405 { error: "method_not_allowed", message }` with `Allow: POST`. There is no anonymous index. |
+| `POST /api/mcp` | MCP over streamable HTTP, one JSON answer for each request, for the account of the `Authorization: Bearer` token. `401` with `WWW-Authenticate` without a valid one, `403` when the connection may only view. See [AGENT-CONNECTOR.md](AGENT-CONNECTOR.md). |
+| `GET /.well-known/oauth-protected-resource[/api/mcp]`, `GET /.well-known/oauth-authorization-server` | OAuth discovery for `/api/mcp`. |
+| `POST /oauth/register`, `POST /oauth/token`, `POST /oauth/revoke` | OAuth 2.1 for assistants: client registration, tokens, revocation. No cookie is read. |
+| `GET`/`POST /oauth/authorize`, `GET`/`POST /oauth/agents` | Pages: the person's consent, and their connected assistants. `POST` needs the session and a same-origin `Origin`. |
+| `GET /api/read/:tool` | The read tools for published snapshots, as query parameters: `200 { source, text, next_cursor }`; `400 invalid_request`, `404 not_found`, `409 cursor_expired`, `503 storage_unavailable`. |
+| `GET /api/openapi.json` | OpenAPI 3.1 description of `/api/read/:tool`. |
 | Other methods | `405` with the same JSON shape and an `Allow` header (`POST`; `GET, HEAD, DELETE` on id routes; `GET` on auth routes; `GET, DELETE` on `/api/me`; `PUT, DELETE` on `/api/me/username`; `PUT` on `/api/me/pins`; `GET, HEAD` on username addresses). |
 | Unknown `/api/` path | `404 JSON { error: "not_found", message: "API route not found." }` with the full security headers, `Cache-Control: no-store` and `X-Robots-Tag`, for every method; `HEAD` has no body. A path with an empty segment such as `/api//nope` still gets the HTML 404. |
 

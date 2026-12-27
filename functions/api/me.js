@@ -4,6 +4,7 @@ import { authConfigured, readSession, sessionClearCookie } from "../_lib/session
 import { findSnapshot, removeSnapshot, RETENTION_DAYS, HISTORY_LIMIT } from "../_lib/store.js";
 import { deleteUserRecord, readUserRecord } from "../_lib/users.js";
 import { heldUsername, releaseAllUsernames } from "../_lib/usernames.js";
+import { endGrants } from "../_lib/agent-grants.js";
 import { captureDay } from "../../public/assets/username.js";
 
 function failed() {
@@ -42,6 +43,8 @@ export async function onRequestDelete(context) {
   if (missing) return missing;
 
   try {
+    // Assistants first: none may act on an account that is going away.
+    await endGrants(context.env.SNAPSHOTS, session.userKey);
     const current = await readUserRecord(context.env.SNAPSHOTS, session.userKey);
     if (!current) {
       // No record, but a claim may still be held (an interrupted claim): free it.

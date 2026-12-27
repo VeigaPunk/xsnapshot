@@ -13,7 +13,7 @@ export const ADDRESS_WORDS = ['latest', 'lkg'];
  * test/usernames.test.mjs, so a new route cannot be forgotten. */
 export const RESERVED_USERNAMES = new Set([
   // public/ and functions/ today, by their served names and stems.
-  '404', 'account', 'apple-touch-icon', 'assets', 'favicon', 'fixtures', 'index', 'install',
+  '404', 'account', 'apple-touch-icon', 'assets', 'favicon', 'fixtures', 'index', 'install', 'llms', 'oauth',
   'og', 'recover', 'robots', 'sitemap', 'view', 'headers', 'routes', 'redirects',
   'api', 'auth', 'lib', 's', 'tools',
   // Paths the platform answers itself (Cloudflare's /cdn-cgi/, /.well-known/) and the source folders.

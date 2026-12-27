@@ -18,7 +18,9 @@ const FLOW_COOKIE = "xs_oauth";
 const FLOW_SECONDS = 10 * 60;
 const PROVIDER_TIMEOUT_MS = 10_000;
 const MAX_PROVIDER_BODY = 64 * 1024;
-const RETURN_PATHS = ["/", "/account"];
+/** `/oauth/authorize` continues the request of an assistant that waits in a cookie (agent-auth.js). */
+export const CONNECT_PATH = "/oauth/authorize";
+const RETURN_PATHS = ["/", "/account", CONNECT_PATH];
 const RANDOM_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const GOOGLE_ISSUERS = ["https://accounts.google.com", "accounts.google.com"];
 const NEUTRAL_LABELS = Object.freeze({ google: "Google account", github: "GitHub account", x: "X account", kimi: "Kimi account" });
@@ -135,12 +137,14 @@ export async function startSignIn(request, env, provider) {
 /** `GET /auth/:provider/callback` */
 export async function finishSignIn(request, env, provider) {
   const clearFlow = clearedCookie(request, FLOW_COOKIE);
-  const fail = (outcome = "failed") => redirect(`/account?auth=${outcome}`, [clearFlow]);
+  let connecting = "";
+  const fail = (outcome = "failed") => redirect(`/account?${connecting}auth=${outcome}`, [clearFlow]);
   try {
     const settings = providerSettings(env, provider);
     if (!settings) return fail();
     const flow = await readFlow(request, env);
     if (!flow || flow.p !== provider) return fail();
+    if (flow.r === CONNECT_PATH) connecting = "connect=1&";
     const query = new URL(request.url).searchParams;
     if (!timingSafeEqual(query.get("state"), flow.s)) return fail();
     const error = query.get("error");

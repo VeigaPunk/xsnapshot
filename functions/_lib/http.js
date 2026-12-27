@@ -116,6 +116,21 @@ export async function readSnapshotBody(request) {
   return { text, data };
 }
 
+/** The body's bytes, or null as soon as it passes `limit`. */
+export async function readBounded(body, limit) {
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of body ?? []) {
+    length += chunk.byteLength;
+    if (length > limit) return null;
+    chunks.push(chunk);
+  }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return bytes;
+}
+
 function tooLarge() {
   return json({
     error: "too_large",

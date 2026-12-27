@@ -28,11 +28,11 @@ const STATIC = [
   '/', '/index', '/index.html', '/account', '/account.html', '/view', '/view.html', '/recover', '/recover.html',
   '/404.html', '/404', '/assets/base.css', '/assets/home.js', '/assets/fonts/jetbrains-mono-nl-nerd-regular.woff2',
   '/fixtures/sample-snapshot.json', '/tools/anything', '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png',
-  '/og.png', '/robots.txt', '/sitemap.xml', '/install.sh',
+  '/og.png', '/robots.txt', '/sitemap.xml', '/install.sh', '/llms.txt',
 ];
 // Routes that must keep invoking their Function.
 const ROUTES = [
-  '/api/me', '/api/nope', '/api/snapshots/' + '0'.repeat(32), '/s/' + '0'.repeat(32), '/s/' + '0'.repeat(32) + '.md',
+  '/api/me', '/api/nope', '/api/openapi.json', '/api/read/get_overview', '/api/mcp', '/oauth/authorize', '/oauth/token', '/oauth/agents', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/api/mcp', '/.well-known/oauth-authorization-server', '/api/snapshots/' + '0'.repeat(32), '/s/' + '0'.repeat(32), '/s/' + '0'.repeat(32) + '.md',
   '/auth/logout', '/veigapunk', '/veigapunk/', '/veigapunk.md', '/veigapunk/latest', '/veigapunk/lkg.md', '/veigapunk/2026-11-10',
 ];
 // Paths nothing serves. They invoke a Function now (the username routes are
