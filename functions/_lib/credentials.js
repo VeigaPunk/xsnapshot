@@ -130,3 +130,8 @@ function base64urlDecodeBytes(text) {
     return null;
   }
 }
+
+/** For account deletion. A provider account has no credential, and then this does nothing. */
+export async function deleteCredential(bucket, userKey) {
+  await bucket.delete(credentialKey(userKey));
+}

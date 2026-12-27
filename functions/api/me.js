@@ -4,6 +4,7 @@ import { authConfigured, readSession, sessionClearCookie } from "../_lib/session
 import { findSnapshot, removeSnapshot, RETENTION_DAYS, HISTORY_LIMIT } from "../_lib/store.js";
 import { deleteUserRecord, readUserRecord } from "../_lib/users.js";
 import { heldUsername, releaseAllUsernames } from "../_lib/usernames.js";
+import { deleteCredential } from "../_lib/credentials.js";
 import { endGrants } from "../_lib/agent-grants.js";
 import { captureDay } from "../../public/assets/username.js";
 
@@ -47,6 +48,8 @@ export async function onRequestDelete(context) {
     await endGrants(context.env.SNAPSHOTS, session.userKey);
     const current = await readUserRecord(context.env.SNAPSHOTS, session.userKey);
     if (!current) {
+      // An e-mail account that never published has no record, but it has a password.
+      await deleteCredential(context.env.SNAPSHOTS, session.userKey);
       // No record, but a claim may still be held (an interrupted claim): free it.
       await releaseAllUsernames(context.env.SNAPSHOTS, session.userKey);
       return json({ deleted: true, snapshots: 0 }, 200, clearedHeaders(context.request));
@@ -65,6 +68,8 @@ export async function onRequestDelete(context) {
       cleared = await deleteUserRecord(context.env.SNAPSHOTS, session.userKey, { etag: current.etag });
     }
     if (!cleared) return failed();
+    // The password goes with the account. If this fails the session stays, so a retry can finish it.
+    await deleteCredential(context.env.SNAPSHOTS, session.userKey);
     // The record is gone, so every address already answers 404; free every name too.
     // Best-effort: a name left held stays this identity's to claim and release again.
     try { await releaseAllUsernames(context.env.SNAPSHOTS, session.userKey); } catch { /* see above */ }

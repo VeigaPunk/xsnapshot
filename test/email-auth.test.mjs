@@ -8,6 +8,10 @@ import {
   verifyCredential,
 } from '../functions/_lib/credentials.js';
 import { checkAndBump } from '../functions/_lib/ratelimit.js';
+import { setUserUsername } from '../functions/_lib/users.js';
+import { onRequestDelete as deleteAccount } from '../functions/api/me.js';
+import { onRequestPost as signIn } from '../functions/auth/email.js';
+import { memoryBucket } from '../test-support/memory-r2.mjs';
 
 // In-memory R2 stand-in: get returns { text, etag } or null; put honours the
 // if-none-match "*" conditional the credential store relies on.
@@ -120,5 +124,33 @@ test('rate limit counters never store the raw identifier', async () => {
   await checkAndBump(bucket, 'email-auth', 'user@example.com', 3, 60);
   for (const key of bucket.store.keys()) {
     assert.match(key, /^ratelimit\/email-auth\/[0-9a-f]{64}\.json$/);
+  }
+});
+
+test('deleting the account removes its password, and the address can register again', async () => {
+  for (const published of [false, true]) {
+    const bucket = memoryBucket(), env = { SNAPSHOTS: bucket, SESSION_SECRET: 'test-only-session-secret-0123456789abcdef' };
+    const origin = 'https://example.test';
+    const send = (action, password) => signIn({ env, request: new Request(`${origin}/auth/email`, {
+      method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ action, email: 'a@example.test', password }),
+    }) });
+    const registered = await send('register', PASSWORD);
+    assert.equal(registered.status, 200);
+    const cookie = registered.headers.get('set-cookie').split(';')[0];
+    const [key] = [...bucket.objects.keys()].filter(name => name.startsWith('credentials/'));
+    const userKey = key.slice('credentials/'.length, -'.json'.length);
+    if (published) await setUserUsername(bucket, { userKey, provider: 'email' }, 'alice');
+    const erase = () => deleteAccount({ env, request: new Request(`${origin}/api/me`, { method: 'DELETE', headers: { origin, cookie } }) });
+
+    // A failed removal is not reported as done, and a retry finishes it.
+    const remove = bucket.delete;
+    bucket.delete = async name => { if (name === key) throw new Error('storage'); return remove(name); };
+    assert.equal((await erase()).status, 503);
+    bucket.delete = remove;
+    assert.equal((await erase()).status, 200);
+
+    assert.equal(bucket.objects.has(key), false);
+    assert.equal((await send('login', PASSWORD)).status, 401);
+    assert.equal((await send('register', 'another password!')).status, 200);
   }
 });
