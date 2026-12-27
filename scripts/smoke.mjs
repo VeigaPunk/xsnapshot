@@ -55,6 +55,8 @@ for (const [path, status, type] of [
   ["/recover.html", 308, null],
   ["/install.sh", 200, "text/plain"],
   ["/robots.txt", 200, "text/plain"],
+  ["/llms.txt", 200, "text/plain"],
+  ["/api/openapi.json", 200, "application/json"],
   ["/favicon.svg", 200, "image/svg+xml"],
   ["/assets/base.css", 200, "text/css"],
   ["/fixtures/sample-snapshot.json", 200, "application/json"],

@@ -65,7 +65,7 @@ export async function resolveAddress(bucket, name, selector, { now = new Date() 
 }
 
 /** An entry listed before `captured_at` was kept: read the day from the stored record. */
-async function storedCaptureDay(bucket, id) {
+export async function storedCaptureDay(bucket, id) {
   const found = await findSnapshot(bucket, id);
   if (!found) return "";
   try {
