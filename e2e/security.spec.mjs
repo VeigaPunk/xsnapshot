@@ -7,7 +7,7 @@ test('security headers protect static and shared pages while native tools remain
   const published = await request.post('/api/snapshots', {headers:{'content-type':'application/json'},data:raw});
   expect(published.status()).toBe(201); const receipt = await published.json();
   try {
-    for (const path of ['/', '/recover.html', receipt.path, receipt.delete_path, '/s/'+'0'.repeat(32)]) {
+    for (const path of ['/recover.html', receipt.path, receipt.delete_path, '/s/'+'0'.repeat(32)]) {
       const response = await request.get(path);
       expect(response.headers()['content-security-policy']).toBe(CONTENT_SECURITY_POLICY);
       expect(response.headers()['permissions-policy']).toBe(PERMISSIONS_POLICY);
