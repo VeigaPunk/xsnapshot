@@ -25,6 +25,13 @@ test('static and Function security policies stay identical and contain no unsafe
  const headers=securityHeaders({'content-security-policy':'unsafe','content-type':'text/plain'});assert.equal(headers.get('content-security-policy'),CONTENT_SECURITY_POLICY);assert.equal(headers.get('content-type'),'text/plain');
  protectedResponse(json({error:'test'},500));
 });
+test('only the home page policy names the site helper, for scripts and connections',()=>{
+ const HELPER='https://muse-helper.vgpnk1337.workers.dev',file=readFileSync(new URL('../public/_headers',import.meta.url),'utf8');
+ const home=CONTENT_SECURITY_POLICY.replace("script-src 'self'","script-src 'self' "+HELPER).replace("connect-src 'self'","connect-src 'self' "+HELPER);
+ assert.ok(file.includes('\n/\n  ! Content-Security-Policy\n  Content-Security-Policy: '+home+'\n'));
+ assert.equal(file.split(HELPER).length,3);
+ for(const name of ['404','account','recover','view'])assert.ok(!readFileSync(new URL('../public/'+name+'.html',import.meta.url),'utf8').includes(HELPER));
+});
 test('shared HTML, raw JSON and bodyless HEAD have explicit protections without changing content',async()=>{
  const env={SNAPSHOTS:{get:async()=>({text:async()=>raw,arrayBuffer:async()=>new TextEncoder().encode(raw).buffer}),head:async()=>({})}};
  const html=await page({env,params,request:new Request(request.url,{headers:{accept:'text/html'}})});protectedResponse(html);assert.match(await html.text(),/xsnapshot-data/);

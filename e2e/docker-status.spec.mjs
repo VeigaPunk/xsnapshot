@@ -24,7 +24,7 @@ for (const fixture of cases) test(`Docker ${fixture.name} state survives local p
   const json = JSON.stringify(data, null, 2) + '\n', prepared = await createPublication();
   const errors = [], external = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('request', req => { if (!req.url().startsWith(baseURL)) external.push(req.url()); });
+  page.on('request', req => { if (!req.url().startsWith(baseURL) && !req.url().startsWith('https://muse-helper.vgpnk1337.workers.dev/')) external.push(req.url()); });
   const check = async () => {
     const block = page.locator('#containers');
     await expect(block.locator('.docker-status')).toContainText(fixture.title);
